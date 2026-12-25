@@ -987,3 +987,25 @@ func TestRound3Config(t *testing.T) {
 		t.Errorf("file stop %q, want %q", errs, want)
 	}
 }
+
+// A startup file sees the variables the one before it set, as when it is
+// sourced later.
+func TestConfigVariableAcrossFiles(t *testing.T) {
+	home := configHome(t, map[string]string{
+		"a.conf": "MYCOL=blue\n",
+		"b.conf": "set -g @second \"$MYCOL-green\"\n%if \"#{==:$MYCOL,blue}\"\nset -g @cond yes\n%endif\n",
+	})
+	c, _ := configClient(t, Options{}, ConfigPath{Path: filepath.Join(home, "a.conf")}, ConfigPath{Path: filepath.Join(home, "b.conf")})
+	if a, b := c.opt.String("@second"), c.opt.String("@cond"); a != "blue-green" || b != "yes" {
+		t.Errorf("@second %q, @cond %q", a, b)
+	}
+}
+
+// A file's errors are listed however many skips come before them.
+func TestConfigErrorsAfterSkips(t *testing.T) {
+	home := configHome(t, map[string]string{"a.conf": strings.Repeat("set -g history-limit 5\n", maxFileMessages+10) + "nosuch\n"})
+	c, _ := configClient(t, Options{}, ConfigPath{Path: filepath.Join(home, "a.conf")})
+	if errs := msgTexts(c, false); len(errs) == 0 || !strings.Contains(strings.Join(errs, "\n"), "nosuch") {
+		t.Errorf("errors %q", errs)
+	}
+}

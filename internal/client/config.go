@@ -33,15 +33,16 @@ import (
 //     log (TREX_LOG); after startup or a source-file with errors, the
 //     status line says how many.
 //
-// Startup: cmd/trex reads and parses the files (LoadConfig) before it
-// connects; the client runs them before its first frame, over the
+// Startup: cmd/trex reads the files (LoadConfig) before it connects; the
+// client parses and runs them before its first frame, over the
 // default tables and before the command line's flags (Options.Config).
 
 // maxConfigBytes is the largest config file trex reads.
 const maxConfigBytes = 1 << 20
 
-// maxFileMessages is the most messages one file adds to the list: past
-// it, one line says how many more there were, so binary junk can't flood.
+// maxFileMessages is the most errors, and the most skips, one file adds to
+// the list: past it, one line says how many more there were, so binary junk
+// can't flood.
 const maxFileMessages = 50
 
 // maxSourceDepth is how many files may be open at once, a source-file
@@ -63,10 +64,10 @@ type Config struct {
 	files []confFile
 }
 
-// confFile is a parsed config file.
+// confFile is a config file read, and where it reports.
 type confFile struct {
-	path string
-	cmds []command.ConfCmd
+	path, src string
+	r         *confReport
 }
 
 // ConfigPath is a config file to read: Required for one named with -f,
@@ -77,10 +78,11 @@ type ConfigPath struct {
 	Required bool
 }
 
-// LoadConfig reads and parses the files in order. A required file that
-// doesn't exist is the error it returns; every other problem (not a
-// regular file, unreadable, too large, a structural error) is reported in
-// the Config, and the files after it are still read.
+// LoadConfig reads the files in order. A required file that doesn't exist
+// is the error it returns; every other problem (not a regular file,
+// unreadable, too large) is reported in the Config, and the files after it
+// are still read. They are parsed as they run (runStartupConfig), as one
+// may use what those before it set.
 func LoadConfig(paths []ConfigPath) (*Config, error) {
 	cfg := &Config{load: newLoad()}
 	for _, p := range paths {
@@ -97,11 +99,7 @@ func LoadConfig(paths []ConfigPath) (*Config, error) {
 			r.add(0, err.Error(), msgError)
 			continue
 		}
-		cmds, err := parseConfig(src, r)
-		if err != nil {
-			continue
-		}
-		cfg.files = append(cfg.files, confFile{path: p.Path, cmds: cmds})
+		cfg.files = append(cfg.files, confFile{path: p.Path, src: src, r: r})
 	}
 	return cfg, nil
 }
@@ -249,6 +247,9 @@ type confReport struct {
 	file    string
 	msgs    []confMsg
 	dropped int
+	// errs and skips count each kind, so that a file's skips don't leave
+	// its errors out.
+	errs, skips int
 }
 
 // add reports msg at line (0 for the file as a whole).
@@ -263,7 +264,11 @@ func (r *confReport) add(line int, msg string, kind msgKind) {
 		l.skips++
 		l.unjudged++
 	}
-	if len(r.msgs) >= maxFileMessages {
+	n := &r.skips
+	if kind == msgError {
+		n = &r.errs
+	}
+	if *n++; *n > maxFileMessages {
 		r.dropped++
 		return
 	}
@@ -493,15 +498,13 @@ func (c *Client) runStartupConfig(cfg *Config) {
 		defer func() { c.sessionState = nil }()
 	}
 	for _, f := range cfg.files {
-		var r *confReport
-		for _, rr := range cfg.load.reports {
-			if rr.file == f.path {
-				r = rr
-			}
+		cmds, err := parseConfig(f.src, f.r)
+		if err != nil {
+			continue
 		}
 		cfg.load.stack = []string{absPath(f.path)}
 		cfg.load.files++
-		c.runConfigFile(r, f.cmds, false)
+		c.runConfigFile(f.r, cmds, false)
 	}
 	cfg.load.stack = nil
 	c.finishLoad(cfg.load)
