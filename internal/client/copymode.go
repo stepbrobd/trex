@@ -1062,9 +1062,9 @@ func (m *copyMode) startCount(c *Client) {
 	gen := m.countGen
 	ctx, cancel := context.WithCancel(context.Background())
 	m.countCancel = cancel
-	budget := countBudget
+	count, budget := countMatches, countBudget
 	go func() {
-		n, partial := countMatches(q, ctx, t, budget)
+		n, partial := count(q, ctx, t, budget)
 		c.post(func() {
 			if countDelivered != nil {
 				countDelivered()
