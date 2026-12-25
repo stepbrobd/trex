@@ -129,6 +129,7 @@ func (x *Ctx) arrange(w *rex.Window, i int) {
 		panes = last.order
 	}
 	if len(panes) < 2 {
+		c.layouts[w.WindowID] = windowLayout{index: i}
 		return
 	}
 	lay := x.unzoomed(w)

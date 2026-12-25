@@ -134,6 +134,11 @@ func TestNextLayout(t *testing.T) {
 			t.Errorf("%s: %v", line, err)
 		}
 	}
+	c, _ = testClient(t, "")
+	mustRun(t, c, "next-layout", "next-layout")
+	if i := c.layouts[c.win].index; i != 1 {
+		t.Errorf("one pane, two steps: layout %d", i)
+	}
 }
 
 func TestRotateWindow(t *testing.T) {
