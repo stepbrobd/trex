@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"errors"
 	"log"
 	"os"
@@ -169,6 +170,41 @@ func (w *stopWatch) makeRaw(fd int) (*term.State, error) {
 	}
 	w.restore = func() { restoreTerm(fd, state) }
 	return state, nil
+}
+
+// suspend restores the terminal t, on fd with its mode state, for as long
+// as the process is stopped.
+func (w *stopWatch) suspend(t terminal, fd int, state *term.State) error {
+	if err := t.Leave(); err != nil {
+		return err
+	}
+	restoreTerm(fd, state)
+	stopped := stopProcess()
+	if _, err := w.makeRaw(fd); err != nil {
+		return err
+	}
+	return cmp.Or(t.Enter(), stopped)
+}
+
+// contWait is how long stopGroup waits for SIGCONT once it runs again.
+const contWait = time.Second
+
+// stopGroup stops trex's process group, its job in the shell, and returns
+// once it is continued. The kernel doesn't stop a group that no shell
+// could continue, and then no SIGCONT comes.
+func stopGroup() error {
+	cont := make(chan os.Signal, 1)
+	signals.Notify(cont, syscall.SIGCONT)
+	defer signals.Stop(cont)
+	if err := syscall.Kill(0, syscall.SIGTSTP); err != nil {
+		return err
+	}
+	select {
+	case <-cont:
+		return nil
+	case <-time.After(contWait):
+		return errors.New("suspend-client: no shell to return to")
+	}
 }
 
 // unwatch stops watching: no forced exit can happen after it returns, and

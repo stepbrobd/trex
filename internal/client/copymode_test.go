@@ -682,6 +682,8 @@ func TestCopyModeBindings(t *testing.T) {
 		"MouseDown1Pane":    "select-pane",
 		"MouseDrag1Pane":    "select-pane ; send-keys -X begin-selection",
 		"MouseDragEnd1Pane": "send-keys -X copy-pipe-and-cancel",
+		"DoubleClick1Pane":  "select-pane ; send-keys -X select-word ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel",
+		"TripleClick1Pane":  "select-pane ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel",
 		"WheelUpPane":       "select-pane ; send-keys -X -N 5 scroll-up",
 		"WheelDownPane":     "select-pane ; send-keys -X -N 5 scroll-down",
 	} {

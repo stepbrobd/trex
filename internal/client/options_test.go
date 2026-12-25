@@ -145,7 +145,7 @@ func TestRefusedBind(t *testing.T) {
 	for line, want := range map[string]string{
 		"bind c nosuchcmd":                                           "unknown command: nosuchcmd",
 		"bind c new -s x":                                            "not supported in trex: new-session",
-		"bind c choose-tree":                                         "not supported in trex: choose-tree",
+		"bind c choose-buffer":                                       "not supported in trex: choose-buffer",
 		"bind c split-window -l 1":                                   "command split-window: unknown flag -l (usage: split-window [-hv] [-c start-directory] [-t target-pane])",
 		"bind c display a b":                                         "command display-message: too many arguments (need at most 1) (usage: display-message [-aCIjlNpv] [-c target-client] [-d delay] [-F format] [-t target-pane] [message])",
 		`bind c if-shell "test -n x" "select-pane -L"`:               "if-shell without -F runs a shell command: not supported in trex",

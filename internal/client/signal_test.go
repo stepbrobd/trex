@@ -669,8 +669,9 @@ type attachEnv struct {
 	f     *fakeRex
 	l     *fakeLink
 	null  *os.File
-	gates []func() // releases every gate
-	opts  Options  // attach's, with SignalStatus set by start
+	keys  *io.PipeWriter // what the user types
+	gates []func()       // releases every gate
+	opts  Options        // attach's, with SignalStatus set by start
 }
 
 func newAttachEnv(t *testing.T, setup ...func(*fakeRex)) *attachEnv {
@@ -687,6 +688,7 @@ func newAttachEnv(t *testing.T, setup ...func(*fakeRex)) *attachEnv {
 	newTerminal = func(*os.File, bool, bool) terminal { return e.term }
 	pr, pw := io.Pipe()
 	t.Cleanup(func() { pw.Close() }) // ends the input reader
+	e.keys = pw
 	inputOf = func(*os.File) io.Reader { return pr }
 	exitProcess = func(code int) { e.log.add(fmt.Sprintf("exit %d", code)) }
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
@@ -1130,4 +1132,29 @@ func TestAttachRepeatedHangup(t *testing.T) {
 			})
 		})
 	}
+}
+
+// suspend-client gives the terminal back before the process stops, and
+// takes it again after.
+func TestSuspendClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newAttachEnv(t)
+		old := stopProcess
+		t.Cleanup(func() { stopProcess = old })
+		stopProcess = func() error { e.log.add("stop"); return nil }
+		done := e.start()
+		for _, keys := range []string{"\x02\x1a", "\x02d"} {
+			synctest.Wait()
+			if _, err := io.WriteString(e.keys, keys); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := wait(t, done); err != nil {
+			t.Errorf("attach after a suspend: %v", err)
+		}
+		want := []string{"raw", "terminal leave", "restore", "stop", "raw", "terminal leave", "restore"}
+		if got := e.log.only(want...); !slices.Equal(got, want) {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
 }

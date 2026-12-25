@@ -7,6 +7,8 @@ import (
 )
 
 func init() {
+	commands.Register(command.Spec{Name: "run-shell", Alias: "run", Flags: "bCEc:d:t:", MaxArgs: 1,
+		Usage: "-d delay", Check: checkRunShell}, cmdRunShell)
 	commands.Register(command.Spec{Name: "if-shell", Alias: "if", Flags: "Ft:", MinArgs: 2, MaxArgs: 3,
 		Usage: "-F [-t target-pane] condition command [command]", Check: checkIfShell, Config: true}, cmdIfShell)
 }
@@ -42,5 +44,16 @@ func cmdIfShell(x *Ctx, a *command.Args) error {
 		return fmt.Errorf("if-shell: %w", err)
 	}
 	x.insertAfter(l)
+	return nil
+}
+
+// cmdRunShell is tmux's run-shell -d without a command: the rest of the
+// list waits that many seconds.
+func cmdRunShell(x *Ctx, a *command.Args) error {
+	d, err := shellDelay(a)
+	if err != nil {
+		return err
+	}
+	x.c.after(d, x.Suspend())
 	return nil
 }

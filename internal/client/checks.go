@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/copymode"
@@ -20,6 +21,24 @@ import (
 // errIfShellNoF is the refusal of if-shell without -F, which would run a
 // shell command.
 var errIfShellNoF = fmt.Errorf("if-shell without -F runs a shell command: %w", command.ErrUnsupported)
+
+// checkRunShell: a delay and nothing to run.
+func checkRunShell(a *command.Args) error {
+	if len(a.Positional) > 0 || !a.Has('d') {
+		return fmt.Errorf("%w: run-shell", command.ErrUnsupported)
+	}
+	_, err := shellDelay(a)
+	return err
+}
+
+func shellDelay(a *command.Args) (time.Duration, error) {
+	s, _ := a.Get('d')
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || n < 0 || n > math.MaxInt32 {
+		return 0, fmt.Errorf("invalid delay time: %s", s)
+	}
+	return time.Duration(n * float64(time.Second)), nil
+}
 
 // checkIfShell: -F, and commands that
 // resolve (and pass their own checks), in both branches.

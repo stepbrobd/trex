@@ -66,6 +66,15 @@ func init() {
 	bindDefault("copy-mode-vi", "MouseDown1Pane", "select-pane", "Select the pane clicked")
 	bindDefault("copy-mode-vi", "MouseDrag1Pane", "select-pane ; send-keys -X begin-selection", "Select with the mouse")
 	bindDefault("copy-mode-vi", "MouseDragEnd1Pane", "send-keys -X copy-pipe-and-cancel", "Copy the selection and exit")
+	const take = " ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel"
+	for _, k := range []struct{ key, cmd, note string }{
+		{"DoubleClick1Pane", "select-word", "Copy the word clicked"},
+		{"TripleClick1Pane", "select-line", "Copy the line clicked"},
+	} {
+		pick := "send-keys -X " + k.cmd + take
+		bindDefault("root", k.key, `select-pane -t = ; if-shell -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" "copy-mode -H ; `+pick+`"`, k.note)
+		bindDefault("copy-mode-vi", k.key, "select-pane ; "+pick, k.note)
+	}
 	bindDefault("copy-mode-vi", "WheelUpPane", "select-pane ; send-keys -X -N 5 scroll-up", "Scroll up")
 	bindDefault("copy-mode-vi", "WheelDownPane", "select-pane ; send-keys -X -N 5 scroll-down", "Scroll down")
 }

@@ -279,9 +279,9 @@ func (c *Client) pickSession(x *Ctx, req switchReq, sessions []rex.SessionInfo, 
 
 // findSession finds the session t names among sessions, and the window
 // or pane part after it, if any: t whole, by its label or full ID (a
-// label may hold a :, and an ID does); else the part before t's first
-// :, by its label, its full ID, or a prefix of one label only, as tmux
-// takes a session name; else t by a label prefix. No fnmatch patterns.
+// label may hold a :, and an ID does); else a full ID and a :; else the
+// part before t's first :, by its label or a prefix of one label only, as
+// tmux takes a session name. No fnmatch patterns.
 func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest string, hasRest bool, err error) {
 	exact := func(name string) *rex.SessionInfo {
 		for i := range sessions {
@@ -305,6 +305,11 @@ func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest
 	}
 	if s := exact(t); s != nil {
 		return s, "", false, nil
+	}
+	for i := range sessions {
+		if rest, ok := strings.CutPrefix(t, sessions[i].SessionID+":"); ok {
+			return &sessions[i], rest, rest != "", nil
+		}
 	}
 	name, rest, hasRest := strings.Cut(t, ":")
 	if s := exact(name); s != nil {

@@ -10,9 +10,8 @@ import (
 // tables like keys: a kind, a button for the kinds that have one, and
 // where the pointer is, such as MouseDown1Pane, MouseDrag1Border,
 // WheelUpStatus or MouseDragEnd3Pane, after the modifiers C-, M- and S-.
-// The kinds trex makes are these; tmux's click-counting kinds
-// (SecondClick, DoubleClick, TripleClick) parse, so a configuration can
-// bind them, but trex never makes them.
+// The kinds trex makes are these; tmux's SecondClick parses, so a
+// configuration can bind it, but trex never makes it.
 const (
 	MouseDown    = "MouseDown"
 	MouseUp      = "MouseUp"
@@ -21,6 +20,8 @@ const (
 	WheelUp      = "WheelUp"
 	WheelDown    = "WheelDown"
 	MouseMove    = "MouseMove"
+	DoubleClick  = "DoubleClick"
+	TripleClick  = "TripleClick"
 )
 
 // Mouse locations. trex makes Pane, Border, on the status line Status
@@ -44,7 +45,7 @@ var mouseKinds = []struct {
 	button bool
 }{
 	{MouseDragEnd, true}, {MouseDrag, true}, {MouseDown, true}, {MouseUp, true},
-	{"SecondClick", true}, {"DoubleClick", true}, {"TripleClick", true},
+	{"SecondClick", true}, {DoubleClick, true}, {TripleClick, true},
 	{WheelUp, false}, {WheelDown, false}, {MouseMove, false},
 }
 

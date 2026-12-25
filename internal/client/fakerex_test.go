@@ -354,9 +354,14 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 				return err
 			}
 			ok = true
-		case "session.list":
+		case "session.list", "session.attach_all":
 			if reply, ok = l.srv.listReply(); !ok {
-				return errors.New("fake: session.list not set")
+				return errors.New("fake: " + method + " not set")
+			}
+			if method == "session.attach_all" {
+				l.srv.mu.Lock()
+				l.srv.attachedAll = true
+				l.srv.mu.Unlock()
 			}
 		case processMethod:
 			return l.srv.process(b, out)
@@ -378,7 +383,11 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 			}
 			reply, ok = `{}`, true
 		case "session.view":
-			reply, ok = l.srv.viewReplyFor(b), true
+			var err error
+			if reply, err = l.srv.viewReplyFor(b); err != nil {
+				return err
+			}
+			ok = true
 			l.mu.Lock()
 			var gate chan struct{}
 			if l.gateView {
@@ -723,6 +732,7 @@ type fakeRex struct {
 	sessions      []rex.SessionInfo
 	otherSessions map[string]rex.View
 	attaches      []string
+	attachedAll   bool // session.attach_all was called
 }
 
 func newFakeRex(t *testing.T, c *Client) *fakeRex {
@@ -827,19 +837,23 @@ func (f *fakeRex) emitChanged() {
 
 // viewReplyFor is session.view's answer for the session the payload
 // names: one of otherSessions as set, else "sess"'s.
-func (f *fakeRex) viewReplyFor(payload []byte) string {
+func (f *fakeRex) viewReplyFor(payload []byte) (string, error) {
 	var a struct {
 		SessionID string `json:"session_id"`
 	}
 	json.Unmarshal(payload, &a)
 	f.mu.Lock()
 	o, ok := f.otherSessions[a.SessionID]
+	allowed := f.attachedAll || slices.Contains(f.attaches, a.SessionID)
 	f.mu.Unlock()
-	if ok {
-		b, _ := json.Marshal(o)
-		return string(b)
+	if !ok {
+		return f.viewReply(), nil
 	}
-	return f.viewReply()
+	if !allowed {
+		return "", &rex.APIError{Code: "conflict", Message: "not attached to the session", Status: 409}
+	}
+	b, _ := json.Marshal(o)
+	return string(b), nil
 }
 
 // requestsOf returns the payloads of the Calls of method so far.

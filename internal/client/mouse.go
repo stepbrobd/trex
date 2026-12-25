@@ -811,6 +811,7 @@ func (c *Client) pressMouse(me *mouseEvent, bit uint16, first bool) {
 	}
 	if first {
 		c.dispatchMouse(me)
+		c.countClick(me)
 		return
 	}
 	c.forwardMouse(me) // a later press runs no binding: it is the owner's, if anything
@@ -834,6 +835,7 @@ func (c *Client) dragMouse(me *mouseEvent) {
 		return // a button whose press trex never saw (after focus out, say)
 	}
 	g.dragging = true
+	c.clicks.reset()
 	me.Kind, me.Hit, me.Target, me.Held = keys.MouseDrag, g.down, g.owner, g.held
 	me.DownX, me.DownY = g.pressX[me.Button], g.pressY[me.Button]
 	if g.swallowed&buttonBit(me.Button) != 0 {
@@ -1106,6 +1108,8 @@ func (c *Client) forwardMouse(me *mouseEvent) {
 		if !c.wouldReport(block, me) {
 			return
 		}
+	case keys.DoubleClick, keys.TripleClick:
+		return // the program got the presses
 	case keys.MouseMove:
 		if !c.owns(block) || !c.mouseFresh(block) || !c.wouldReport(block, me) {
 			return

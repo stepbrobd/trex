@@ -86,6 +86,7 @@ func testClient(t *testing.T, prefix string) (*Client, *fakeLink) {
 		c.panes[b] = &paneState{}
 	}
 	c.r = &fakeScreen{}
+	c.suspend = func() error { return nil }
 	c.w, c.h = 40, 10
 	c.applyView()
 	rec.calls = nil
@@ -435,8 +436,10 @@ func TestDefaultBindings(t *testing.T) {
 		"WheelUpStatus":      "previous-window",
 		"WheelDownStatus":    "next-window",
 		// tmux's, with quoted commands for its {} blocks.
-		"WheelUpPane":    `if-shell -F '#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -e'`,
-		"MouseDrag1Pane": `if-shell -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -M'`,
+		"WheelUpPane":      `if-shell -F '#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -e'`,
+		"DoubleClick1Pane": `select-pane -t = ; if-shell -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -H ; send-keys -X select-word ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel'`,
+		"TripleClick1Pane": `select-pane -t = ; if-shell -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel'`,
+		"MouseDrag1Pane":   `if-shell -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -M'`,
 	}
 	root := tables.Find("root")
 	if root == nil || len(root.List()) != len(rootWant) {
@@ -474,6 +477,7 @@ func TestDefaultBindings(t *testing.T) {
 		"x": `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`,
 		"&": `confirm-before -p 'kill-window #W? (y/n)' kill-window`,
 	}
+	want["C-z"], want["w"] = "suspend-client", "choose-tree -Zw"
 	for i := range 10 {
 		want[strconv.Itoa(i)] = "select-window -t :=" + strconv.Itoa(i)
 	}

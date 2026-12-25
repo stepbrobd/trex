@@ -9,16 +9,33 @@ import (
 func init() {
 	commands.Register(command.Spec{Name: "detach-client", Alias: "detach"}, cmdDetachClient)
 	commands.Register(command.Spec{Name: "refresh-client", Alias: "refresh"}, cmdRefreshClient)
+	commands.Register(command.Spec{Name: "suspend-client", Alias: "suspendc"}, cmdSuspendClient)
 	commands.Register(command.Spec{Name: "send-prefix", Flags: "2", Usage: "[-2]"}, cmdSendPrefix)
 
 	bindDefault("prefix", "C-b", "send-prefix", "Send the prefix key")
 	bindDefault("prefix", "d", "detach-client", "Detach the current client")
+	bindDefault("prefix", "C-z", "suspend-client", "Suspend the current client")
 	bindDefault("prefix", "r", "refresh-client", "Redraw the current client")
 }
 
 func cmdDetachClient(x *Ctx, _ *command.Args) error {
 	x.c.quit = errDetached
 	return nil
+}
+
+// cmdSuspendClient stops trex as C-z stops a program in a shell, and
+// redraws once the shell continues it. The loop waits meanwhile.
+func cmdSuspendClient(x *Ctx, _ *command.Args) error {
+	c := x.c
+	c.endStaleGesture(uv.BlurEvent{})
+	c.popTitle()
+	c.title.shownOK = false
+	err := c.suspend()
+	c.mouseMotion = false // Leave turned it off
+	c.motionChanged()
+	c.resize()
+	c.applyView()
+	return err
 }
 
 func cmdRefreshClient(x *Ctx, _ *command.Args) error {

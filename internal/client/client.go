@@ -265,7 +265,10 @@ type Client struct {
 	in  io.Reader // stdin, read by readInput
 	out *os.File
 	r   screen
-	pd  *render.PaneDrawer
+	// suspend gives the terminal back and stops the process until it is
+	// continued (stopWatch.suspend).
+	suspend func() error
+	pd      *render.PaneDrawer
 
 	w, h int
 
@@ -331,6 +334,7 @@ type Client struct {
 	inputCh  chan uv.Event
 	input    inputState // parses inputCh's raw bytes (input.go)
 	mouse    mouseState // the mouse's gesture, and the status line's last frame (mouse.go)
+	clicks   clickCount // the presses of a double or triple click so far (click.go)
 	// holding is the list, and its command, that the call whose then is
 	// running holds (goViewThen): a call the then sends holds it too.
 	holding struct {
@@ -385,6 +389,7 @@ var (
 		return r
 	}
 	inputOf     = func(in *os.File) io.Reader { return in }
+	stopProcess = stopGroup
 	exitProcess = os.Exit
 	signals     = sigOS{signal.Ignored, signal.Notify, signal.Reset, signal.Stop}
 )
@@ -504,6 +509,7 @@ func attach(l link, clientID, session string, in, out *os.File, opts Options) (e
 	}
 	defer t.Leave()
 	c.r = t
+	c.suspend = func() error { return w.suspend(t, fd, state) }
 	// Deferred after the terminal's leave, so it runs before it: if the
 	// loop panics, finish doesn't run, and this still puts the title
 	// back before the terminal is restored. After finish it does nothing.
