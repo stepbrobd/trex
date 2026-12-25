@@ -42,8 +42,7 @@ var trexOptions = map[string]struct {
 	"status-style":    {},
 	"status-bg":       {},
 	"status-fg":       {},
-	// The status line's format
-	// (internal/client/bar.go).
+	// The status line's format (internal/client/bar.go).
 	// TODO: status-format's lines after the first aren't drawn.
 	"status-format":                {},
 	"status-justify":               {},
@@ -62,9 +61,13 @@ var trexOptions = map[string]struct {
 	"window-status-last-style":     {},
 	"window-status-bell-style":     {},
 	"window-status-activity-style": {},
-	// Messages and prompts, and copy mode's selection and position.
-	"message-style": {},
-	"mode-style":    {},
+	// Messages and prompts, and copy mode.
+	"message-style":                 {},
+	"mode-style":                    {},
+	"copy-mode-position-style":      {},
+	"copy-mode-selection-style":     {},
+	"copy-mode-match-style":         {},
+	"copy-mode-current-match-style": {},
 	// The borders' styles (internal/client/draw.go, frameBorders).
 	"pane-border-style":        {},
 	"pane-active-border-style": {},

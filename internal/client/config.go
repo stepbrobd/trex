@@ -154,17 +154,10 @@ func pathless(err error) error {
 // (command.AssignCommand), applied as they run: never for a file with a
 // structural error or source-file -n. A structural error is reported at
 // its line.
-func parseConfig(src string, r *confReport) ([]command.ConfCmd, error) {
-	var none *Client
+func (c *Client) parseConfig(src string, r *confReport) ([]command.ConfCmd, error) {
 	cmds, err := command.ParseConfig(src, command.ConfOptions{
 		Expand: &command.Expand{Var: lookupVar, Home: homeDir},
-		Cond: func(format string) (bool, error) {
-			if err := checkCondFormat(format); err != nil {
-				return false, err
-			}
-			return none.condTrue(format, "")
-		},
-		Skip: func(line int, msg string) { r.add(line, msg, msgUnjudged) },
+		Cond:   func(format string) bool { return c.formatTrue(format, "") },
 	})
 	if err != nil {
 		line := 0
@@ -182,18 +175,17 @@ func parseConfig(src string, r *confReport) ([]command.ConfCmd, error) {
 type msgKind int
 
 const (
-	msgError    msgKind = iota // tmux would refuse it too
-	msgSkip                    // only trex can't do it
-	msgUnjudged                // a %if trex can't judge: no branch ran (a skip)
+	msgError msgKind = iota // tmux would refuse it too
+	msgSkip                 // only trex can't do it
 )
 
 // confLoad is one load: its files' reports in the order they started, its
 // counts, and the files being sourced (the stack).
 type confLoad struct {
-	names                 []string // the files it was asked for, for its header
-	reports               []*confReport
-	stack                 []string
-	errs, skips, unjudged int
+	names       []string // the files it was asked for, for its header
+	reports     []*confReport
+	stack       []string
+	errs, skips int
 }
 
 // report starts a file's report.
@@ -218,9 +210,6 @@ func (r *confReport) add(line int, msg string, kind msgKind) {
 		l.errs++
 	case msgSkip:
 		l.skips++
-	case msgUnjudged:
-		l.skips++
-		l.unjudged++
 	}
 	where := displayPath(r.file)
 	if line > 0 {
@@ -331,9 +320,6 @@ func (c *Client) finishLoad(l *confLoad) {
 		names = append(names, "nothing")
 	}
 	head := fmt.Sprintf("loaded %s: %d %s, %d skipped", strings.Join(names, ", "), l.errs, plural(l.errs, "error", "errors"), l.skips)
-	if l.unjudged > 0 {
-		head += fmt.Sprintf(", %d %s not understood", l.unjudged, plural(l.unjudged, "condition", "conditions"))
-	}
 	msgs := []confMsg{{text: head, head: true}}
 	for _, r := range l.reports {
 		msgs = append(msgs, r.msgs...)
@@ -371,27 +357,19 @@ func (c *Client) addConfigMessages(msgs []confMsg) {
 // maxConfigMessages is the most lines the list keeps: the newest.
 const maxConfigMessages = 2000
 
-// flashConfig says on the status line how many errors a load had and how
-// many %if conditions it couldn't judge (whose whole block didn't run),
-// if any: skips alone say nothing. The message waits for the list that
-// ran the load to end, and joins the last message it showed (bind r
-// source-file f \; display reloaded: "reloaded; config: 2 errors ...").
+// flashConfig says on the status line how many errors a load had, if any:
+// skips alone say nothing. The message waits for the list that ran the load
+// to end, and joins the last message it showed (bind r source-file f \;
+// display reloaded: "reloaded; config: 2 errors ...").
 func (c *Client) flashConfig(l *confLoad) {
-	var parts []string
-	if l.errs > 0 {
-		parts = append(parts, fmt.Sprintf("%d %s", l.errs, plural(l.errs, "error", "errors")))
-	}
-	if l.unjudged > 0 {
-		parts = append(parts, fmt.Sprintf("%d %s not understood", l.unjudged, plural(l.unjudged, "condition", "conditions")))
-	}
-	if len(parts) == 0 {
+	if l.errs == 0 {
 		return
 	}
 	how := "show-messages"
 	if p := c.prefixHelpName(); p != "" {
 		how = p + " : show-messages"
 	}
-	c.confFlash = fmt.Sprintf("config: %s (%s)", strings.Join(parts, ", "), how)
+	c.confFlash = fmt.Sprintf("config: %d %s (%s)", l.errs, plural(l.errs, "error", "errors"), how)
 	c.post(func() {
 		if c.confFlash != "" {
 			c.flash("")
@@ -412,7 +390,7 @@ func (c *Client) runStartupConfig(cfg *Config) {
 		defer func() { c.sessionState = nil }()
 	}
 	for _, f := range cfg.files {
-		cmds, err := parseConfig(f.src, f.r)
+		cmds, err := c.parseConfig(f.src, f.r)
 		if err != nil {
 			continue
 		}
@@ -451,7 +429,7 @@ func (c *Client) sourceFile(l *confLoad, path string, parseOnly bool) error {
 		r.add(0, err.Error(), msgError)
 		return nil
 	}
-	cmds, err := parseConfig(src, r)
+	cmds, err := c.parseConfig(src, r)
 	if err != nil {
 		return nil
 	}

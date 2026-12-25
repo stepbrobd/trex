@@ -1,6 +1,7 @@
 package client
 
 import (
+	"fmt"
 	"log"
 	"strings"
 
@@ -20,8 +21,7 @@ func init() {
 // a supported option's new value (optionChanged). trex keeps one value
 // per option, so the scope flags and -t don't matter. A value trex
 // refuses (mode-keys emacs, say), and an option that has no effect in
-// trex, are logged. -F is taken only for a value without a #: trex
-// doesn't expand formats.
+// trex, are logged. -F expands the value's formats for the target.
 //
 // TODO: with one value per option, set -p or setw (without -g) on
 // pane-border-style, pane-active-border-style, pane-border-indicators or
@@ -29,6 +29,13 @@ func init() {
 // line), where tmux changes only that pane's or window's.
 func cmdSetOption(x *Ctx, a *command.Args) error {
 	name, value, hasValue, f := setArgs(a)
+	if a.Has('F') {
+		block, err := x.Pane(a)
+		if err != nil {
+			return err
+		}
+		value = x.c.newFormat(block).expand(value)
+	}
 	r, err := x.c.opt.Set(name, value, hasValue, f)
 	switch {
 	case err != nil:
@@ -48,6 +55,9 @@ func cmdSetOption(x *Ctx, a *command.Args) error {
 			x.reportSkip(r.Def.Name + ": no effect in trex")
 		}
 	case r.Changed && r.Def.Class == options.Supported:
+		if col := undrawable(r.Def.Type, value); col != "" {
+			x.c.skip(x, r.Def.Name+": trex can't draw the colour "+col)
+		}
 		x.c.optionChanged(x, r.Def.Name)
 	case r.Changed && r.Def.Class == options.User:
 		x.c.dirty = true // a style's format may read it (liveStatusStyle)
@@ -72,17 +82,28 @@ func setArgs(a *command.Args) (name, value string, hasValue bool, f options.Flag
 	return
 }
 
-// checkSetOption is what set-option can be judged on with no state: -F
-// only for a value without a # (trex doesn't expand formats), an option
-// that exists (unless -q), and a value its type takes (options.CheckSet).
-// So bind x set -g nosuchoption 1 is refused at the bind.
+// checkSetOption is what set-option can be judged on with no state: an
+// option that exists (unless -q), and a value its type takes
+// (options.CheckSet), unless -F makes the value when it runs. So bind x set
+// -g nosuchoption 1 is refused at the bind.
 func checkSetOption(a *command.Args) error {
 	name, value, hasValue, f := setArgs(a)
-	if a.Has('F') && strings.Contains(value, "#") {
-		return unsupportedf("set-option -F: trex doesn't expand formats: %s", value)
-	}
 	if len(a.Positional) == 0 {
 		return nil // the spec's argument count refuses it first
 	}
-	return options.CheckSet(name, value, hasValue, f)
+	if a.Has('F') && strings.Contains(value, "#") {
+		if _, err := options.Lookup(name); err != nil && !f.Quiet {
+			return err
+		}
+		return nil
+	}
+	if err := options.CheckSet(name, value, hasValue, f); err != nil {
+		return err
+	}
+	if d, err := options.Lookup(name); err == nil && d.Type == options.Style && !strings.Contains(value, "#{") {
+		if _, ok := parseStyle(value); !ok && undrawable(d.Type, value) == "" {
+			return fmt.Errorf("invalid style: %s", value)
+		}
+	}
+	return nil
 }

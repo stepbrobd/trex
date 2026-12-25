@@ -11,25 +11,7 @@ import (
 )
 
 var (
-	// styleBorder and styleBorderActive are trex's borders while
-	// pane-border-style and pane-active-border-style are unset
-	// (frameBorders); tmux's defaults differ (fg=themelightgrey, and a
-	// format choosing among themegreen and others by the pane's state),
-	// trex keeping its own look.
-	styleBorder       = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 8}}
-	styleBorderActive = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 2}}
-	styleDim          = render.Style{Attrs: render.AttrFaint}
-	// The fill outside a window smaller than trex's pane area
-	// (drawOutside) is the inactive border's style. tmux 3.8's is
-	// fill-character's default, #[fg=themelightgrey]#[acs]~, a middle
-	// dot (U+00B7) in the colour of its default pane-border-style, which
-	// trex keeps as a rule: the fill follows pane-border-style, and
-	// unset, trex's palette 8. (tmux's stays themelightgrey whatever
-	// pane-border-style is, measured.)
-	//
-	// TODO: fill-character is accepted by set-option but not applied: a
-	// format with is_inside and is_outside, and #[acs], which trex's
-	// formats don't expand.
+	styleDim = render.Style{Attrs: render.AttrFaint}
 )
 
 // borderStyles are the styles of a frame's borders: inactive, and the
@@ -44,23 +26,15 @@ type borderStyles struct {
 	status int
 }
 
-// frameBorders are the borders' styles for a frame, from
-// pane-border-style and pane-active-border-style as styleOpt has them
-// (each expanded once a frame if it has a format, for the focused pane),
-// trex's own while unset, and whether pane-border-indicators splits the
+// frameBorders are the borders' styles for a frame: pane-border-style and
+// pane-active-border-style, and whether pane-border-indicators splits the
 // line between two panes.
-//
-// TODO: tmux expands pane-border-style for each pane, so a format
-// reading the pane's state (pane_in_mode) colours each pane's border
-// its own way; trex expands both for the focused pane only.
 //
 // TODO: pane-border-indicators arrows and both draw arrows on the
 // active pane's borders in tmux; trex takes only their colouring.
 func (c *Client) frameBorders() borderStyles {
-	c.liveStyleOpt(&c.borderOpt)
-	c.liveStyleOpt(&c.activeOpt)
 	ind := c.opt.String("pane-border-indicators")
-	return borderStyles{c.borderOpt.or(styleBorder), c.activeOpt.or(styleBorderActive), ind == "colour" || ind == "both", c.boxStatus()}
+	return borderStyles{c.style("pane-border-style").Style, c.style("pane-active-border-style").Style, ind == "colour" || ind == "both", c.boxStatus()}
 }
 
 // draw builds a frame, queues the title if it changed (queueTitle) and
@@ -407,7 +381,7 @@ func (c *Client) drawPane(f *render.Frame, lp *layout.Pane, win *rex.Window, cur
 	focused := lp.BlockID == win.FocusedBlockID
 	r := lp.Rect
 	if m := c.paneModes[lp.BlockID]; m != nil {
-		d := PaneDraw{F: f, Block: lp.BlockID, Rect: r, Pane: c.pane(lp.BlockID), PD: c.pd, Focused: focused, Style: c.modeStyle()}
+		d := PaneDraw{F: f, Block: lp.BlockID, Rect: r, Pane: c.pane(lp.BlockID), PD: c.pd, Focused: focused, Style: c.style}
 		cur, err := m.Draw(d)
 		if err != nil {
 			return err
@@ -498,13 +472,13 @@ func (c *Client) shownMessage() string {
 
 func (c *Client) statusModel() status.Model {
 	m := c.windowsModel()
-	m.Style, m.MessageStyle = c.liveStatusStyle(), c.messageStyle()
+	m.Style, m.MessageStyle = c.statusStyle(), c.messageStyle()
 	m.Message = c.shownMessage()
 	if m.Message == "" && c.rc.down {
 		m.Message = "reconnecting…"
 	}
 	m.Alert = focusAlerts[c.focusWarn]
-	m.Format = status.Format{Text: c.barText(&m), Word: applyBarStyle}
+	m.Format = status.Format{Text: c.barText(&m), Word: styleWord}
 	return m
 }
 

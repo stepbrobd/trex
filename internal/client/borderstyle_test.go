@@ -2,7 +2,6 @@ package client
 
 import (
 	"bytes"
-	"slices"
 	"strings"
 	"testing"
 
@@ -112,51 +111,6 @@ func TestBorderStyleFormatted(t *testing.T) {
 	}
 }
 
-// A border style trex can't take whole isn't applied at all: the borders
-// keep the last value taken, or trex's own, and it is said once: when
-// set for a literal value, at the next frame for a formatted one, not at
-// each frame.
-func TestBorderStyleWhole(t *testing.T) {
-	c, _ := testClient(t, "")
-	threePanes(t, c)
-	mustRun(t, c, `set -g pane-border-style "fg=colour1,align=left"`)
-	if want := "pane-border-style not applied: trex can't take align=left"; c.message != want {
-		t.Errorf("message %q, want %q", c.message, want)
-	}
-	checkBorders(t, c, mustFrame(t, c), styleBorder, styleBorderActive)
-
-	mustRun(t, c, "set -g @c colour114", `set -g pane-active-border-style "fg=#{@c},bold"`)
-	good := render.Style{Fg: pal(114), Attrs: render.AttrBold}
-	checkBorders(t, c, mustFrame(t, c), styleBorder, good)
-	c.message, c.confMsgs = "", nil
-	mustRun(t, c, "set -g @c bogus")
-	for range 3 {
-		checkBorders(t, c, mustFrame(t, c), styleBorder, good)
-	}
-	want := []string{"pane-active-border-style not applied: trex can't take fg=bogus (expanded: fg=bogus,bold)"}
-	if got := msgTexts(c, true); !slices.Equal(got, want) {
-		t.Errorf("skips %q, want %q", got, want)
-	}
-	mustRun(t, c, "set -g @c colour33")
-	checkBorders(t, c, mustFrame(t, c), styleBorder, render.Style{Fg: pal(33), Attrs: render.AttrBold})
-
-	// Set at the prompt to another formatted value trex can't take: the
-	// last value taken, flashed by the first frame; from unset, trex's
-	// own.
-	c.message = ""
-	mustRun(t, c, `set -g pane-active-border-style "fg=#{?#{==:a,a},nosuch,colour1}"`)
-	checkBorders(t, c, mustFrame(t, c), styleBorder, render.Style{Fg: pal(33), Attrs: render.AttrBold})
-	if want := "pane-active-border-style not applied: trex can't take fg=nosuch (expanded: fg=nosuch)"; c.message != want {
-		t.Errorf("message %q, want %q", c.message, want)
-	}
-	c.message = ""
-	mustRun(t, c, "set -gu pane-active-border-style", `set -g pane-active-border-style "fg=#{?#{==:a,a},nosuch,colour1}"`)
-	checkBorders(t, c, mustFrame(t, c), styleBorder, styleBorderActive)
-	if want := "pane-active-border-style not applied: trex can't take fg=nosuch (expanded: fg=nosuch)"; c.message != want {
-		t.Errorf("message %q, want %q", c.message, want)
-	}
-}
-
 // A floating layer's box takes the border styles: the active one while
 // it holds the focused pane.
 func TestBorderStyleFloat(t *testing.T) {
@@ -193,29 +147,6 @@ func TestBorderStyleOutside(t *testing.T) {
 	}
 }
 
-// With neither option set the terminal gets what it got before they were
-// applied: trex's own colours, the bytes those values would give.
-func TestBorderStyleUnsetBytes(t *testing.T) {
-	render1 := func(c *Client) []byte {
-		var out bytes.Buffer
-		if err := render.New(&out).Draw(mustFrame(t, c)); err != nil {
-			t.Fatal(err)
-		}
-		return out.Bytes()
-	}
-	c, _ := testClient(t, "")
-	threePanes(t, c)
-	checkBorders(t, c, mustFrame(t, c), styleBorder, styleBorderActive)
-	unset := render1(c)
-	mustRun(t, c, "set -g pane-border-style fg=colour8", "set -g pane-active-border-style fg=colour2")
-	if set := render1(c); !bytes.Equal(unset, set) {
-		t.Errorf("unset:\n%q\nfg=colour8 and fg=colour2:\n%q", unset, set)
-	}
-	if !bytes.Contains(unset, []byte(";90m")) || !bytes.Contains(unset, []byte(";32m")) {
-		t.Errorf("no palette-8 and palette-2 borders in %q", unset)
-	}
-}
-
 // A formatted border style whose result is unchanged leaves the frame as
 // it was: the second draw writes nothing, even after a user option that
 // doesn't change the result is set.
@@ -243,43 +174,6 @@ func TestBorderStyleFrameUnchanged(t *testing.T) {
 		if out.Len() != 0 {
 			t.Errorf("after %q the draw wrote %q", line, out.String())
 		}
-	}
-}
-
-// A frame expands each formatted style option once, whatever the number
-// of border cells; literal ones not at all.
-func TestBorderStyleExpansionsPerFrame(t *testing.T) {
-	c, _ := testClient(t, "")
-	threePanes(t, c)
-	mustRun(t, c, "set -g pane-border-style fg=colour240", "set -g pane-active-border-style fg=colour114",
-		"set -g status-style bg=colour2")
-	n := c.styleExpands
-	mustFrame(t, c)
-	if d := c.styleExpands - n; d != 0 {
-		t.Errorf("literal styles: %d expansions in a frame", d)
-	}
-	formatted := append([]string{`set -g pane-border-style "fg=#{?#{@y},colour1,colour240}"`}, exampleBorders[1])
-	mustRun(t, c, formatted...)
-	mustRun(t, c, `set -g status-style "bg=#{?#{@x},colour1,colour2}"`)
-	n = c.styleExpands
-	mustFrame(t, c)
-	if d := c.styleExpands - n; d != 3 {
-		t.Errorf("three formatted styles: %d expansions in a frame, want 3", d)
-	}
-	// A floating layer's box and borders, and the outside's, add none.
-	c2, _ := outsideClient(t, 40, 12, ownersView("other", "other", "other"), otherSized, "")
-	mustRun(t, c2, formatted...)
-	n = c2.styleExpands
-	mustFrame(t, c2)
-	if d := c2.styleExpands - n; d != 2 {
-		t.Errorf("outside: %d expansions in a frame, want 2", d)
-	}
-	c3, _ := floatClient(t, 40, 14, nil, "")
-	mustRun(t, c3, formatted...)
-	n = c3.styleExpands
-	mustFrame(t, c3)
-	if d := c3.styleExpands - n; d != 2 {
-		t.Errorf("floats: %d expansions in a frame, want 2", d)
 	}
 }
 

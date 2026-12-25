@@ -128,7 +128,7 @@ func TestParseRoundTrip(t *testing.T) {
 
 func TestParseAliases(t *testing.T) {
 	aliases := map[string]string{
-		// uv's spelling, which -prefix took before
+		// uv's spelling
 		"ctrl+b": "C-b", "ctrl+a": "C-a", "alt+left": "M-Left", "ctrl+shift+b": "C-S-b", "alt+shift+b": "M-S-b",
 		"meta+b": "M-b", "super+b": "Super-b", "shift+tab": "BTab", "ctrl+space": "C-Space", "ctrl++": "C-+",
 		"up": "Up", "pgup": "PPage", "pgdown": "NPage", "space": "Space", "enter": "Enter", "esc": "Escape",

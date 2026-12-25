@@ -481,8 +481,8 @@ func TestConfigVariables(t *testing.T) {
 
 // %if as tmux 3.8 reads it (measured): $VAR in the format, a comment after
 // it, on one line; %1 at a line's start is a command (an error for that
-// line, the file goes on); ==, != and the host; an unjudged %if runs no
-// branch, said in the flash.
+// line, the file goes on); ==, != and the host; a variable trex doesn't have
+// is empty.
 func TestConfigConditions(t *testing.T) {
 	host, _ := os.Hostname()
 	short, _, _ := strings.Cut(host, ".")
@@ -497,26 +497,27 @@ set -g @short yes
 %endif
 %1 hello
 set -g @after yes
-%if "#{version}"
+%if "#{>=:#{version},3.2}"
+set -g @new yes
+%endif
+%if "#{nosuch}"
 set -g @never 1
-%else
-set -g @never 2
 %endif
 `
 	home := configHome(t, map[string]string{".tmux.conf": src})
 	c, _ := configClient(t, Options{}, defaultPaths(home)...)
-	for o, want := range map[string]string{"@var": "yes", "@one": "yes", "@host": "yes", "@short": "yes", "@after": "yes"} {
+	for o, want := range map[string]string{"@var": "yes", "@one": "yes", "@host": "yes", "@short": "yes", "@after": "yes", "@new": "yes"} {
 		if got := c.opt.String(o); got != want {
 			t.Errorf("%s = %q, want %q", o, got, want)
 		}
 	}
 	if c.opt.IsSet("@never") {
-		t.Error("an unjudged %if ran a branch")
+		t.Error("a false %if ran")
 	}
 	if got := msgTexts(c, false); !slices.Equal(got, []string{"~/.tmux.conf:10: unknown command: %1"}) {
 		t.Errorf("errors %q", got)
 	}
-	if c.message != "config: 1 error, 1 condition not understood (C-b : show-messages)" {
+	if c.message != "config: 1 error (C-b : show-messages)" {
 		t.Errorf("message %q", c.message)
 	}
 	delete(vars, "TREXTEST_C")
@@ -721,7 +722,7 @@ func TestConfigSkipWording(t *testing.T) {
 bind b split-window -h "htop"
 bind c send-keys C-l
 bind d send -X pipe "cat"
-bind e if -F "#{client_prefix}" "display x"
+bind e if -F "#{nosuch}" "display x"
 source-file -F "#{d}"
 bind f resize-pane -T
 bind g command-prompt 'display ${HOME}/%%'
@@ -735,7 +736,6 @@ bind g command-prompt 'display ${HOME}/%%'
 		"~/.tmux.conf:2: split-window: trex runs no command given to it",
 		"~/.tmux.conf:3: send-keys: only -X and -M are supported",
 		"~/.tmux.conf:4: send-keys -X pipe: not supported in trex",
-		"~/.tmux.conf:5: if-shell: unsupported format: #{client_prefix}",
 		"~/.tmux.conf:6: source-file -F: not supported in trex",
 		"~/.tmux.conf:7: resize-pane -T: not supported in trex",
 	}
@@ -789,15 +789,11 @@ func TestAssignmentsRunTime(t *testing.T) {
 	}
 }
 
-// Small things: #{==:a} is an error; /dev/null reads as empty; a missing
-// file from the prompt is recorded; a long message keeps the notice;
-// set -gF with a format and send-keys with keys are skips, worded the
-// same in a file and in a binding; a quoted CR LF is LF.
+// Small things: /dev/null reads as empty; a missing file from the prompt is
+// recorded; a long message keeps the notice; send-keys with keys is a skip,
+// worded the same in a file and in a binding; a quoted CR LF is LF.
 func TestConfigSmallThings(t *testing.T) {
 	c, _ := testClient(t, "")
-	if err := runCmd(c, SrcPrompt, "bind x if -F '#{==:a}' next"); err == nil || !strings.Contains(err.Error(), "takes two arguments") {
-		t.Errorf("#{==:a}: %v", err)
-	}
 	cfg, err := LoadConfig([]ConfigPath{{Path: os.DevNull, Required: true}})
 	if err != nil || len(cfg.load.reports) != 1 || len(cfg.load.reports[0].msgs) != 0 {
 		t.Errorf("-f /dev/null: %v %+v", err, cfg)
@@ -814,7 +810,7 @@ func TestConfigSmallThings(t *testing.T) {
 
 	home := configHome(t, map[string]string{
 		"e.conf":     "nosuchcommand\n",
-		".tmux.conf": "set -gF @a '#{pane_id}'\nsend-keys q\nbind x send-keys q\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
+		".tmux.conf": "send-keys q\nbind x send-keys q\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
 	})
 	t.Chdir(home)
 	long := strings.Repeat("r", 600)
@@ -826,9 +822,8 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 	c2, _ := configClient(t, Options{}, defaultPaths(home)...)
 	if got := msgTexts(c2, true); !slices.Equal(got, []string{
-		"~/.tmux.conf:1: set-option -F: trex doesn't expand formats: #{pane_id}",
+		"~/.tmux.conf:1: send-keys: only -X and -M are supported",
 		"~/.tmux.conf:2: send-keys: only -X and -M are supported",
-		"~/.tmux.conf:3: send-keys: only -X and -M are supported",
 	}) {
 		t.Errorf("skips %q", got)
 	}

@@ -192,7 +192,7 @@ func TestDefaultBindingsAllForms(t *testing.T) {
 
 // The prefix fires for a non-Latin layout's key at its position (the
 // base-layout key, which trex's kitty flags ask for): ctrl+и or ctrl+б
-// with B as the base key. So does -prefix C-и, the key's own name, which
+// with B as the base key. So does the prefix C-и, the key's own name, which
 // was the only spelling on such a layout before: a name bound nowhere
 // falls back to it. Pressed twice, either prefix sends the press on.
 func TestPrefixNonLatin(t *testing.T) {
@@ -215,8 +215,8 @@ func TestPrefixNonLatin(t *testing.T) {
 		}
 	}
 	// The prefix, by either name, wins before any table: in copy mode,
-	// ctrl+и with -prefix C-и is the prefix, not copy mode's C-b (page
-	// up), as ctrl+b is with -prefix C-b; and before a root binding on C-b.
+	// ctrl+и with the prefix C-и is it, not copy mode's C-b (page
+	// up), as ctrl+b is with C-b; and before a root binding on C-b.
 	for _, prefix := range []string{"C-и", "C-b"} {
 		c := copyClientPrefix(t, prefix)
 		c.handleKey(parsed(t, "\x1b[1080::98;5u"))

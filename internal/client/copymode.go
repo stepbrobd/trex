@@ -125,25 +125,6 @@ var copyModeViKeys = []struct{ key, cmd, note string }{
 	{"y", "copy-selection-and-cancel", "Copy the selection and exit"},
 }
 
-var (
-	// stylePosition is tmux 3.8's default mode-style
-	// (bg=themeyellow,fg=themeblack) in its terminal-palette form:
-	// palette 3 and 0, the theme slots' terminal colours. tmux draws a
-	// client's theme colours instead, RGB from its dark-theme-* or
-	// light-theme-* options (184,134,11 on 13,13,13 when dark). The
-	// position indicator uses it.
-	stylePosition = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 3}}
-	// styleMatch and styleCurrentMatch are tmux's default
-	// copy-mode-match-style and copy-mode-current-match-style, in the
-	// same terminal-palette form.
-	styleMatch        = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 6}}
-	styleCurrentMatch = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 5}}
-	// styleSelection is tmux's default copy-mode-selection-style,
-	// #{E:mode-style}, so stylePosition. Its noattr replaces a selected
-	// cell's attributes.
-	styleSelection = stylePosition
-)
-
 // cmdCopyMode puts a pane in copy mode, as tmux's copy-mode: -u pages up
 // (also when already in copy mode), -e exits when scrolling reaches the
 // bottom, -H hides the position. -M is for a mouse drag: the pane is the
@@ -476,7 +457,7 @@ func (m *copyMode) Draw(d PaneDraw) (render.Cursor, error) {
 					d.F.Set(x0-1, r.Y, render.Cell{Text: " ", Width: 1, Style: c.Style, Link: c.Link})
 				}
 			}
-			d.F.Text(x0, r.Y, s, d.Style.over(render.Style{}))
+			d.F.Text(x0, r.Y, s, d.Style("copy-mode-position-style").Style)
 		}
 	}
 	// A cursor beyond the rect (or past the last column) is hidden rather
@@ -1096,15 +1077,15 @@ func (m *copyMode) searchStatus() string {
 // paint restyles the cells drawn for the view, with its top left at (x0,
 // y0) of f: the search matches, then the selection over them, as tmux
 // applies the selection's style last.
-func (m *copyMode) paint(f *render.Frame, x0, y0 int, sel modeStyle) {
-	m.paintMatches(f, x0, y0)
-	m.paintSelection(f, x0, y0, sel)
+func (m *copyMode) paint(f *render.Frame, x0, y0 int, style func(string) cellStyle) {
+	m.paintMatches(f, x0, y0, style)
+	m.paintSelection(f, x0, y0, style("copy-mode-selection-style"))
 }
 
 // paintSelection puts sel over the selected cells in view
-// (copy-mode-selection-style, whose default is mode-style). It is geometry
+// (copy-mode-selection-style). It is geometry
 // only: it reads no rows.
-func (m *copyMode) paintSelection(f *render.Frame, x0, y0 int, sel modeStyle) {
+func (m *copyMode) paintSelection(f *render.Frame, x0, y0 int, sel cellStyle) {
 	r, ok := m.v.Selection()
 	if !ok {
 		return
@@ -1191,10 +1172,11 @@ func copyArgs(block, cmd string, args []string, pipe bool) (noClip bool, err err
 // paintMatches restyles the cells of the matches in view, drawn with the
 // view's top left at (x0, y0) of f: the match under the cursor in
 // copy-mode-current-match-style, the others in copy-mode-match-style.
-func (m *copyMode) paintMatches(f *render.Frame, x0, y0 int) {
+func (m *copyMode) paintMatches(f *render.Frame, x0, y0 int, style func(string) cellStyle) {
 	if !m.search.Marking {
 		return
 	}
+	match, current := style("copy-mode-match-style").Style, style("copy-mode-current-match-style").Style
 	marks, cur := m.search.Highlights(m.v, m.highlightText())
 	for i, g := range marks {
 		if g == 0 {
@@ -1204,9 +1186,9 @@ func (m *copyMode) paintMatches(f *render.Frame, x0, y0 int) {
 		if x < 0 || y < 0 || x >= f.W || y >= f.H {
 			continue
 		}
-		st := styleMatch
+		st := match
 		if i >= cur[0] && i <= cur[1] {
-			st = styleCurrentMatch
+			st = current
 		}
 		f.Cells[y*f.W+x].Style = st
 	}

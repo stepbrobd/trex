@@ -149,7 +149,6 @@ func TestRefusedBind(t *testing.T) {
 		"bind c split-window -l 1":                                   "command split-window: unknown flag -l (usage: split-window [-hv] [-c start-directory] [-t target-pane])",
 		"bind c display a b":                                         "command display-message: too many arguments (need at most 1) (usage: display-message [-aCIjlNpv] [-c target-client] [-d delay] [-F format] [-t target-pane] [message])",
 		`bind c if-shell "test -n x" "select-pane -L"`:               "if-shell without -F runs a shell command: not supported in trex",
-		`bind c if -F "#{pane_current_path}" next`:                   "if-shell: unsupported format: #{pane_current_path}",
 		`bind c if -F 1 "if 'true' next" prev`:                       "if-shell without -F runs a shell command: not supported in trex",
 		`bind c if -F 1 "nosuch" prev`:                               "if-shell: unknown command: nosuch",
 		"bind Nope test-next-window":                                 "unknown key: Nope",
@@ -252,16 +251,16 @@ func TestTmuxAliases(t *testing.T) {
 func TestSetOptionCommand(t *testing.T) {
 	c, _ := testClient(t, "")
 	for line, want := range map[string]string{
-		"set -g nosuch 1":              "invalid option: nosuch",
-		"set -g status-r x":            "ambiguous option: status-r",
-		"set -g mouse maybe":           "bad value: maybe",
-		"set -g escape-time abc":       "value is invalid: abc",
-		"set -g base-index -1":         "value is too small: -1",
-		"set -g mode-keys VI":          "unknown value: VI",
-		"set -g prefix Nope":           "bad key: Nope",
-		"set -g @q":                    "empty value",
-		"set -gF @f '#{session_name}'": "set-option -F: trex doesn't expand formats: #{session_name}",
-		"set -g @x a b":                "command set-option: too many arguments (need at most 2) (usage: set-option [-aFgopqsuUw] [-t target-pane] option [value])",
+		"set -g nosuch 1":            "invalid option: nosuch",
+		"set -g status-r x":          "ambiguous option: status-r",
+		"set -g mouse maybe":         "bad value: maybe",
+		"set -g escape-time abc":     "value is invalid: abc",
+		"set -g base-index -1":       "value is too small: -1",
+		"set -g mode-keys VI":        "unknown value: VI",
+		"set -g prefix Nope":         "bad key: Nope",
+		"set -g @q":                  "empty value",
+		"set -gF mouse '#{version}'": "bad value: 3.8",
+		"set -g @x a b":              "command set-option: too many arguments (need at most 2) (usage: set-option [-aFgopqsuUw] [-t target-pane] option [value])",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)
@@ -269,7 +268,7 @@ func TestSetOptionCommand(t *testing.T) {
 	}
 	mustRun(t, c,
 		"set -gq nosuch 1",
-		"set -gF @f plain",
+		"set -gF @f '#{session_name}:#{version}'",
 		"set -g history-limit 50000", // accepted, no effect
 		"set -s escape-time 0",       // accepted, no effect
 		"set -g mode-keys emacs",     // refused: stays vi
@@ -280,7 +279,7 @@ func TestSetOptionCommand(t *testing.T) {
 		"setw -g automatic-rename on",
 	)
 	for name, want := range map[string]string{
-		"@f": "plain", "history-limit": "50000", "escape-time": "0", "mode-keys": "vi",
+		"@f": "work:3.8", "history-limit": "50000", "escape-time": "0", "mode-keys": "vi",
 		"renumber-windows": "on", "status-style": "bg=red", "@plugin": "tmux-plugins/tpm",
 	} {
 		if got := c.opt.String(name); got != want {

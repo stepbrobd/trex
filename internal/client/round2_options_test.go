@@ -169,7 +169,6 @@ func TestBindChecks(t *testing.T) {
 		"bind y send -X no-such-motion":           "send-keys: unknown copy-mode command: no-such-motion",
 		"bind y send -X -N 0 cursor-up":           "send-keys: repeat count too small",
 		"bind y command-prompt -T nope":           "unknown type: nope",
-		`bind y if -F "#{nope}" next`:             "if-shell: unsupported format: #{nope}",
 		`bind y if -F 1 "if -F 1 'if true next'"`: "if-shell without -F runs a shell command: not supported in trex",
 		`bind y if -F 1 "send-keys x"`:            "if-shell: send-keys: only -X and -M are supported",
 	} {

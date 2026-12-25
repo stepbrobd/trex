@@ -21,19 +21,13 @@ import (
 // shell command.
 var errIfShellNoF = fmt.Errorf("if-shell without -F runs a shell command: %w", command.ErrUnsupported)
 
-// checkIfShell: -F, a condition condFormat can judge, and commands that
+// checkIfShell: -F, and commands that
 // resolve (and pass their own checks), in both branches.
 func checkIfShell(a *command.Args) error {
 	if !a.Has('F') {
 		return errIfShellNoF
 	}
-	if len(a.Positional) == 0 {
-		return nil // the spec's argument count refuses it first
-	}
-	if err := checkCondFormat(a.Positional[0]); err != nil {
-		return fmt.Errorf("if-shell: %w", err)
-	}
-	for _, src := range a.Positional[1:] {
+	for _, src := range a.Positional[min(1, len(a.Positional)):] {
 		if _, err := commands.Parse(src); errors.Is(err, errIfShellNoF) {
 			return err // one wording, however deep
 		} else if err != nil {

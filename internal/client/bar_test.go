@@ -255,21 +255,20 @@ func TestBarNamesAreText(t *testing.T) {
 func TestBarUnsupported(t *testing.T) {
 	c, _ := testClient(t, "")
 	marker := filepath.Join(t.TempDir(), "ran")
-	mustRun(t, c, "set -g status-format[0] 'a#(touch "+marker+")b#{prefix_highlight}c#{N:x}d#{m/z:a,b}e'")
+	mustRun(t, c, "set -g status-format[0] 'a#(touch "+marker+")b#{prefix_highlight}c#{N:x}d'")
 	for range 3 {
 		f, err := c.frame()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.TrimRight(barText(barRow(f, c.barRow())), " "); got != "abcde" {
+		if got := strings.TrimRight(barText(barRow(f, c.barRow())), " "); got != "abcd" {
 			t.Fatalf("%q", got)
 		}
 	}
 	want := []string{
-		"status line: #(...) not run: trex runs no shell command",
-		"status line: #{prefix_highlight} is empty: trex doesn't have it",
-		"status line: unsupported format: #{N:...}",
-		"status line: unsupported format: #{m/z:...}",
+		"format: #(...) not run: trex runs no shell command",
+		"format: #{prefix_highlight} is empty: trex doesn't have it",
+		"format: #{N:...} is empty: trex doesn't have it",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("said\n%s", strings.Join(got, "\n"))
@@ -386,7 +385,7 @@ func TestModeStyleOver(t *testing.T) {
 		if tc.set != "" {
 			mustRun(t, c, "set -g mode-style "+tc.set)
 		}
-		if got := c.modeStyle().over(cell); got != tc.want {
+		if got := c.style("mode-style").over(cell); got != tc.want {
 			t.Errorf("%q: %+v, want %+v", tc.set, got, tc.want)
 		}
 	}
@@ -399,7 +398,9 @@ func expandText(c *Client, s string) string {
 		w := &c.view.Windows[i]
 		m.Windows = append(m.Windows, status.Window{Label: c.windowLabel(w), Active: w.WindowID == c.win, Last: i == 2})
 	}
-	return c.expandBar(s, &m).text
+	f := c.newFormat(c.focusedBlock())
+	f.run.model, f.timed = &m, true
+	return f.option(s)
 }
 
 // Formats as tmux 3.8 expands them, measured with display-message -p in a
@@ -498,60 +499,6 @@ func TestStrftime(t *testing.T) {
 	}
 }
 
-// The line kept from the last frame is only used while a new one would be
-// the same, whatever changes.
-func TestBarKept(t *testing.T) {
-	cs := barCases(t)
-	i := slices.IndexFunc(cs, func(c barCase) bool { return c.Name == "nord flags 100" })
-	bc := cs[i]
-	c := barClient(t, &bc)
-	mustRun(t, c, "set -g @u one", "set -ga status-right ' #{@u}#{?client_prefix,P,}#{client_width}'", "set -g status-right-length 60")
-	pane := 0
-	row := func() []string {
-		t.Helper()
-		f, err := c.frame()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return barRow(f, c.barRow())
-	}
-	last := row()
-	for _, step := range []struct {
-		name string
-		do   func()
-	}{
-		{"nothing", func() {}},
-		{"a user option", func() { mustRun(t, c, "set -g @u two") }},
-		{"the row's style", func() { mustRun(t, c, "set -g status-style bg=red") }},
-		{"a window's name", func() { c.view.Windows[1].Label = "renamed" }},
-		{"the session's name", func() { c.view.Label = "other" }},
-		{"a bell", func() { c.bells["w0"] = true }},
-		{"the last window", func() { c.track.windows = []string{"w0"} }},
-		{"the window", func() { c.win = "w1" }},
-		{"the prefix", func() { press(c, "ctrl+b") }},
-		{"a window gone", func() { c.view.Windows = c.view.Windows[:3] }},
-		{"the width", func() { c.w = 90; c.applyView() }},
-		{"the time", func() { bc.Time += 3600 }},
-		{"what a pane's variable reads", func() { mustRun(t, c, "set -g status-left '#{pane_in_mode}'") }},
-		{"the pane's mode", func() { pane++; c.paneModes[c.focusedBlock()] = &fakePaneMode{} }},
-		{"unset", func() { mustRun(t, c, "set -g status-left x") }},
-	} {
-		step.do()
-		got := row()
-		c.bar.kept = barKept{}
-		if want := row(); !slices.Equal(got, want) {
-			t.Errorf("%s: kept\n%q, now\n%q", step.name, barText(got), barText(want))
-		}
-		if changed := !slices.Equal(got, last); changed == (step.name == "nothing") {
-			t.Errorf("%s: changed %v\n%q", step.name, changed, barText(got))
-		}
-		last = got
-	}
-	if pane != 1 {
-		t.Error("the pane's mode wasn't tried")
-	}
-}
-
 func BenchmarkBar(b *testing.B) {
 	cs := barCases(b)
 	for _, name := range []string{"nord 120", "nord many 160"} {
@@ -561,15 +508,6 @@ func BenchmarkBar(b *testing.B) {
 			f := render.NewFrame(c.w, c.h)
 			b.ReportAllocs()
 			for b.Loop() {
-				status.Draw(f, 0, c.statusModel())
-			}
-		})
-		b.Run(name+" changed", func(b *testing.B) {
-			c := barClient(b, &cs[i])
-			f := render.NewFrame(c.w, c.h)
-			b.ReportAllocs()
-			for b.Loop() {
-				c.bar.kept = barKept{}
 				status.Draw(f, 0, c.statusModel())
 			}
 		})

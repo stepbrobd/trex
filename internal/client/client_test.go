@@ -104,6 +104,18 @@ func usePrefix(t *testing.T, c *Client, prefix string) {
 	}
 }
 
+// tmux's default styles, with its theme's colours from the terminal.
+var (
+	statusDefault     = render.Style{Fg: pal(0), Bg: pal(2)}
+	messageDefault    = render.Style{Fg: pal(0), Bg: pal(3)}
+	styleSelection    = messageDefault
+	stylePosition     = messageDefault
+	styleMatch        = render.Style{Fg: pal(0), Bg: pal(6)}
+	styleCurrentMatch = render.Style{Fg: pal(0), Bg: pal(5)}
+	styleBorder       = render.Style{Fg: pal(7)}
+	styleBorderActive = render.Style{Fg: pal(2)}
+)
+
 // plainBar leaves the clock and the pane's title off the status line and
 // has the current window in bold.
 func plainBar(c *Client) {

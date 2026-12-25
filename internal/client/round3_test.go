@@ -97,19 +97,6 @@ func TestChecksEmptyArgs(t *testing.T) {
 	}
 }
 
-func TestIfShellFormatChecks(t *testing.T) {
-	c, _ := testClient(t, "")
-	for line, want := range map[string]string{
-		`bind x if -F '#{pane_in_mode' new-window`:     "if-shell: unterminated format: #{pane_in_mode",
-		`bind x if -F '#{m/x:#{pane_in_mode},1}' next`: "if-shell: unsupported format: #{m/x:...}",
-		`bind x if -F '#{||:1,#{alternate_on' next`:    "if-shell: unterminated format: #{||:1,#{alternate_on",
-	} {
-		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
-			t.Errorf("%s: %v, want %q", line, err, want)
-		}
-	}
-}
-
 // A key the mode's table doesn't bind runs the root table's binding, as
 // tmux does; one bound in both runs the mode's; one bound in neither is
 // swallowed. The prefix still comes first.
@@ -159,7 +146,7 @@ func TestSetOptionBindCheck(t *testing.T) {
 		"bind x set -g nosuchoption 1": "invalid option: nosuchoption",
 		"bind x set -g prefix bogus":   "bad key: bogus",
 		"bind x set -g mouse maybe":    "bad value: maybe",
-		"bind x set -gF @x '#{a}'":     "set-option -F: trex doesn't expand formats: #{a}",
+		"bind x set -gF nosuch '#S'":   "invalid option: nosuch",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)

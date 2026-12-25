@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/user"
 
@@ -39,13 +38,7 @@ func init() {
 		return setVar(a.Positional[0], a.Positional[1])
 	})
 	commands.SetConfig(command.ConfOptions{
-		Cond: func(format string) (bool, error) {
-			if err := checkCondFormat(format); err != nil {
-				return false, err
-			}
-			return none.condTrue(format, "")
-		},
-		Skip: func(line int, msg string) { log.Printf("command line %d: %s", line, msg) },
+		Cond: func(format string) bool { return none.formatTrue(format, "") },
 	})
 }
 

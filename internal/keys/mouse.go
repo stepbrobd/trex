@@ -24,8 +24,8 @@ const (
 )
 
 // Mouse locations. trex makes Pane, Border, on the status line Status
-// (a window's name), StatusLeft (the session), StatusRight (the
-// indicators) and StatusDefault (the rest: the window list's other
+// (a window's name), StatusLeft (the session), StatusRight
+// and StatusDefault (the rest: the window list's other
 // columns, or a message), and Control7 to Control9 (a floating pane's
 // controls); the others are tmux's, and parse.
 const (

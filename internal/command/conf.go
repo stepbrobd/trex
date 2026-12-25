@@ -1,7 +1,6 @@
 package command
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -19,12 +18,8 @@ type ConfOptions struct {
 	// Expand expands ~ and $VAR (SplitExpand). A variable assigned
 	// earlier in the same source is seen, before Assign applies it.
 	Expand *Expand
-	// Cond judges a %if or %elif format. An error (a format trex can't
-	// judge) runs none of the %if's branches, and goes to Skip.
-	Cond func(format string) (bool, error)
-	// Skip reports what ParseConfig leaves out, at a line: a %if whose
-	// format can't be judged.
-	Skip func(line int, msg string)
+	// Cond judges a %if or %elif format.
+	Cond func(format string) bool
 }
 
 // ParseConfig parses a config file's source as tmux 3.8 parses one, as
@@ -78,7 +73,7 @@ func ParseConfig(src string, o ConfOptions) ([]ConfCmd, error) {
 	sc := &scanner{src: src, line: 1, exp: exp}
 	type frame struct {
 		active  bool // this branch runs
-		taken   bool // a branch has run, or none may (an unjudged %if)
+		taken   bool // a branch has run
 		parent  bool // the enclosing branch runs
 		sawElse bool
 	}
@@ -88,19 +83,6 @@ func ParseConfig(src string, o ConfOptions) ([]ConfCmd, error) {
 		hidden bool // the statement after %hidden
 	)
 	active := func() bool { return len(stack) == 0 || stack[len(stack)-1].active }
-	judge := func(line int, cond string) (ok, unjudged bool) {
-		if o.Cond == nil {
-			return false, true
-		}
-		ok, err := o.Cond(cond)
-		if err != nil {
-			if o.Skip != nil {
-				o.Skip(line, fmt.Sprintf("%%if %s: %v: no branch run", cond, err))
-			}
-			return false, true
-		}
-		return ok, false
-	}
 	for {
 		argv, line, err := sc.command(true)
 		if ce, ok := err.(*CommandError); ok {
@@ -132,8 +114,8 @@ func ParseConfig(src string, o ConfOptions) ([]ConfCmd, error) {
 		case "%if":
 			f := frame{parent: active(), taken: true}
 			if f.parent {
-				ok, unjudged := judge(line, argv[1])
-				f.active, f.taken = ok, ok || unjudged
+				f.active = o.Cond != nil && o.Cond(argv[1])
+				f.taken = f.active
 			}
 			stack = append(stack, f)
 			continue
@@ -144,8 +126,8 @@ func ParseConfig(src string, o ConfOptions) ([]ConfCmd, error) {
 			f := &stack[len(stack)-1]
 			f.active = false
 			if f.parent && !f.taken {
-				ok, unjudged := judge(line, argv[1])
-				f.active, f.taken = ok, ok || unjudged
+				f.active = o.Cond != nil && o.Cond(argv[1])
+				f.taken = f.active
 			}
 			continue
 		case "%else":

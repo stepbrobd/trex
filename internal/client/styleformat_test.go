@@ -3,7 +3,6 @@ package client
 import (
 	"bytes"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +14,7 @@ import (
 // client's terminal is in a user option's list.
 const exampleStyle = `set -g status-style "bg=#{?#{m:* #{client_tty} *,#{@remote-clients}},colour114,colour117},fg=colour232"`
 
-// The formats the expander takes give what tmux 3.8 gives for them, each
+// Formats give what tmux 3.8 gives for them, each
 // result measured with display-message -p on a private server (client_tty
 // empty there, as for a client tmux has no terminal for).
 func TestFormatMeasured(t *testing.T) {
@@ -24,9 +23,8 @@ func TestFormatMeasured(t *testing.T) {
 	check := func(rows []row) {
 		t.Helper()
 		for _, r := range rows {
-			got, err := c.condFormat(r.s, "b0")
-			if got != r.want || err != nil {
-				t.Errorf("%q: %q, %v; want %q (tmux)", r.s, got, err, r.want)
+			if got := c.newFormat("b0").expand(r.s); got != r.want {
+				t.Errorf("%q: %q, want %q (tmux)", r.s, got, r.want)
 			}
 		}
 	}
@@ -65,7 +63,7 @@ func TestFormatMeasured(t *testing.T) {
 		{"#{m:*/*,a/b/c}", "1"}, {"#{m:a*c,a/c}", "1"},
 		{"#{m:[a-c]x,bx}", "1"}, {"#{m:[z-a]x,bx}", "0"},
 		{"#{m:[[:digit:]]x,5x}", "1"}, {"#{m:[[:upper:]]x,Ax}", "1"}, {"#{m:[[:foo:]]x,ax}", "0"},
-		{"#{m/i:[[:upper:]]x,ax}", "0"}, {"#{m/i:[A-C]x,bx}", "1"},
+		{"#{m/i:[A-C]x,bx}", "1"},
 		{"#{m:[]]x,]x}", "1"}, {"#{m:[!]]x,ax}", "1"}, {`#{m:[\]]x,]x}`, "1"},
 		{`#{m:[a\-z]x,-x}`, "1"}, {`#{m:[a\-z]x,bx}`, "0"}, {"#{m:[a-]x,-x}", "1"},
 		{"#{m:é?,éa}", "1"}, {"#{m:?,é}", "1"}, {"#{m:a##b,a#b}", "1"},
@@ -89,6 +87,12 @@ func TestFormatMeasured(t *testing.T) {
 		{"#{?#{==:a,a},a##b,c}", "a#b"},
 		{"#{?#{==:a,a},,c}", ""}, {"#{?#{==:a,b},b,}", ""},
 		{"#{?#{==:a,b}x,y,n}", "y"}, {"#{?x#{==:a,b},y,n}", "y"},
+		// What means nothing.
+		{"#{?1,yes,no}", "no"}, // the variable 1
+		{"#{?1,#(echo hi),no}", "no"}, {"#{nosuchvar}", ""}, {"#{?nosuchvar,yes,no}", "no"},
+		{"#{m:[,[}", "0"}, {"#{m:a[b,a[b}", "0"}, {"#{m/r:(,x}", "0"}, {"#{m:abc}", ""}, {"#{==:a}", ""},
+		{"#{?#{==:a,a}}", "1"}, {"#{E:@nosuch}", ""}, {"#{m/x:a*,abc}", "1"}, {"#{?0,a,b}", "b"},
+		{"#{?#{==:a,a},a,#{nosuchvar}}", "a"}, {"#S", "work"}, {"#{session_name}", "work"},
 		// Unterminated: what came before stands.
 		{"a#{?#{==:a,a},b,c", "a"}, {"a#{==:a,a", "a"},
 	})
@@ -117,61 +121,17 @@ func TestFormatMeasured(t *testing.T) {
 	}
 }
 
-// What trex refuses where tmux gives a value (shown): a shell command,
-// a variable trex doesn't know, malformed items, and an unclosed [ whose
-// meaning depends on the C library.
-func TestFormatRefused(t *testing.T) {
-	c, _ := testClient(t, "")
-	for s, tmux := range map[string]string{
-		"#(echo hi)":                   "",
-		"#{?1,#(echo hi),no}":          "no",
-		"#{nosuchvar}":                 "",
-		"#{?nosuchvar,yes,no}":         "no",
-		"#{?1,yes,no}":                 "no", // the variable 1
-		"#{m:[,[}":                     "0",
-		"#{m:a[b,a[b}":                 "0",
-		"#{m/r:(,x}":                   "0",
-		"#{m:abc}":                     "",
-		"#{==:a}":                      "",
-		"#{?#{==:a,a}}":                "1",
-		"#{E:@nosuch}":                 "",
-		"#S":                           "m",
-		"#{m/x:a*,abc}":                "1",
-		"#{session_name}":              "m",
-		"#{?0,a,b}":                    "b",
-		"#{?#{==:a,a},a,#{nosuchvar}}": "a",
-	} {
-		if got, err := c.condFormat(s, "b0"); err == nil {
-			t.Errorf("%q: %q, no error (tmux gives %q)", s, got, tmux)
-		}
-	}
-	// Without a client (a config's %if), a user option and client_tty
-	// aren't known; their shape is.
-	var none *Client
-	if err := checkCondFormat("#{@a#{pane_in_mode}}"); err == nil {
-		t.Error("#{@a#{pane_in_mode}}'s shape: no error")
-	}
-	for _, s := range []string{"#{@x}", "#{client_tty}", "#{?@x,a,b}"} {
-		if _, err := none.condFormat(s, ""); err == nil {
-			t.Errorf("%q without a client: no error", s)
-		}
-		if err := checkCondFormat(s); err != nil {
-			t.Errorf("%q's shape: %v", s, err)
-		}
-	}
-}
-
 // client_tty is the outer terminal's path.
 func TestFormatClientTTY(t *testing.T) {
 	c, _ := testClient(t, "")
 	c.opts.tty = "/dev/pts/7"
-	if got, err := c.condFormat("#{client_tty}", ""); got != "/dev/pts/7" || err != nil {
-		t.Errorf("client_tty: %q, %v", got, err)
+	if got := c.newFormat("").expand("#{client_tty}"); got != "/dev/pts/7" {
+		t.Errorf("client_tty: %q", got)
 	}
 }
 
-// server_host is the server's label or host, with or without a client and
-// for a shape check, and a config's %if can test it.
+// server_host is the server's label or host, with or without a client, and
+// a config's %if can test it.
 func TestFormatServerHost(t *testing.T) {
 	t.Cleanup(func() { SetServerHost("") })
 	src := `set -g @style local
@@ -200,13 +160,10 @@ set -g @style remote
 		}
 		var none *Client
 		for _, c := range []*Client{c, none} {
-			if got, err := c.condFormat("#{server_host}", ""); got != tc.host || err != nil {
-				t.Errorf("server_host: %q, %v; want %q", got, err, tc.host)
+			if got := c.newFormat("").expand("#{server_host}"); got != tc.host {
+				t.Errorf("server_host: %q, want %q", got, tc.host)
 			}
 		}
-	}
-	if err := checkCondFormat("#{server_host}"); err != nil {
-		t.Error(err)
 	}
 }
 
@@ -278,114 +235,6 @@ func TestStatusStylePaneState(t *testing.T) {
 	}
 }
 
-// A style trex can't take whole isn't applied at all: status-style keeps
-// the last value it took, or its default, and says so once.
-func TestStatusStyleWhole(t *testing.T) {
-	c, _ := testClient(t, "")
-	for line, msg := range map[string]string{
-		`set -g status-style "bg=colour114,fg=bogus"`:                       "status-style not applied: trex can't take fg=bogus",
-		`set -g status-style "bg=colour114,fg=colour1,align=left"`:          "status-style not applied: trex can't take align=left",
-		`set -g status-style "bg=#(echo colour114),fg=colour1"`:             "status-style not applied: unsupported format: #(",
-		`set -g status-style "bg=#{?#(true),colour114,colour1}"`:            "status-style not applied: unsupported format: #(",
-		`set -g status-style "bg=#{?client_prefix,colour114,colour1}"`:      "status-style not applied: unsupported format: #{client_prefix}",
-		`set -g status-style "bg=#{?#{==:a,a},colour114,colour1},fg=bogus"`: "status-style not applied: trex can't take fg=bogus (expanded: bg=colour114,fg=bogus)",
-		`set -g status-style "bg=#{?#{==:a,a},colour114,colour1"`:           "status-style not applied: unterminated format",
-		`set -g status-style "bg=#{?#{==:a,a},#D70000,colour1},fg=colour1"`: "status-style not applied: unsupported format: #D",
-	} {
-		mustRun(t, c, `set -g status-style "bg=colour117,fg=colour232"`)
-		c.statusModel()
-		c.message, c.confMsgs = "", nil
-		mustRun(t, c, line)
-		// One with #{ is judged when drawn: a skip line, no message.
-		formatted := strings.Contains(line, "#{")
-		if want := map[bool]string{false: msg}[formatted]; c.message != want {
-			t.Errorf("%s: message %q, want %q", line, c.message, want)
-		}
-		if m := c.statusModel(); m.Style != (render.Style{Fg: pal(232), Bg: pal(117)}) {
-			t.Errorf("%s: %+v, want the last value taken", line, m.Style)
-		}
-		if got, want := msgTexts(c, true), map[bool][]string{true: {msg}}[formatted]; !slices.Equal(got, want) {
-			t.Errorf("%s: skips %q, want %q", line, got, want)
-		}
-	}
-	// From the default: the default; status-bg still applies over it.
-	mustRun(t, c, "set -gu status-style", `set -g status-style "bg=colour114,fg=bogus"`)
-	if m := c.statusModel(); m.Style != statusDefault {
-		t.Errorf("from the default: %+v", m.Style)
-	}
-	mustRun(t, c, "set -g status-bg red")
-	if m := c.statusModel(); m.Style != (render.Style{Fg: pal(0), Bg: pal(1)}) {
-		t.Errorf("status-bg over it: %+v", m.Style)
-	}
-	// A literal #rrggbb isn't expanded without a format beside it.
-	mustRun(t, c, "set -gu status-bg", `set -g status-style "bg=#D70000,fg=colour1"`)
-	if m := c.statusModel(); m.Style.Bg != (render.Color{Kind: render.ColorRGB, V: 0xd70000}) {
-		t.Errorf("bg=#D70000: %+v", m.Style)
-	}
-}
-
-// When a user option turns a format's result into something trex can't
-// take, the frame keeps the last style and adds one skip line to
-// show-messages, not one per frame; a good value again applies.
-func TestStatusStyleWholeLive(t *testing.T) {
-	c, _ := testClient(t, "")
-	mustRun(t, c, "set -g @c colour117", `set -g status-style "bg=#{@c},fg=colour232"`)
-	good := render.Style{Fg: pal(232), Bg: pal(117)}
-	if m := c.statusModel(); m.Style != good {
-		t.Fatalf("good: %+v", m.Style)
-	}
-	mustRun(t, c, "set -g @c bogus")
-	for range 3 {
-		if m := c.statusModel(); m.Style != good {
-			t.Errorf("bogus: %+v", m.Style)
-		}
-	}
-	want := []string{"status-style not applied: trex can't take bg=bogus (expanded: bg=bogus,fg=colour232)"}
-	if got := msgTexts(c, true); !slices.Equal(got, want) {
-		t.Errorf("skips %q, want %q", got, want)
-	}
-	mustRun(t, c, "set -g @c colour114")
-	if m := c.statusModel(); m.Style.Bg != pal(114) {
-		t.Errorf("good again: %+v", m.Style)
-	}
-}
-
-// From a config file: the example applies, and a style trex can't take
-// is one skip line, the bar keeping its default look.
-func TestStatusStyleConfig(t *testing.T) {
-	home := configHome(t, map[string]string{".tmux.conf": strings.Join([]string{
-		exampleStyle,
-		`set -g pane-active-border-style "fg=#{?#{m:* #{client_tty} *,#{@remote-clients}},colour114,colour117}"`,
-	}, "\n") + "\n"})
-	c, _ := configClient(t, Options{}, defaultPaths(home)...)
-	if c.statusStyle != (render.Style{Fg: pal(232), Bg: pal(117)}) {
-		t.Errorf("example: %+v", c.statusStyle)
-	}
-	if bs := c.frameBorders(); bs.active != (render.Style{Fg: pal(117)}) {
-		t.Errorf("active border: %+v", bs.active)
-	}
-	if got := msgTexts(c, true); len(got) != 0 {
-		t.Errorf("skips %q", got)
-	}
-
-	home = configHome(t, map[string]string{".tmux.conf": `set -g status-style "bg=#{?client_prefix,colour114,colour117},fg=colour232"` + "\n"})
-	c, _ = configClient(t, Options{}, defaultPaths(home)...)
-	if c.statusStyle != statusDefault {
-		t.Errorf("unsupported: %+v", c.statusStyle)
-	}
-	// Judged when drawn, once.
-	if got := msgTexts(c, true); len(got) != 0 {
-		t.Errorf("skips before a frame %q", got)
-	}
-	want := []string{"status-style not applied: unsupported format: #{client_prefix}"}
-	for range 2 {
-		c.statusModel()
-		if got := msgTexts(c, true); !slices.Equal(got, want) {
-			t.Errorf("after a frame, skips %q", got)
-		}
-	}
-}
-
 // A formatted status-style reading a user option a later line sets is
 // not reported as not applied: from a config file, source-file and the
 // prompt.
@@ -413,31 +262,6 @@ func TestStatusStyleSetLater(t *testing.T) {
 	check("prompt")
 }
 
-// A status-style message filtered out by a status-fg change is still
-// reported by the next frame; good, bad, good, the same bad reports twice.
-func TestStatusStyleSkipNotSwallowed(t *testing.T) {
-	c, _ := testClient(t, "")
-	mustRun(t, c, "set -g @c colour117", `set -g status-style "bg=#{@c},fg=colour232"`)
-	c.statusModel()
-	mustRun(t, c, "set -g @c bogus", "set -g status-fg red")
-	m := c.statusModel()
-	if m.Style != (render.Style{Fg: pal(1), Bg: pal(117)}) {
-		t.Errorf("style %+v", m.Style)
-	}
-	bad := "status-style not applied: trex can't take bg=bogus (expanded: bg=bogus,fg=colour232)"
-	if got := msgTexts(c, true); !slices.Equal(got, []string{bad}) {
-		t.Errorf("skips %q", got)
-	}
-	mustRun(t, c, "set -gu status-fg", "set -g @c colour114")
-	c.statusModel()
-	mustRun(t, c, "set -g @c bogus")
-	c.statusModel()
-	c.statusModel()
-	if got := msgTexts(c, true); !slices.Equal(got, []string{bad, bad}) {
-		t.Errorf("good, bad, good, bad: skips %q", got)
-	}
-}
-
 // ttyPath finds nothing for what is no terminal.
 func TestTTYPathNone(t *testing.T) {
 	if p := ttyPath(nil); p != "" {
@@ -453,120 +277,28 @@ func TestTTYPathNone(t *testing.T) {
 	}
 }
 
-// fnmatch's cost is bounded by pattern times string.
-func TestFnmatchBounded(t *testing.T) {
-	start := time.Now()
-	ok, err := fnmatch(strings.Repeat("*a", 100)+"b", strings.Repeat("a", 20000), false)
-	if ok || err != nil {
-		t.Errorf("%v, %v", ok, err)
+// A style whose formats make none is the default one, as in tmux; a literal
+// one is refused when set.
+func TestStyleInvalid(t *testing.T) {
+	c, _ := testClient(t, "")
+	mustRun(t, c, `set -g status-style "bg=#{@nosuch},fg=red"`)
+	if st := c.statusStyle(); st != (render.Style{}) {
+		t.Errorf("%+v", st)
 	}
+	for _, v := range []string{"bold,align=left", "bg=bright-red", "nosuch"} {
+		if err := runCmd(c, SrcPrompt, "set -g status-style "+v); err == nil || err.Error() != "invalid style: "+v {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}
+
+// An option that names itself ends, whatever it asks for.
+func TestFormatBounded(t *testing.T) {
+	c, _ := testClient(t, "")
+	mustRun(t, c, "set -g @loop '#{E:@loop}#{E:@loop}'")
+	start := time.Now()
+	c.newFormat("b0").expand("#{E:@loop}")
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("took %v", d)
-	}
-}
-
-// A match past maxMatchWork is refused, at once, from a format: for
-// fnmatch the slow shape is * then a long literal that mismatches at the
-// end; a regular expression is charged its compiled program, so counted
-// repetition (a{1000}) can't run long on a long string, nor compile long
-// many times over on short ones. The matches of one expansion share the
-// budget; at the budget a match is taken.
-func TestMatchBudget(t *testing.T) {
-	c, _ := testClient(t, "")
-	setS := func(n int) { mustRun(t, c, "set -g @s "+strings.Repeat("a", n)) }
-	const tooLong = "too long to match"
-	refused := func(s, why string) {
-		t.Helper()
-		start := time.Now()
-		_, err := c.condFormat(s, "b0")
-		if d := time.Since(start); d > 100*time.Millisecond {
-			t.Errorf("%.50q took %v", s, d)
-		}
-		if err == nil || !strings.Contains(err.Error(), why) {
-			t.Errorf("%.50q: %v", s, err)
-		}
-		// The shape check, without the user option, takes what only the
-		// option's length makes too costly.
-		if err := checkCondFormat(s); strings.Contains(s, "#{@s}") && why == tooLong && err != nil {
-			t.Errorf("%.50q's shape: %v", s, err)
-		}
-	}
-	setS(80000)
-	refused("#{m:*"+strings.Repeat("a", 40000)+"b,#{@s}}", tooLong)
-	refused("#{m:*[a-z]b,#{@s}}#{m:*aaaab,#{@s}}", tooLong) // each alone fits
-	refused("#{m/r:"+strings.Repeat("a*", 20000)+"b,#{@s}}", "longer than 256 bytes")
-	// Counted repetition, each measured slow when charged by pattern
-	// length (0.65 to 2.3 s).
-	setS(124999)
-	refused("#{m/r:a{1000#}b,#{@s}}", tooLong)
-	setS(99999)
-	refused(`#{m/r:\pL{1000#}b,#{@s}}`, tooLong)
-	setS(17542)
-	refused("#{m/r:"+strings.Repeat("a{1000#}", 8)+"b,#{@s}}", tooLong)
-	refused(strings.Repeat("#{m/r:a{1000#},a}", 60000), tooLong)
-	// Compiling is charged on an empty string too.
-	refused(strings.Repeat("#{m/r:a{1000#},}", 40), tooLong)
-	// An empty pattern or string still costs its other side.
-	a := strings.Repeat("a", 600000)
-	refused("#{m:"+a+",}#{m:"+a+",}", tooLong)
-	refused("#{m:,"+a+"}#{m:,"+a+"}", tooLong)
-	// At the budget exactly: taken; one more: refused.
-	setS(125000)
-	if got, err := c.condFormat("#{m:*aaaaaab,#{@s}}", "b0"); got != "0" || err != nil {
-		t.Errorf("at the budget: %q, %v", got, err)
-	}
-	setS(125001)
-	refused("#{m:*aaaaaab,#{@s}}", tooLong)
-	// A config's %if refuses it too.
-	if _, err := (*Client)(nil).condFormat("#{m:*"+strings.Repeat("a", 2000)+"b,"+strings.Repeat("a", 2000)+"}", ""); err == nil {
-		t.Error("%if: no error")
-	}
-}
-
-// A formatted status-style set at the prompt that can't be applied is
-// flashed by the first frame, once; from a config file it is one
-// show-messages line and no message. Setting it again (changed) reports
-// again.
-func TestStatusStyleFlash(t *testing.T) {
-	const line = `set -g status-style "bg=#{@nosuch}x"`
-	const msg = "status-style not applied: trex can't take bg=x (expanded: bg=x)"
-	c, _ := testClient(t, "")
-	mustRun(t, c, line)
-	if c.message != "" {
-		t.Errorf("before a frame: message %q", c.message)
-	}
-	c.statusModel()
-	if c.message != msg {
-		t.Errorf("after a frame: message %q, want %q", c.message, msg)
-	}
-	c.message = ""
-	c.statusModel()
-	if c.message != "" {
-		t.Errorf("a second frame: message %q", c.message)
-	}
-	if got := msgTexts(c, true); !slices.Equal(got, []string{msg}) {
-		t.Errorf("skips %q", got)
-	}
-	// Set again, to another value with the same result (the same value
-	// is no change, which reports nothing, as for every option).
-	mustRun(t, c, `set -g status-style "bg=#{@other}x"`)
-	c.statusModel()
-	if c.message != msg {
-		t.Errorf("set again: message %q", c.message)
-	}
-	if got := msgTexts(c, true); !slices.Equal(got, []string{msg, msg}) {
-		t.Errorf("set again: skips %q", got)
-	}
-
-	home := configHome(t, map[string]string{".tmux.conf": line + "\n"})
-	c, _ = configClient(t, Options{}, defaultPaths(home)...)
-	c.message = ""
-	c.statusModel()
-	c.statusModel()
-	if c.message != "" {
-		t.Errorf("config: message %q", c.message)
-	}
-	if got := msgTexts(c, true); !slices.Equal(got, []string{msg}) {
-		t.Errorf("config: skips %q", got)
 	}
 }

@@ -450,15 +450,15 @@ func TestMoveTableTwoCommands(t *testing.T) {
 // it, through #{pane_floating_flag}.
 func TestPrefixAt(t *testing.T) {
 	c, rec := floatClient(t, 40, 14, nil, "") // focus on A, floating
-	if v, err := c.condFormat("#{pane_floating_flag}", blkA); err != nil || v != "1" {
-		t.Errorf("pane_floating_flag of A: %q %v", v, err)
+	if v := c.newFormat(blkA).expand("#{pane_floating_flag}"); v != "1" {
+		t.Errorf("pane_floating_flag of A: %q", v)
 	}
 	press(c, "ctrl+b", "@")
 	pump(c)
 	checkCalls(t, "prefix @ on A", rec.calls, jcall(t, "session.move_block", map[string]any{
 		"session_id": "sess", "block_id": blkA, "anchor_block_id": blkL, "direction": "vertical", "side": "after"}))
 	c, rec = floatClient(t, 40, 14, func(v *rex.View) { v.Windows[0].FocusedBlockID = blkL }, "")
-	if v, _ := c.condFormat("#{pane_floating_flag}", blkL); v != "0" {
+	if v := c.newFormat(blkL).expand("#{pane_floating_flag}"); v != "0" {
 		t.Errorf("pane_floating_flag of L: %q", v)
 	}
 	press(c, "ctrl+b", "@")

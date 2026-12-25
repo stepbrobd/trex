@@ -283,7 +283,7 @@ func (h *Help) Draw(c *Client, f *render.Frame) error {
 		}
 	}
 	if ind != "" {
-		f.Text(w-len(ind), y0, ind, c.modeStyle().over(render.Style{}))
+		f.Text(w-len(ind), y0, ind, c.style("mode-style").Style)
 	}
 	return nil
 }

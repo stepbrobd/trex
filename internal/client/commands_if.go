@@ -12,7 +12,7 @@ func init() {
 }
 
 // cmdIfShell is tmux's if-shell -F: the first command if condition, a
-// format (condFormat), is true for the pane (-t's, or without it the
+// format (formatTrue), is true for the pane (-t's, or without it the
 // pane the binding ran on, else the focused one), else the second, if
 // any. The command is parsed when it runs and runs next, before the rest
 // of the list (insertAfter), so one that suspends holds up the rest.
@@ -27,13 +27,9 @@ func cmdIfShell(x *Ctx, a *command.Args) error {
 		// trex has, as a press is (applyQueuedOutput).
 		x.c.applyQueuedOutput()
 	}
-	ok, err := x.c.condTrue(a.Positional[0], block)
-	if err != nil {
-		return fmt.Errorf("if-shell: %w", err)
-	}
 	src := ""
 	switch {
-	case ok:
+	case x.c.formatTrue(a.Positional[0], block):
 		src = a.Positional[1]
 	case len(a.Positional) > 2:
 		src = a.Positional[2]

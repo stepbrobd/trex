@@ -1,6 +1,7 @@
 package client
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -13,34 +14,12 @@ import (
 
 func pal(n uint32) render.Color { return render.Color{Kind: render.ColorPalette, V: n} }
 
-func TestParseStyle(t *testing.T) {
-	for _, tc := range []struct {
-		in      string
-		want    render.Style
-		ignored []string
-	}{
-		{"bg=red,fg=colour33", render.Style{Fg: pal(33), Bg: pal(1)}, nil},
-		{"fg=#ff8000 bg=brightblue", render.Style{Fg: render.Color{Kind: render.ColorRGB, V: 0xff8000}, Bg: pal(12)}, nil},
-		{"bg=themegreen,fg=themeblack", render.Style{Fg: pal(0), Bg: pal(2)}, nil},
-		{"bg=red,bold,reverse,nobold", render.Style{Bg: pal(1), Attrs: render.AttrInverse}, nil},
-		{"fg=red,default", render.Style{}, nil},
-		{"bg=red,align=left,range=left", render.Style{Bg: pal(1)}, []string{"align=left", "range=left"}},
-		{"bg=red,#{session_name}", render.Style{Bg: pal(1)}, []string{"#{session_name}"}}, // left unexpanded
-		{"bg=orange", render.Style{}, []string{"bg=orange"}},
-	} {
-		got, ign := parseStyle(tc.in)
-		if got != tc.want || !slices.Equal(ign, tc.ignored) {
-			t.Errorf("%q: %+v ignoring %q, want %+v ignoring %q", tc.in, got, ign, tc.want, tc.ignored)
-		}
-	}
-}
-
 // status-bg and status-fg, unless default, win over status-style's
 // colours whichever was set last (tmux 3.8, measured); none set is nil.
 func TestStatusStyleInterplay(t *testing.T) {
 	c, _ := testClient(t, "")
-	if c.statusStyle != statusDefault {
-		t.Fatalf("nothing set: %+v", c.statusStyle)
+	if c.statusStyle() != statusDefault {
+		t.Fatalf("nothing set: %+v", c.statusStyle())
 	}
 	steps := []struct {
 		line string
@@ -55,16 +34,16 @@ func TestStatusStyleInterplay(t *testing.T) {
 	}
 	for _, s := range steps {
 		mustRun(t, c, s.line)
-		if c.statusStyle != s.want {
-			t.Errorf("%s: %+v, want %+v", s.line, c.statusStyle, s.want)
+		if c.statusStyle() != s.want {
+			t.Errorf("%s: %+v, want %+v", s.line, c.statusStyle(), s.want)
 		}
-		if m := c.statusModel(); m.Style != c.statusStyle {
+		if m := c.statusModel(); m.Style != c.statusStyle() {
 			t.Errorf("%s: the model's style isn't it", s.line)
 		}
 	}
 	mustRun(t, c, "set -gu status-style")
-	if c.statusStyle != statusDefault {
-		t.Errorf("all unset: %+v", c.statusStyle)
+	if c.statusStyle() != statusDefault {
+		t.Errorf("all unset: %+v", c.statusStyle())
 	}
 }
 
@@ -167,56 +146,46 @@ func TestStatusRowMouse(t *testing.T) {
 	}
 }
 
-// At the prompt, what trex doesn't take is a message.
-func TestStatusStylePromptMessage(t *testing.T) {
+// What trex doesn't take of an option is a message at the prompt and a skip
+// line from a config file.
+func TestStatusOptionsSkipped(t *testing.T) {
+	want := map[string]string{
+		"set -g status-bg SlateBlue":           "status-bg: trex can't draw the colour SlateBlue",
+		"set -g status-style bg=orange,fg=red": "status-style: trex can't draw the colour orange",
+		"set -g status 2":                      "status 2: trex shows one status line",
+	}
 	c, _ := testClient(t, "")
-	for line, want := range map[string]string{
-		"set -g status-bg SlateBlue":      "status-bg: trex ignores SlateBlue",
-		`set -g status-style "fg=nosuch"`: "status-style not applied: trex can't take fg=nosuch",
-		"set -g status 2":                 "status 2: trex shows one status line",
-	} {
+	for line, msg := range want {
 		c.message = ""
 		mustRun(t, c, line)
-		if c.message != want {
-			t.Errorf("%s: message %q, want %q", line, c.message, want)
+		if c.message != msg {
+			t.Errorf("%s: message %q, want %q", line, c.message, msg)
+		}
+		home := configHome(t, map[string]string{".tmux.conf": line + "\n"})
+		c2, _ := configClient(t, Options{}, defaultPaths(home)...)
+		if got := msgTexts(c2, true); !slices.Equal(got, []string{"~/.tmux.conf:1: " + msg}) {
+			t.Errorf("%s: skips %q", line, got)
 		}
 	}
 }
 
-// From a config file at startup: the options apply, and what trex
-// doesn't take is a skip line, one for a style; show-options shows them.
-func TestStatusOptionsConfig(t *testing.T) {
-	home := configHome(t, map[string]string{".tmux.conf": strings.Join([]string{
-		"set -g status 3",
-		"set -g status-position top",
-		"set -g status-style 'bg=blue,#{?client_prefix,red,blue},align=left'",
-		"set -g status-fg orange",
-		"set -g status-left '#S'",
-	}, "\n") + "\n"})
-	c, _ := configClient(t, Options{}, defaultPaths(home)...)
-	want := []string{
-		"~/.tmux.conf:1: status 3: trex shows one status line",
-		"~/.tmux.conf:4: status-fg: trex ignores orange",
+func TestParseStyle(t *testing.T) {
+	for in, want := range map[string]cellStyle{
+		"bg=red,fg=colour33":          {Style: render.Style{Fg: pal(33), Bg: pal(1)}},
+		"fg=#ff8000 bg=brightblue":    {Style: render.Style{Fg: render.Color{Kind: render.ColorRGB, V: 0xff8000}, Bg: pal(12)}},
+		"bg=themelightgrey":           {Style: render.Style{Bg: pal(7)}},
+		"bg=red,bold,reverse,nobold":  {Style: render.Style{Bg: pal(1), Attrs: render.AttrInverse}},
+		"fg=red,default":              {},
+		"curly-underscore,acs":        {Style: render.Style{Attrs: render.AttrUnderline}},
+		"noattr,fill=red,us=red,bold": {Style: render.Style{Attrs: render.AttrBold}, noattr: true, fill: ptr(pal(1))},
+	} {
+		if got, ok := parseStyle(in); !ok || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %+v, %v; want %+v", in, got, ok, want)
+		}
 	}
-	if got := msgTexts(c, true); !slices.Equal(got, want) {
-		t.Errorf("skips\n%s", strings.Join(got, "\n"))
-	}
-	// status-style, with a format, is judged when drawn: not applied at
-	// all, its default look, and one skip line.
-	c.statusModel()
-	if got := msgTexts(c, true); len(got) != len(want)+1 || got[len(got)-1] != "status-style not applied: unsupported format: #{client_prefix}" {
-		t.Errorf("after a frame, skips\n%s", strings.Join(got, "\n"))
-	}
-	if !c.statusOn() || !c.statusTop() || c.statusStyle != statusDefault {
-		t.Errorf("on %v top %v style %+v", c.statusOn(), c.statusTop(), c.statusStyle)
-	}
-	mustRun(t, c, "show -g status", "show -g status-position")
-	for _, l := range []string{"show -g status", "show -g status-position", "show -g status-style", "show -g status-fg"} {
-		mustRun(t, c, l)
-		name := strings.TrimPrefix(l, "show -g ")
-		val := map[string]string{"status": "3", "status-position": "top", "status-style": `"bg=blue,#{?client_prefix,red,blue},align=left"`, "status-fg": "orange"}[name]
-		if h := openedHelp(t, c); !hasLine(h, name, val) {
-			t.Errorf("%s: %+v", l, h.raw)
+	for _, in := range []string{"bg=red,align=left", "bg=red,#{session_name}", "bg=#fff", "fg=colour256", "bg=orange,bold", "bg=bright-red"} {
+		if got, ok := parseStyle(in); ok {
+			t.Errorf("%q: %+v", in, got)
 		}
 	}
 }

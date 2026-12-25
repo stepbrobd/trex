@@ -83,9 +83,6 @@ type PromptOptions struct {
 	Cancel func(c *Client)
 }
 
-// messageDefault is message-style's default, bg=themeyellow,fg=themeblack.
-var messageDefault = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 3}}
-
 // promptHistories are the prompt histories by type, kept for the session.
 type promptHistories map[string]*lineedit.History
 

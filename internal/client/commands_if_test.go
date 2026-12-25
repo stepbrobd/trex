@@ -3,8 +3,6 @@ package client
 import (
 	"strings"
 	"testing"
-	"time"
-	"unicode/utf8"
 
 	uv "github.com/charmbracelet/ultraviolet"
 
@@ -89,63 +87,49 @@ func TestIfShellSuspendAndQuit(t *testing.T) {
 }
 
 // The condition's variables, for the pane -t names or the binding's.
-func TestCondFormat(t *testing.T) {
+func TestFormatPaneState(t *testing.T) {
 	c, _ := mouseClient(t) // b0, b1, b2 in mode 1002
 	c.panes["b1"] = &paneState{p: modePane(t, "b1", "\x1b[?1049h")}
 	c.panes["b2"] = &paneState{}
 	c.paneModes["b0"] = &fakePaneMode{table: "copy-mode-vi"}
-	for _, tc := range []struct{ s, block, want, err string }{
-		{"#{pane_in_mode}", "b0", "1", ""},
-		{"#{pane_in_mode}", "b1", "0", ""},
-		{"#{alternate_on}", "b0", "0", ""},
-		{"#{alternate_on}", "b1", "1", ""},
-		{"#{mouse_any_flag}", "b0", "1", ""},
-		{"#{mouse_any_flag}", "b1", "0", ""},
-		{"#{mouse_any_flag}", "b2", "", ""}, // no mirror
-		{"#{alternate_on}", "", "", ""},
-		{"#{pane_in_mode}", "", "", ""},
-		{"#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}", "b1", "1", ""},
-		{"#{&&:#{alternate_on},#{pane_in_mode}}", "b1", "0", ""},
-		{"#{!:#{pane_in_mode}}", "b1", "1", ""},
-		{"#{||:#{pane_in_mode},#{mouse_any_flag}}", "b2", "0", ""},
-		{"#{||:}", "b0", "0", ""},
-		{"#{&&:}", "b0", "0", ""},   // an empty argument is false
-		{"#{||:00}", "b0", "1", ""}, // an argument is false only empty or 0
-		{"#{!:a,b}", "b0", "0", ""},
-		{"a#{pane_in_mode}b", "b0", "a1b", ""},
-		{"plain", "b0", "plain", ""},
+	for _, tc := range []struct{ s, block, want string }{
+		{"#{pane_in_mode}", "b0", "1"},
+		{"#{pane_in_mode}", "b1", "0"},
+		{"#{alternate_on}", "b0", "0"},
+		{"#{alternate_on}", "b1", "1"},
+		{"#{mouse_any_flag}", "b0", "1"},
+		{"#{mouse_any_flag}", "b1", "0"},
+		{"#{mouse_any_flag}", "b2", ""}, // no mirror
+		{"#{alternate_on}", "", ""},
+		{"#{pane_in_mode}", "", ""},
+		{"#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}", "b1", "1"},
+		{"#{&&:#{alternate_on},#{pane_in_mode}}", "b1", "0"},
+		{"#{!:#{pane_in_mode}}", "b1", "1"},
+		{"#{||:#{pane_in_mode},#{mouse_any_flag}}", "b2", "0"},
+		{"#{||:}", "b0", "0"},
+		{"#{&&:}", "b0", "0"},   // an empty argument is false
+		{"#{||:00}", "b0", "1"}, // an argument is false only empty or 0
+		{"#{!:a,b}", "b0", "0"},
+		{"a#{pane_in_mode}b", "b0", "a1b"},
+		{"plain", "b0", "plain"},
 		// Unterminated: nothing (false).
-		{"#{pane_in_mode", "b0", "", ""},
-		{"#{||:#{pane_in_mode},#{!:#{||:0,0}}", "b1", "", ""},
-		{"#{!:1", "b1", "", ""},
-		{"1#{pane_in_mode", "b1", "1", ""}, // what comes before is kept, as tmux
-		{"a#{||:1,#{pane_in_mode}", "b1", "a", ""},
-		{"#漢", "b0", "#漢", ""}, // a # before what tmux gives no meaning is itself (measured)
-		// Anything else is unsupported, and says what.
-		{"#{pane_index}", "b0", "", "unsupported format: #{pane_index}"},
-		{"#{pane_active}", "b0", "", "unsupported format: #{pane_active}"},
-		{"#{?pane_in_mode,yes,no}", "b0", "yes", ""},
-		{"#{?pane_in_mode,yes,no}", "b1", "no", ""},
-		{"#{?1,yes,no}", "b0", "", "unsupported format: #{1}"},                               // a condition without # is a variable's name
-		{"#{?pane_in_mode,#{pane_index},no}", "b1", "", "unsupported format: #{pane_index}"}, // a branch not taken too
-		{"#{?pane_in_mode}", "b0", "", "#{?...} takes a condition and a value"},
-		{"#{==:1,1}", "b0", "1", ""},
-		{"#{!=:1,1}", "b0", "0", ""},
-		{"#{==:a,#{pane_in_mode}}", "b0", "0", ""},
-		{"#{m:1,1}", "b0", "1", ""},
-		{"#{m/x:1,1}", "b0", "", "unsupported format: #{m/x:...}"},
-		{"#{!!:1}", "b0", "1", ""},
-		{"#{m/r:copy,#{pane_mode}}", "b0", "", "unsupported format: #{pane_mode}"},
-		{"#P", "b0", "", "unsupported format: #P"},
-		{"x##", "b0", "x#", ""},
-		{"#S", "b0", "", "unsupported format: #S"},
-		{"#(true)", "b0", "", "unsupported format: #("},
-		{"#", "b0", "", "unsupported format: #"},
-		{"#{||:1,#{pane_active}}", "b0", "", "unsupported format: #{pane_active}"},
+		{"#{pane_in_mode", "b0", ""},
+		{"#{||:#{pane_in_mode},#{!:#{||:0,0}}", "b1", ""},
+		{"#{!:1", "b1", ""},
+		{"1#{pane_in_mode", "b1", "1"}, // what comes before is kept, as tmux
+		{"a#{||:1,#{pane_in_mode}", "b1", "a"},
+		{"#漢", "b0", "#漢"}, // a # before what tmux gives no meaning is itself (measured)
+		{"#{?pane_in_mode,yes,no}", "b0", "yes"},
+		{"#{?pane_in_mode,yes,no}", "b1", "no"},
+		{"#{==:1,1}", "b0", "1"},
+		{"#{!=:1,1}", "b0", "0"},
+		{"#{==:a,#{pane_in_mode}}", "b0", "0"},
+		{"#{m:1,1}", "b0", "1"},
+		{"#{!!:1}", "b0", "1"},
+		{"x##", "b0", "x#"},
 	} {
-		got, err := c.condFormat(tc.s, tc.block)
-		if got != tc.want || (err == nil) != (tc.err == "") || err != nil && err.Error() != tc.err {
-			t.Errorf("%q for %q: %q, %v; want %q, %q", tc.s, tc.block, got, err, tc.want, tc.err)
+		if got := c.newFormat(tc.block).expand(tc.s); got != tc.want {
+			t.Errorf("%q for %q: %q, want %q", tc.s, tc.block, got, tc.want)
 		}
 	}
 }
@@ -157,38 +141,9 @@ func TestCondTruth(t *testing.T) {
 	for s, want := range map[string]bool{"1": true, "x": true, "10": true, " 0": true,
 		"": false, "0": false, "00": false, "0x": false, "#{pane_in_mode": false, "#{pane_in_mode}": false,
 		"1#{pane_in_mode": true} {
-		if got, err := c.condTrue(s, "b0"); got != want || err != nil {
-			t.Errorf("%q: %v, %v; want %v", s, got, err, want)
+		if got := c.formatTrue(s, "b0"); got != want {
+			t.Errorf("%q: %v, want %v", s, got, want)
 		}
-	}
-}
-
-// Nesting is capped, and the cost is linear in the input.
-func TestCondBounded(t *testing.T) {
-	c, _ := mouseClient(t)
-	nest := func(n int) string { return strings.Repeat("#{!:", n) + "1" + strings.Repeat("}", n) }
-	if got, err := c.condFormat(nest(32), "b0"); got != "1" || err != nil {
-		t.Errorf("32 deep: %q, %v", got, err)
-	}
-	if _, err := c.condFormat(nest(33), "b0"); err == nil || !strings.Contains(err.Error(), "nested too deep") {
-		t.Errorf("33 deep: %v", err)
-	}
-	for _, s := range []string{nest(1_000_000), "#{||:" + strings.Repeat("0,", 1_000_000) + "1}",
-		strings.Repeat("#{pane_in_mode}", 200_000), strings.Repeat("#{||:0,", 30) + strings.Repeat("x", 1_000_000)} {
-		start := time.Now()
-		c.condFormat(s, "b0")
-		if d := time.Since(start); d > time.Second {
-			t.Errorf("%d bytes took %v", len(s), d)
-		}
-	}
-}
-
-// if-shell fails on an unsupported format, naming it.
-func TestIfShellUnsupported(t *testing.T) {
-	c, rec := testClient(t, "ctrl+b")
-	err := runCmd(c, SrcPrompt, `if -F "#{pane_active}" test-next-window test-previous-window; new-window`)
-	if err == nil || err.Error() != "if-shell: unsupported format: #{pane_active}" || len(rec.calls) != 0 {
-		t.Errorf("error %v, calls %v", err, rec.calls)
 	}
 }
 
@@ -217,7 +172,7 @@ func TestMouseAnyFlagMatchesOracle(t *testing.T) {
 	} {
 		c, _ := mouseClient(t)
 		c.panes["b0"] = &paneState{p: modePane(t, "b0", tc.setup)}
-		flag, _ := c.condFormat("#{mouse_any_flag}", "b0")
+		flag := c.newFormat("b0").expand("#{mouse_any_flag}")
 		wheel := c.wouldReport("b0", &mouseEvent{Kind: keys.WheelUp, Button: uv.MouseWheelUp, Target: "b0"})
 		press := c.wouldReport("b0", &mouseEvent{Kind: keys.MouseDown, Button: left, Target: "b0"})
 		if flag != tc.flag || wheel != tc.wheel {
@@ -308,17 +263,6 @@ func TestFocusDedupeInvalidated(t *testing.T) {
 		sel("select-pane")
 		if len(rec.calls) != 1 || rec.calls[0] != focusCall("b2") {
 			t.Errorf("after %s: %v, want a focus of b2", other, rec.calls)
-		}
-	}
-}
-
-// An error never cuts a character in two.
-func TestCondErrorUTF8(t *testing.T) {
-	c, _ := mouseClient(t)
-	for _, s := range []string{"#{" + strings.Repeat("a", 39) + "漢漢}", "#{" + strings.Repeat("a", 199) + "é}", "x#{\xff}"} {
-		_, err := c.condFormat(s, "b0")
-		if err == nil || !utf8.ValidString(err.Error()) {
-			t.Errorf("%q: %q", s, err)
 		}
 	}
 }

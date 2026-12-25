@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"log"
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -189,32 +190,36 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		}
 	case "status-interval":
 		c.barTimerChanged()
-	case "status", "status-position", "status-style", "status-bg", "status-fg", "message-style", "mode-style":
-		skip, fromFile := c.optionSkip(x)
-		c.statusOptionChanged(name, skip, fromFile)
-	case "pane-border-style":
-		skip, fromFile := c.optionSkip(x)
-		c.setStyleOpt(&c.borderOpt, skip, fromFile)
-	case "pane-active-border-style":
-		skip, fromFile := c.optionSkip(x)
-		c.setStyleOpt(&c.activeOpt, skip, fromFile)
+	case "status":
+		if v := c.opt.String("status"); v != "on" && v != "off" {
+			// TODO: tmux's 2 to 5 lines (status-format's other lines).
+			c.skip(x, "status "+v+": trex shows one status line")
+		}
+		fallthrough
+	case "status-position":
+		if c.sessionState != nil {
+			c.applyView() // the panes get or give up the row
+		}
+		// TODO: help scrolled to its end stays one line off after status
+		// is toggled (its top isn't clamped to the new rows until the
+		// next scroll).
 	case "pane-border-status":
 		// TODO: tiled panes' status lines (floatctl.go).
 		if v := c.opt.String(name); v == "top" || v == "bottom" {
-			skip, _ := c.optionSkip(x)
-			skip("pane-border-status " + v + ": trex draws status lines on floating panes only")
+			c.skip(x, "pane-border-status "+v+": trex draws status lines on floating panes only")
 		}
 	}
 }
 
-// optionSkip is how an option set by a command run from x reports what
-// trex doesn't take of it: a skip line from a config file (fromFile),
-// else a message, as a refused value's.
-func (c *Client) optionSkip(x *Ctx) (skip func(string), fromFile bool) {
+// skip reports what trex doesn't take of an option set by a command run
+// from x: a skip line from a config file, else a message.
+func (c *Client) skip(x *Ctx, msg string) {
 	if x != nil && x.Src == SrcFile {
-		return x.reportSkip, true
+		x.reportSkip(msg)
+		return
 	}
-	return func(msg string) { logSkip(msg); c.flash(msg) }, false
+	log.Printf("set-option: %s", msg)
+	c.flash(msg)
 }
 
 // mouseDrainTime is how long after the mouse turns off the parser still

@@ -89,23 +89,13 @@ func TestSplitStructuralErrors(t *testing.T) {
 }
 
 type confRec struct {
-	vars  map[string]string
-	skips []string
+	vars map[string]string
 }
 
 func (r *confRec) opts() ConfOptions {
 	return ConfOptions{
 		Expand: &Expand{Var: func(n string) (string, bool) { v, ok := r.vars[n]; return v, ok }, Home: testExpand.Home},
-		Cond: func(f string) (bool, error) {
-			switch f {
-			case "1", "#{yes}":
-				return true, nil
-			case "0", "", "#{no}":
-				return false, nil
-			}
-			return false, fmt.Errorf("unsupported format: %s", f)
-		},
-		Skip: func(line int, msg string) { r.skips = append(r.skips, fmt.Sprintf("%d: %s", line, msg)) },
+		Cond:   func(f string) bool { return f == "1" || f == "#{yes}" },
 	}
 }
 
@@ -158,15 +148,13 @@ set -g @y $Y` + "\r\nlast\r\n"
 		`6:["bind" "x" "display a"]`,
 		`10:["set" "-g" "@if1" "yes"]`,
 		`22:["set" "-g" "@if2" "elif"]`,
+		`27:["set" "-g" "@if3" "never-else"]`,
 		`29:["=" "Y" "hello/y"]`,
 		`30:["set" "-g" "@y" "hello/y"]`,
 		`31:["last"]`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("commands\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if !reflect.DeepEqual(r.skips, []string{"24: %if #{version}: unsupported format: #{version}: no branch run"}) {
-		t.Errorf("skips %q", r.skips)
 	}
 }
 

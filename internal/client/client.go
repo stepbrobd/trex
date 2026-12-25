@@ -290,20 +290,8 @@ type Client struct {
 	// option or the connection did (motionChanged).
 	mouseMotion bool
 	motionStale bool
-	// statusStyle is the status line's style from status-style, status-bg
-	// and status-fg (statusopts.go); statusOpt is
-	// status-style's state, borderOpt pane-border-style's and activeOpt
-	// pane-active-border-style's (draw.go, frameBorders).
-	statusStyle render.Style
-	statusOpt   styleOpt
-	borderOpt   styleOpt
-	activeOpt   styleOpt
-	messageOpt  styleOpt // message-style's and mode-style's (bar.go)
-	modeOpt     styleOpt
 	bar         barState
-	// styleExpands counts the style values with a format expanded
-	// (expandStyle), for tests of the work a frame does.
-	styleExpands int
+	formatNotes map[string]bool // what format.note said
 	// title is the outer terminal's title as trex set it (passthrough.go).
 	title titleState
 	// focusWarn is what the last frame found the user can see of the
@@ -408,18 +396,12 @@ func newClient(opts Options) (*Client, error) {
 		opts:        opts,
 		tables:      tables,
 		table:       "root",
+		formatNotes: map[string]bool{},
 		wake:        make(chan struct{}, 1),
 		openedCh:    make(chan opened), // must stay unbuffered: see opened
 		chunkCh:     make(chan chunk, 256),
 		inputCh:     make(chan uv.Event, 256),
 		attemptCh:   make(chan attempt),
-		statusStyle: statusDefault,
-		statusOpt:   styleOpt{name: "status-style"},
-		borderOpt:   styleOpt{name: "pane-border-style"},
-		activeOpt:   styleOpt{name: "pane-active-border-style"},
-
-		messageOpt: styleOpt{name: "message-style"},
-		modeOpt:    styleOpt{name: "mode-style"},
 	}
 	c.opt = options.New()
 	c.loadPrefixes()
