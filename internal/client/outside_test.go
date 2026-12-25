@@ -72,6 +72,7 @@ func outsideClient(t *testing.T, w, h int, v rex.View, sizes map[string][2]int, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainBar(c)
 	rec := newFakeLink()
 	c.setLink(rec, "me")
 	c.setSession(newSessionState("sess", &v))

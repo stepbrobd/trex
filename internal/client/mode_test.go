@@ -200,13 +200,6 @@ func TestOverlayDraw(t *testing.T) {
 		t.Errorf("cursor %+v, want %+v", f.Cursor, want)
 	}
 
-	// A pending prefix hides the cursor even over an overlay.
-	c.overlay.(*fakeOverlay).pass = map[string]bool{"ctrl+b": true}
-	press(c, "ctrl+b")
-	if f, _ = c.frame(); f.Cursor.Visible {
-		t.Error("cursor visible while the prefix is pending")
-	}
-
 	c.setOverlay(&fakeOverlay{drawErr: errors.New("boom")})
 	if _, err := c.frame(); err == nil {
 		t.Error("frame ignored the overlay's draw error")

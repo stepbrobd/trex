@@ -2,8 +2,6 @@ package client
 
 import (
 	"errors"
-	"math/rand/v2"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,158 +10,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 
 	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/status"
 )
-
-// legacyDrawStatus is drawStatus from before the status package, kept as
-// an oracle for the row without a message, in ASCII, where the indicator
-// doesn't meet the window list: a message now takes the whole row, an
-// indicator wins over the window list when they collide, and text is laid
-// out by display width, not runes. Its flags have since become tmux's: a
-// zoomed window's Z after the '*', and a space for a window with none.
-func legacyDrawStatus(c *Client, f *render.Frame) {
-	var (
-		styleStatus       = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 2}}
-		styleStatusActive = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 2}, Attrs: render.AttrBold}
-		styleMessage      = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 3}}
-	)
-	prefix := c.table != "root"
-	y := c.h - 1
-	f.Fill(0, y, c.w, 1, render.Cell{Text: " ", Width: 1, Style: styleStatus})
-	x := f.Text(0, y, "["+c.view.Label+"] ", styleStatus)
-	for i, w := range c.view.Windows {
-		label := w.Label
-		if label == "" {
-			label = "window"
-			if b := focusedBlock(&w); b != nil && b.Label != "" {
-				label = b.Label
-			}
-		}
-		flags := ""
-		st := styleStatus
-		if w.WindowID == c.win {
-			flags = "*"
-			st = styleStatusActive
-		}
-		if w.ZoomedBlockID != "" || w.TiledZoomedBlockID != "" {
-			flags += "Z"
-		}
-		if flags == "" {
-			flags = " "
-		}
-		x = f.Text(x, y, strconv.Itoa(i)+":"+label+flags+" ", st)
-	}
-	right := ""
-	st := styleStatus
-	if c.message != "" && time.Now().Before(c.msgUntil) {
-		right, st = " "+c.message+" ", styleMessage
-	} else if prefix {
-		right = " " + c.prefixShown() + " "
-		st = styleMessage
-	}
-	if right != "" {
-		f.Text(max(c.w-len([]rune(right)), x), y, right, st)
-	}
-}
-
-func TestStatusMatchesLegacy(t *testing.T) {
-	type setup func(c *Client)
-	cases := map[string]setup{
-		"plain":   func(c *Client) {},
-		"active":  func(c *Client) { setWin(c, "w1") },
-		"prefix":  func(c *Client) { setWin(c, "w0"); c.table = "prefix" },
-		"expired": func(c *Client) { c.message, c.msgUntil = "old", time.Now().Add(-time.Second) },
-		"expired with prefix": func(c *Client) {
-			c.table = "prefix"
-			c.message, c.msgUntil = "old", time.Now().Add(-time.Second)
-		},
-		"unnamed window": func(c *Client) {
-			c.view.Windows[1].Layers[0].Blocks[0].Label = ""
-		},
-	}
-	for name, set := range cases {
-		c, _ := testClient(t, "ctrl+b")
-		set(c)
-		want := render.NewFrame(c.w, c.h)
-		legacyDrawStatus(c, want)
-		got, err := c.frame()
-		if err != nil {
-			t.Fatal(err)
-		}
-		y := c.h - 1
-		for x := 0; x < c.w; x++ {
-			if got.At(x, y) != want.At(x, y) {
-				t.Errorf("%s: cell %d = %+v, want %+v", name, x, got.At(x, y), want.At(x, y))
-			}
-		}
-	}
-}
-
-// The status row without a message, in ASCII, where the window list fits
-// and the indicator doesn't meet it, is cell for cell the legacy drawing, over seeded
-// random sessions, window lists, widths and prefix states.
-func TestStatusMatchesLegacyRandom(t *testing.T) {
-	rng := rand.New(rand.NewPCG(1, 2))
-	word := func(n int) string {
-		b := make([]byte, n)
-		for i := range b {
-			b[i] = byte(0x20 + rng.IntN(0x7f-0x20))
-		}
-		return string(b)
-	}
-	c, _ := testClient(t, "ctrl+b")
-	checked, exact, exactInd := 0, 0, 0
-	for range 6000 {
-		c.w = 1 + rng.IntN(100)
-		c.view.Label = word(rng.IntN(12))
-		c.view.Windows = nil
-		for i := range rng.IntN(8) {
-			id := "w" + strconv.Itoa(i)
-			c.view.Windows = append(c.view.Windows, rex.Window{WindowID: id, Label: word(1 + rng.IntN(10))})
-		}
-		setWin(c, "w"+strconv.Itoa(rng.IntN(9)))
-		// The list's true width: its entries, each with the active one's
-		// '*' or the space standing in for a flag, and a space between each
-		// two (not after the last).
-		fit := len("[" + c.view.Label + "] ")
-		for i, w := range c.view.Windows {
-			fit += len(strconv.Itoa(i)+":"+w.Label) + 1
-			if i > 0 {
-				fit++
-			}
-		}
-		if fit > c.w {
-			continue // the list doesn't fit: now cut around the active window
-		}
-		c.table = "root"
-		if rng.IntN(2) == 0 {
-			if fit+1+len(" "+c.prefixShown()+" ") > c.w { // the space after the list, then the indicator
-				continue // a collision: the indicator now wins
-			}
-			c.table = "prefix"
-		}
-		checked++
-		switch {
-		case c.table == "root" && fit == c.w:
-			exact++ // fits with not a column to spare
-		case c.table == "prefix" && fit+1+len(" ctrl+b ") == c.w:
-			exactInd++ // just room for the space after it and the indicator
-		}
-		want := render.NewFrame(c.w, c.h)
-		legacyDrawStatus(c, want)
-		got := render.NewFrame(c.w, c.h)
-		status.Draw(got, c.h-1, c.statusModel())
-		for x := 0; x < c.w; x++ {
-			if g, w := got.At(x, c.h-1), want.At(x, c.h-1); g != w {
-				t.Fatalf("%+v, width %d, table %s: cell %d = %+v, want %+v", c.view, c.w, c.table, x, g, w)
-			}
-		}
-	}
-	if checked < 3000 || exact < 20 || exactInd < 10 {
-		t.Errorf("only %d cases checked, %d of them exact fits, %d with the indicator", checked, exact, exactInd)
-	}
-}
 
 // A live message takes the whole status row from the left edge, over the
 // session, the window list and the prefix indicator, and over a prompt on
@@ -184,7 +31,7 @@ func TestStatusMessageTakesRow(t *testing.T) {
 		t.Errorf("status row %q", got)
 	}
 	for x := 0; x < f.W; x++ {
-		if f.At(x, y).Style != stylePrompt {
+		if f.At(x, y).Style != messageDefault {
 			t.Fatalf("cell %d style %+v, want message-style", x, f.At(x, y).Style)
 		}
 	}

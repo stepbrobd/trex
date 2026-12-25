@@ -39,8 +39,8 @@ func TestParseStyle(t *testing.T) {
 // colours whichever was set last (tmux 3.8, measured); none set is nil.
 func TestStatusStyleInterplay(t *testing.T) {
 	c, _ := testClient(t, "")
-	if c.statusStyle != nil {
-		t.Fatal("a style with nothing set")
+	if c.statusStyle != statusDefault {
+		t.Fatalf("nothing set: %+v", c.statusStyle)
 	}
 	steps := []struct {
 		line string
@@ -55,7 +55,7 @@ func TestStatusStyleInterplay(t *testing.T) {
 	}
 	for _, s := range steps {
 		mustRun(t, c, s.line)
-		if c.statusStyle == nil || *c.statusStyle != s.want {
+		if c.statusStyle != s.want {
 			t.Errorf("%s: %+v, want %+v", s.line, c.statusStyle, s.want)
 		}
 		if m := c.statusModel(); m.Style != c.statusStyle {
@@ -63,7 +63,7 @@ func TestStatusStyleInterplay(t *testing.T) {
 		}
 	}
 	mustRun(t, c, "set -gu status-style")
-	if c.statusStyle != nil {
+	if c.statusStyle != statusDefault {
 		t.Errorf("all unset: %+v", c.statusStyle)
 	}
 }
@@ -207,7 +207,7 @@ func TestStatusOptionsConfig(t *testing.T) {
 	if got := msgTexts(c, true); len(got) != len(want)+1 || got[len(got)-1] != "status-style not applied: unsupported format: #{client_prefix}" {
 		t.Errorf("after a frame, skips\n%s", strings.Join(got, "\n"))
 	}
-	if !c.statusOn() || !c.statusTop() || c.statusStyle == nil || *c.statusStyle != statusDefault {
+	if !c.statusOn() || !c.statusTop() || c.statusStyle != statusDefault {
 		t.Errorf("on %v top %v style %+v", c.statusOn(), c.statusTop(), c.statusStyle)
 	}
 	mustRun(t, c, "show -g status", "show -g status-position")

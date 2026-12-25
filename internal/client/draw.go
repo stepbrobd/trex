@@ -113,28 +113,23 @@ func (c *Client) frame() (*render.Frame, error) {
 	// status off, a message, as in tmux, and the focus alert and a dropped
 	// connection, by the same rule, take the row it would have, over the
 	// panes, for as long as they show: the pane row under it is hidden,
-	// its cursor too, and a click there is on the status line. The
-	// pending prefix doesn't show.
+	// its cursor too, and a click there is on the status line.
 	sm := c.statusModel()
 	row := c.statusRow()
-	over := row < 0 && (sm.Message != "" || len(sm.Alert) > 0 || c.rc.down)
+	over := row < 0 && (sm.Message != "" || len(sm.Alert) > 0)
 	if over {
 		row = c.barRow()
 	}
-	var lay status.Layout
+	c.mouse.ranges = nil
 	if row >= 0 {
 		dm := sm
-		switch {
-		case over && dm.Message == "" && c.rc.down:
-			dm.Message = "reconnecting…"
-		case over && dm.Message == "":
+		if over && dm.Message == "" {
 			dm.Message = " " // the alert alone, on a row like a message's
 		}
-		lay = status.DrawBar(f, row, dm)
+		c.mouse.ranges = status.Draw(f, row, dm)
 	}
 	c.mouse.statusY, c.mouse.drawn = row, true
-	c.mouse.spans, c.mouse.list, c.mouse.msgShown = lay.Windows, lay.List, sm.Message != ""
-	c.mouse.formatted, c.mouse.ranges = lay.Formatted, lay.Ranges
+	c.mouse.msgShown = sm.Message != ""
 	if over && cursor.Y == row {
 		cursor.Visible = false
 	}
@@ -147,18 +142,12 @@ func (c *Client) frame() (*render.Frame, error) {
 		// the prompt's cursor there is hidden until the message clears.
 		if c.shownMessage() != "" {
 			row := c.barRow()
-			status.DrawBar(f, row, c.statusModel())
-			c.mouse.statusY, c.mouse.spans, c.mouse.msgShown = row, nil, true
-			c.mouse.formatted, c.mouse.ranges = false, nil
+			c.mouse.ranges = status.Draw(f, row, c.statusModel())
+			c.mouse.statusY, c.mouse.msgShown = row, true
 			if f.Cursor.Y == row {
 				f.Cursor.Visible = false
 			}
 		}
-	}
-	// A pending key table hides the cursor, even over an overlay that let
-	// the prefix through: the next key goes to trex.
-	if c.table != "root" {
-		f.Cursor.Visible = false
 	}
 	return f, nil
 }
@@ -511,14 +500,11 @@ func (c *Client) statusModel() status.Model {
 	m := c.windowsModel()
 	m.Style, m.MessageStyle = c.liveStatusStyle(), c.messageStyle()
 	m.Message = c.shownMessage()
-	if c.rc.down {
-		m.Indicators = append(m.Indicators, "reconnecting…")
+	if m.Message == "" && c.rc.down {
+		m.Message = "reconnecting…"
 	}
 	m.Alert = focusAlerts[c.focusWarn]
-	if c.table != "root" {
-		m.Indicators = append(m.Indicators, c.prefixShown())
-	}
-	m.Format = c.barFormat(&m)
+	m.Format = status.Format{Text: c.barText(&m), Word: applyBarStyle}
 	return m
 }
 

@@ -83,8 +83,8 @@ type PromptOptions struct {
 	Cancel func(c *Client)
 }
 
-// stylePrompt is tmux's default message-style.
-var stylePrompt = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 3}}
+// messageDefault is message-style's default, bg=themeyellow,fg=themeblack.
+var messageDefault = render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 0}, Bg: render.Color{Kind: render.ColorPalette, V: 3}}
 
 // promptHistories are the prompt histories by type, kept for the session.
 type promptHistories map[string]*lineedit.History
@@ -309,7 +309,8 @@ func (p *Prompt) Close(c *Client) {
 // TODO: a prompt on the status row covers the focus alert while it is
 // open (keys go to the prompt then, not to a pane).
 func (p *Prompt) Draw(c *Client, f *render.Frame) error {
-	st, rest := c.promptStyle()
+	ms := c.messageStyle()
+	st, rest := ms.Style, ms.Fill
 	x0, y, w, fill := 0, c.barRow(), f.W, true
 	if p.opts.Pane != "" {
 		found := false

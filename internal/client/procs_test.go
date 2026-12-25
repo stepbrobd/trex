@@ -448,6 +448,7 @@ func TestAutoNameHostile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, _ := autoClient(t, map[string]string{"bA": "zsh", "bC": "zsh"})
 		setOpt(c, "set-titles", "on")
+		c.w = 400
 		name := "\x1b]2;pwned\a\u202e\u200bev\U000E0041\U000E0042il\u009b" + strings.Repeat("x", 300)
 		c.handleEvent(procEvent("bA", 2, name))
 		mustDraw(t, c)

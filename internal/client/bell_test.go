@@ -215,12 +215,8 @@ func TestBellClickStatus(t *testing.T) {
 			if got := windowBells(c); !got[1] {
 				t.Errorf("marks %v", got)
 			}
-			if len(c.mouse.spans) < 2 {
-				t.Errorf("spans %v", c.mouse.spans)
-				return
-			}
 			// w1 is zoomed too: its flags are "!Z".
-			x = c.mouse.spans[1].End - 2
+			x = windowSpan(c, 1).End - 2
 			frames := c.r.(*fakeScreen).frames
 			if cell := frames[len(frames)-1].At(x, c.h-1); cell.Text != "!" {
 				t.Errorf("column %d holds %q, want the mark", x, cell.Text)

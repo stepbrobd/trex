@@ -29,8 +29,8 @@ func TestPrefixStanza(t *testing.T) {
 	if c.table != "prefix" || len(rec.calls) != 0 {
 		t.Fatalf("after C-a: table %q, calls %v", c.table, rec.calls)
 	}
-	if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"C-a"}) {
-		t.Errorf("indicators %q", m.Indicators)
+	if c.table != "prefix" {
+		t.Errorf("table %q", c.table)
 	}
 	press(c, "C-a")
 	checkCalls(t, "C-a C-a", rec.calls, call{"client.key", keyJSON(t, "C-a")})
@@ -60,8 +60,8 @@ func TestDefaultPrefix(t *testing.T) {
 	press(c, "C-b", "C-b")
 	checkCalls(t, "C-b C-b", rec.calls, call{"client.key", keyJSON(t, "C-b")})
 	press(c, "C-b")
-	if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"C-b"}) {
-		t.Errorf("indicators %q", m.Indicators)
+	if c.table != "prefix" {
+		t.Errorf("table %q", c.table)
 	}
 }
 
@@ -92,8 +92,8 @@ func TestPrefix2(t *testing.T) {
 	mustRun(t, c, "send-prefix")
 	checkCalls(t, "send-prefix with None", rec.calls)
 	press(c, "C-s")
-	if m := c.statusModel(); c.table != "prefix" || !slices.Equal(m.Indicators, []string{"C-s"}) {
-		t.Errorf("table %q, indicators %q", c.table, m.Indicators)
+	if c.table != "prefix" {
+		t.Errorf("table %q", c.table)
 	}
 	mustRun(t, c, "set -g prefix2 none")
 	press(c, "Escape", "C-s")

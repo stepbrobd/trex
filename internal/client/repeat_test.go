@@ -1,7 +1,6 @@
 package client
 
 import (
-	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -37,8 +36,8 @@ func TestRepeat(t *testing.T) {
 		c, rec := repeatClient(t)
 		press(c, "C-b", "a")
 		for range 4 {
-			if m := c.statusModel(); c.table != "prefix" || !slices.Equal(m.Indicators, []string{"C-b"}) {
-				t.Fatalf("during the repeat: table %q, indicators %q", c.table, m.Indicators)
+			if c.table != "prefix" {
+				t.Fatalf("during the repeat: table %q", c.table)
 			}
 			repeatWait(c, 400*time.Millisecond)
 			press(c, "a")

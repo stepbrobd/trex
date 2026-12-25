@@ -71,9 +71,6 @@ type optState struct {
 	// are prefix's.
 	prefix2     uv.Key
 	prefix2Name string
-	// pendingPrefix is the name of the prefix key that made the prefix
-	// table pending, for the status line.
-	pendingPrefix string
 	// rep is bind-key -r's repeat (repeat.go).
 	rep repeatState
 	// confMsgs is the config files' errors and skips (config.go), and
@@ -132,10 +129,10 @@ func (c *Client) loadPrefixes() {
 	c.prefix2, c.prefix2Name = prefixKey(c.opt.String("prefix2"))
 }
 
-// enterPrefix makes the prefix table pending after the prefix key k.
-func (c *Client) enterPrefix(k uv.Key) {
+// enterPrefix makes the prefix table pending.
+func (c *Client) enterPrefix() {
 	c.endRepeat()
-	c.table, c.pendingPrefix, c.dirty = "prefix", c.prefixOf(k), true
+	c.table, c.dirty = "prefix", true
 }
 
 // keyIs reports whether k is the key named name ("" for none) by either
@@ -146,27 +143,6 @@ func keyIs(k uv.Key, name string) bool {
 
 // keyIs is the package's keyIs, for commands.
 func (c *Client) keyIs(k uv.Key, name string) bool { return keyIs(k, name) }
-
-// prefixOf returns the name of the prefix key k is, prefix or prefix2,
-// by either of k's names, or "" if it is neither.
-func (c *Client) prefixOf(k uv.Key) string {
-	switch {
-	case keyIs(k, c.prefixName):
-		return c.prefixName
-	case keyIs(k, c.prefix2Name):
-		return c.prefix2Name
-	}
-	return ""
-}
-
-// prefixShown is the pending prefix as the status line shows it: the
-// key pressed, else the prefix, else prefix2.
-func (c *Client) prefixShown() string {
-	if c.pendingPrefix != "" {
-		return c.pendingPrefix
-	}
-	return c.prefixHelpName()
-}
 
 // prefixHelpName is how help and messages name the prefix in front of a
 // prefix table key: the prefix key's name, or prefix2's if prefix is

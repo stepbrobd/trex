@@ -8,12 +8,9 @@ import (
 	"github.com/RESPRiT/trex/internal/render"
 )
 
-// Drawing the row from a tmux format (status-format) instead of trex's own
-// layout: text with styles in it, #[...], which colour it, align it, make
-// the window list and name what a click hits. Everything here was measured
-// from tmux 3.8 (scripts/genstatus.go).
-
-// Format is a row drawn from a format, expanded but for its styles.
+// Format is a row's format, expanded but for its styles: #[...] colour the
+// text, align it, make the window list and name what a click hits. How it
+// is drawn was measured from tmux 3.8.
 type Format struct {
 	Text string
 	// Word applies one word of a style that isn't about the row's layout
@@ -22,9 +19,8 @@ type Format struct {
 	Word func(st *render.Style, word string) bool
 }
 
-// MessageStyle is how a message or an indicator is drawn when message-style
-// is set: over the row, covering only its own text unless Fill is set, as
-// tmux draws it.
+// MessageStyle is how a message or an alert is drawn: over the row,
+// covering only its own text unless Fill is set, as tmux draws it.
 type MessageStyle struct {
 	Style render.Style
 	Fill  *render.Color // the background of the rest of the row
@@ -38,81 +34,59 @@ type Range struct {
 	Start, End int
 }
 
-// Flags is w's flags as tmux's window_flags has them, "" for none.
-func (w Window) Flags() string { return strings.TrimSpace(flags(w)) }
+// Flags is w's flags in tmux 3.8's order (measured: "!-Z", "*Z"): '!' for
+// a bell, '*' for the active window, '-' for the last, 'Z' for a zoomed
+// window; the active window never shows '!' or '-'.
+//
+// TODO: tmux's '#' (activity), '~' (silence) and 'M' (marked pane) have
+// no counterpart in trex yet.
+func (w Window) Flags() string {
+	var s string
+	switch {
+	case w.Active:
+		s = "*"
+	case w.Bell && w.Last:
+		s = "!-"
+	case w.Bell:
+		s = "!"
+	case w.Last:
+		s = "-"
+	}
+	if w.Zoomed {
+		s += "Z"
+	}
+	return s
+}
 
-// Clip is s cut to what a row w cells wide can show of it (clip).
-func Clip(s string, w int) string { return clip(s, w) }
-
-// DrawBar draws m across row y of f as Draw does, but from m.Format if it
-// is set, and a message in m.MessageStyle if that is.
-func DrawBar(f *render.Frame, y int, m Model) Layout {
+// Draw draws m across row y of f, and nowhere else, and returns what is
+// where on it, left to right; nothing while a message shows.
+func Draw(f *render.Frame, y int, m Model) []Range {
 	if y < 0 || y >= f.H || f.W <= 0 {
-		return Layout{}
+		return nil
 	}
-	msg := m.Message
-	if msg != "" && m.MessageStyle == nil {
-		return Draw(f, y, m)
-	}
-	alert := m.Alert
-	if m.Message = ""; msg != "" {
-		m.Alert = nil // it goes before the message
-	}
-	var lay Layout
-	if m.Format == nil {
-		lay = Draw(f, y, m)
-	} else {
-		lay = drawFormat(f, y, &m)
-	}
-	if msg == "" {
-		return lay
+	d := formatter{word: m.Format.Word, base: m.Style, def: m.Style, cur: m.Style, focus: -1}
+	d.read(m.Format.Text)
+	rs := d.draw(f, y)
+	st := m.MessageStyle.Style
+	if m.Message == "" {
+		alert := pickAlert(m.Alert, f.W, true)
+		if alert == "" {
+			return rs
+		}
+		l := line{f: f, y: y, x: f.W - widthUpTo(alert, f.W), end: f.W}
+		rs = append(cutRanges(rs, l.x), Range{Kind: "right", Start: l.x, End: f.W})
+		l.text(alert, st)
+		return rs
 	}
 	if c := m.MessageStyle.Fill; c != nil {
 		f.Fill(0, y, f.W, 1, render.Cell{Text: " ", Width: 1, Style: render.Style{Bg: *c}})
 	}
 	l := line{f: f, y: y, end: f.W}
-	if a := pickAlert(alert, f.W, false); a != "" {
-		l.text(a+" ", m.MessageStyle.Style)
+	if a := pickAlert(m.Alert, f.W, false); a != "" {
+		l.text(a+" ", st)
 	}
-	l.text(clip(msg, f.W), m.MessageStyle.Style)
-	return Layout{}
-}
-
-// drawFormat draws m.Format, then trex's own notices (the alert and the
-// indicators) over its right end, whole if they fit.
-func drawFormat(f *render.Frame, y int, m *Model) Layout {
-	base := styleStatus
-	if m.Style != nil {
-		base = *m.Style
-	}
-	lay := Layout{Formatted: true}
-	d := formatter{word: m.Format.Word, base: base, def: base, cur: base, focus: -1}
-	d.read(m.Format.Text)
-	lay.Ranges = d.draw(f, y)
-	end := f.W
-	alert := pickAlert(m.Alert, f.W, true)
-	aw := widthUpTo(alert, f.W)
-	if s := strings.Join(m.Indicators, " "); s != "" {
-		end = indicators(f, y, " "+clipTail(s, f.W)+" ", f.W-aw, m.noticeStyle())
-	}
-	if alert != "" {
-		end -= aw
-		f.Fill(end, y, aw, 1, render.Cell{Text: " ", Width: 1, Style: m.noticeStyle()})
-		l := line{f: f, y: y, x: end, end: end + aw}
-		l.text(alert, m.noticeStyle())
-	}
-	if end < f.W {
-		lay.Ranges = append(cutRanges(lay.Ranges, end), Range{Kind: "right", Start: end, End: f.W})
-	}
-	return lay
-}
-
-// noticeStyle is the indicators' and the alert's style.
-func (m *Model) noticeStyle() render.Style {
-	if m.MessageStyle != nil {
-		return m.MessageStyle.Style
-	}
-	return styleRight
+	l.text(Clip(m.Message, f.W), st)
+	return nil
 }
 
 // cutRanges is a copy of rs without the columns from end on.

@@ -60,6 +60,7 @@ func floatClient(t *testing.T, w, h int, edit func(v *rex.View), setup string) (
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainBar(c)
 	rec := newFakeLink()
 	c.setLink(rec, "me")
 	v := floatView(t)
@@ -201,6 +202,7 @@ func TestFloatMirrorsClaimsSizes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainBar(c)
 	rec := newFakeLink()
 	c.setLink(rec, "me")
 	c.setSession(newSessionState("sess", floatView(t)))
@@ -485,20 +487,14 @@ func TestFocusHidden(t *testing.T) {
 	}
 }
 
-// The alert is on the status row whatever else is: with the prefix
-// pending, with a message, and in a one-row terminal (the status row is
-// the only row, so no pane shows: the focused one is hidden).
+// The alert is on the status row whatever else is: with a message, and in
+// a one-row terminal (the status row is the only row, so no pane shows:
+// the focused one is hidden).
 func TestFocusAlertOnStatusRow(t *testing.T) {
 	cover := func(v *rex.View) { viewLayerOf(v, blkA).Bounds = [4]float64{0.4, 0.4, 0.3, 0.3} }
 	c, _ := floatClient(t, 40, 14, cover, "")
-	c.table = "prefix"
-	f, _ := c.frame()
-	if got := rowText(f, 13); !strings.Contains(got, "focus: hidden pane C-b") {
-		t.Errorf("with the prefix: %q", got)
-	}
-	c.table = "root"
 	c.flash("no such pane")
-	f, _ = c.frame()
+	f, _ := c.frame()
 	if got := rowText(f, 13); !strings.HasPrefix(got, "focus: hidden pane no such pane") {
 		t.Errorf("with a message: %q", got)
 	}

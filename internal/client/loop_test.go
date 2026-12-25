@@ -219,6 +219,7 @@ func TestSetLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainBar(c)
 	// No connection yet: calls fail rather than panic, and there are no
 	// channels to select.
 	if err := c.link.Call(context.Background(), "x", nil, nil); err != errNoConn {

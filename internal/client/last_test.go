@@ -505,11 +505,7 @@ func TestLastWindowOthers(t *testing.T) {
 		}
 		var x int
 		onLoop(t, c, func() {
-			if len(c.mouse.spans) < 2 {
-				t.Errorf("spans %v", c.mouse.spans)
-				return
-			}
-			x = c.mouse.spans[1].Start
+			x = windowSpan(c, 1).Start
 		})
 		c.inputCh <- uv.MouseClickEvent{X: x, Y: c.h - 1, Button: uv.MouseLeft}
 		c.inputCh <- uv.MouseReleaseEvent{X: x, Y: c.h - 1, Button: uv.MouseLeft}

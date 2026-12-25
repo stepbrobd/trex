@@ -309,7 +309,7 @@ func TestPromptDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 	y := c.h - 1
-	if got := promptRow(f, y, 0, f.W); got != "ask 漢x" || f.At(f.W-1, y).Style != stylePrompt || f.At(0, y).Style != stylePrompt {
+	if got := promptRow(f, y, 0, f.W); got != "ask 漢x" || f.At(f.W-1, y).Style != messageDefault || f.At(0, y).Style != messageDefault {
 		t.Errorf("status row %q", got)
 	}
 	if f.Cursor != (render.Cursor{X: 7, Y: y, Visible: true}) {
@@ -329,7 +329,7 @@ func TestPromptDraw(t *testing.T) {
 	if got := promptRow(f, py, r.X, r.X+r.W); got != "(pane)" {
 		t.Errorf("pane row %q", got)
 	}
-	if f.At(r.X+r.W-1, py).Style == stylePrompt || f.At(0, c.h-1).Style == stylePrompt {
+	if f.At(r.X+r.W-1, py).Style == messageDefault || f.At(0, c.h-1).Style == messageDefault {
 		t.Error("the pane prompt filled its row or the status line")
 	}
 	if f.Cursor != (render.Cursor{X: r.X + 7, Y: py, Visible: true}) {

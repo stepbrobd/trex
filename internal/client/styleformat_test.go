@@ -220,7 +220,7 @@ func TestStatusStyleExample(t *testing.T) {
 	want := func(bg uint32) {
 		t.Helper()
 		m := c.statusModel()
-		if w := (render.Style{Fg: pal(232), Bg: pal(bg)}); m.Style == nil || *m.Style != w {
+		if w := (render.Style{Fg: pal(232), Bg: pal(bg)}); m.Style != w {
 			t.Errorf("style %+v, want %+v", m.Style, w)
 		}
 	}
@@ -269,11 +269,11 @@ func TestStatusStyleFullWidth(t *testing.T) {
 func TestStatusStylePaneState(t *testing.T) {
 	c, _ := testClient(t, "")
 	mustRun(t, c, `set -g status-style "bg=#{?pane_in_mode,colour1,colour2}"`)
-	if m := c.statusModel(); m.Style == nil || m.Style.Bg != pal(2) {
+	if m := c.statusModel(); m.Style.Bg != pal(2) {
 		t.Errorf("not in a mode: %+v", m.Style)
 	}
 	c.paneModes["b0"] = &fakePaneMode{table: "copy-mode-vi"}
-	if m := c.statusModel(); m.Style == nil || m.Style.Bg != pal(1) {
+	if m := c.statusModel(); m.Style.Bg != pal(1) {
 		t.Errorf("in a mode: %+v", m.Style)
 	}
 }
@@ -301,7 +301,7 @@ func TestStatusStyleWhole(t *testing.T) {
 		if want := map[bool]string{false: msg}[formatted]; c.message != want {
 			t.Errorf("%s: message %q, want %q", line, c.message, want)
 		}
-		if m := c.statusModel(); m.Style == nil || *m.Style != (render.Style{Fg: pal(232), Bg: pal(117)}) {
+		if m := c.statusModel(); m.Style != (render.Style{Fg: pal(232), Bg: pal(117)}) {
 			t.Errorf("%s: %+v, want the last value taken", line, m.Style)
 		}
 		if got, want := msgTexts(c, true), map[bool][]string{true: {msg}}[formatted]; !slices.Equal(got, want) {
@@ -310,16 +310,16 @@ func TestStatusStyleWhole(t *testing.T) {
 	}
 	// From the default: the default; status-bg still applies over it.
 	mustRun(t, c, "set -gu status-style", `set -g status-style "bg=colour114,fg=bogus"`)
-	if m := c.statusModel(); m.Style == nil || *m.Style != statusDefault {
+	if m := c.statusModel(); m.Style != statusDefault {
 		t.Errorf("from the default: %+v", m.Style)
 	}
 	mustRun(t, c, "set -g status-bg red")
-	if m := c.statusModel(); m.Style == nil || *m.Style != (render.Style{Fg: pal(0), Bg: pal(1)}) {
+	if m := c.statusModel(); m.Style != (render.Style{Fg: pal(0), Bg: pal(1)}) {
 		t.Errorf("status-bg over it: %+v", m.Style)
 	}
 	// A literal #rrggbb isn't expanded without a format beside it.
 	mustRun(t, c, "set -gu status-bg", `set -g status-style "bg=#D70000,fg=colour1"`)
-	if m := c.statusModel(); m.Style == nil || m.Style.Bg != (render.Color{Kind: render.ColorRGB, V: 0xd70000}) {
+	if m := c.statusModel(); m.Style.Bg != (render.Color{Kind: render.ColorRGB, V: 0xd70000}) {
 		t.Errorf("bg=#D70000: %+v", m.Style)
 	}
 }
@@ -331,12 +331,12 @@ func TestStatusStyleWholeLive(t *testing.T) {
 	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g @c colour117", `set -g status-style "bg=#{@c},fg=colour232"`)
 	good := render.Style{Fg: pal(232), Bg: pal(117)}
-	if m := c.statusModel(); m.Style == nil || *m.Style != good {
+	if m := c.statusModel(); m.Style != good {
 		t.Fatalf("good: %+v", m.Style)
 	}
 	mustRun(t, c, "set -g @c bogus")
 	for range 3 {
-		if m := c.statusModel(); m.Style == nil || *m.Style != good {
+		if m := c.statusModel(); m.Style != good {
 			t.Errorf("bogus: %+v", m.Style)
 		}
 	}
@@ -345,7 +345,7 @@ func TestStatusStyleWholeLive(t *testing.T) {
 		t.Errorf("skips %q, want %q", got, want)
 	}
 	mustRun(t, c, "set -g @c colour114")
-	if m := c.statusModel(); m.Style == nil || m.Style.Bg != pal(114) {
+	if m := c.statusModel(); m.Style.Bg != pal(114) {
 		t.Errorf("good again: %+v", m.Style)
 	}
 }
@@ -358,7 +358,7 @@ func TestStatusStyleConfig(t *testing.T) {
 		`set -g pane-active-border-style "fg=#{?#{m:* #{client_tty} *,#{@remote-clients}},colour114,colour117}"`,
 	}, "\n") + "\n"})
 	c, _ := configClient(t, Options{}, defaultPaths(home)...)
-	if c.statusStyle == nil || *c.statusStyle != (render.Style{Fg: pal(232), Bg: pal(117)}) {
+	if c.statusStyle != (render.Style{Fg: pal(232), Bg: pal(117)}) {
 		t.Errorf("example: %+v", c.statusStyle)
 	}
 	if bs := c.frameBorders(); bs.active != (render.Style{Fg: pal(117)}) {
@@ -370,7 +370,7 @@ func TestStatusStyleConfig(t *testing.T) {
 
 	home = configHome(t, map[string]string{".tmux.conf": `set -g status-style "bg=#{?client_prefix,colour114,colour117},fg=colour232"` + "\n"})
 	c, _ = configClient(t, Options{}, defaultPaths(home)...)
-	if c.statusStyle == nil || *c.statusStyle != statusDefault {
+	if c.statusStyle != statusDefault {
 		t.Errorf("unsupported: %+v", c.statusStyle)
 	}
 	// Judged when drawn, once.
@@ -395,7 +395,7 @@ func TestStatusStyleSetLater(t *testing.T) {
 	c, _ := configClient(t, Options{}, defaultPaths(home)...)
 	check := func(how string) {
 		t.Helper()
-		if m := c.statusModel(); m.Style == nil || *m.Style != (render.Style{Fg: pal(232), Bg: pal(114)}) {
+		if m := c.statusModel(); m.Style != (render.Style{Fg: pal(232), Bg: pal(114)}) {
 			t.Errorf("%s: %+v", how, m.Style)
 		}
 		if got := msgTexts(c, true); len(got) != 0 {
@@ -421,7 +421,7 @@ func TestStatusStyleSkipNotSwallowed(t *testing.T) {
 	c.statusModel()
 	mustRun(t, c, "set -g @c bogus", "set -g status-fg red")
 	m := c.statusModel()
-	if m.Style == nil || *m.Style != (render.Style{Fg: pal(1), Bg: pal(117)}) {
+	if m.Style != (render.Style{Fg: pal(1), Bg: pal(117)}) {
 		t.Errorf("style %+v", m.Style)
 	}
 	bad := "status-style not applied: trex can't take bg=bogus (expanded: bg=bogus,fg=colour232)"

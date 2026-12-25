@@ -76,6 +76,16 @@ func barClient(t testing.TB, bc *barCase) *Client {
 	return c
 }
 
+// windowSpan is where window i is on the status line last drawn.
+func windowSpan(c *Client, i int) status.Range {
+	for _, r := range c.mouse.ranges {
+		if r.Kind == "window" && r.Arg == strconv.Itoa(i) {
+			return r
+		}
+	}
+	return status.Range{}
+}
+
 // barCell is a cell as the recordings have it. What a blank's foreground
 // and most attributes are can't be seen, and tmux doesn't always send them.
 func barCell(text, style string) string {
@@ -181,35 +191,6 @@ func TestBarTmux(t *testing.T) {
 	}
 }
 
-// With none of the formats' options set the line is trex's own; setting
-// one, or unsetting it again, switches.
-func TestBarSwitch(t *testing.T) {
-	c, _ := testClient(t, "")
-	row := func() string {
-		f, err := c.frame()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.TrimRight(barText(barRow(f, c.barRow())), " ")
-	}
-	own := row()
-	if !strings.HasPrefix(own, "[work] 0:one*") {
-		t.Fatalf("trex's own line: %q", own)
-	}
-	mustRun(t, c, "set -g status-style fg=red", "set -g status-interval 5", "set -g message-style fg=red")
-	if got := row(); got != own {
-		t.Errorf("with only a style: %q, want %q", got, own)
-	}
-	mustRun(t, c, "set -g status-right ''", "set -g status-left '<#S>'")
-	if got := row(); !strings.HasPrefix(got, "<work>0:one*") {
-		t.Errorf("with status-left: %q", got)
-	}
-	mustRun(t, c, "set -gu status-left", "set -gu status-right")
-	if got := row(); got != own {
-		t.Errorf("unset again: %q, want %q", got, own)
-	}
-}
-
 // A click finds what is drawn under it.
 func TestBarHit(t *testing.T) {
 	c, _ := testClient(t, "")
@@ -235,24 +216,6 @@ func TestBarHit(t *testing.T) {
 	}
 	if h := c.hit(3, y); h.Place != keys.LocStatusDefault {
 		t.Errorf("on the fill: %+v", h)
-	}
-}
-
-// trex's notices show over the right end, and a click there isn't on what
-// they cover.
-func TestBarNotices(t *testing.T) {
-	c, _ := testClient(t, "")
-	mustRun(t, c, "set -g status-right 'a-long-right-side'")
-	press(c, "ctrl+b")
-	f, err := c.frame()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := barText(barRow(f, c.barRow())); !strings.HasSuffix(got, "a-long-right C-b ") {
-		t.Errorf("prefix pending: %q", got)
-	}
-	if h := c.hit(c.w-2, c.barRow()); h.Place != keys.LocStatusRight || h.Window != -1 {
-		t.Errorf("on the prefix: %+v", h)
 	}
 }
 
@@ -359,7 +322,7 @@ func TestBarInterval(t *testing.T) {
 }
 
 // A message in message-style covers its own text only, or the row with
-// fill=; so does a prompt. Without it the row is trex's yellow.
+// fill=; so does a prompt. The default fills it.
 func TestBarMessageStyle(t *testing.T) {
 	c, _ := testClient(t, "")
 	red := render.Style{Fg: render.Color{Kind: render.ColorPalette, V: 1}, Bg: render.Color{Kind: render.ColorPalette, V: 4}}
@@ -373,7 +336,7 @@ func TestBarMessageStyle(t *testing.T) {
 		return strings.TrimRight(barText(barRow(f, y)), " "), f.At(0, y).Style, f.At(f.W-1, y).Style
 	}
 	c.flash("hi")
-	if text, first, last := show(); text != "hi" || first != stylePrompt || last != stylePrompt {
+	if text, first, last := show(); text != "hi" || first != messageDefault || last != (render.Style{Bg: messageDefault.Bg}) {
 		t.Errorf("default: %q %+v %+v", text, first, last)
 	}
 	mustRun(t, c, "set -g message-style fg=red,bg=blue")
@@ -598,7 +561,7 @@ func BenchmarkBar(b *testing.B) {
 			f := render.NewFrame(c.w, c.h)
 			b.ReportAllocs()
 			for b.Loop() {
-				status.DrawBar(f, 0, c.statusModel())
+				status.Draw(f, 0, c.statusModel())
 			}
 		})
 		b.Run(name+" changed", func(b *testing.B) {
@@ -607,19 +570,8 @@ func BenchmarkBar(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				c.bar.kept = barKept{}
-				status.DrawBar(f, 0, c.statusModel())
+				status.Draw(f, 0, c.statusModel())
 			}
 		})
 	}
-	b.Run("own", func(b *testing.B) {
-		i := slices.IndexFunc(cs, func(c barCase) bool { return c.Name == "nord many 160" })
-		bc := cs[i]
-		bc.Config = nil
-		c := barClient(b, &bc)
-		f := render.NewFrame(c.w, c.h)
-		b.ReportAllocs()
-		for b.Loop() {
-			status.DrawBar(f, 0, c.statusModel())
-		}
-	})
 }

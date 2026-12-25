@@ -291,10 +291,10 @@ type Client struct {
 	mouseMotion bool
 	motionStale bool
 	// statusStyle is the status line's style from status-style, status-bg
-	// and status-fg (statusopts.go), nil for the default; statusOpt is
+	// and status-fg (statusopts.go); statusOpt is
 	// status-style's state, borderOpt pane-border-style's and activeOpt
 	// pane-active-border-style's (draw.go, frameBorders).
-	statusStyle *render.Style
+	statusStyle render.Style
 	statusOpt   styleOpt
 	borderOpt   styleOpt
 	activeOpt   styleOpt
@@ -405,17 +405,18 @@ func newClient(opts Options) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{
-		opts:      opts,
-		tables:    tables,
-		table:     "root",
-		wake:      make(chan struct{}, 1),
-		openedCh:  make(chan opened), // must stay unbuffered: see opened
-		chunkCh:   make(chan chunk, 256),
-		inputCh:   make(chan uv.Event, 256),
-		attemptCh: make(chan attempt),
-		statusOpt: styleOpt{name: "status-style"},
-		borderOpt: styleOpt{name: "pane-border-style"},
-		activeOpt: styleOpt{name: "pane-active-border-style"},
+		opts:        opts,
+		tables:      tables,
+		table:       "root",
+		wake:        make(chan struct{}, 1),
+		openedCh:    make(chan opened), // must stay unbuffered: see opened
+		chunkCh:     make(chan chunk, 256),
+		inputCh:     make(chan uv.Event, 256),
+		attemptCh:   make(chan attempt),
+		statusStyle: statusDefault,
+		statusOpt:   styleOpt{name: "status-style"},
+		borderOpt:   styleOpt{name: "pane-border-style"},
+		activeOpt:   styleOpt{name: "pane-active-border-style"},
 
 		messageOpt: styleOpt{name: "message-style"},
 		modeOpt:    styleOpt{name: "mode-style"},

@@ -394,7 +394,7 @@ func (c *Client) boundNow(name string) bool {
 // isPrefix reports whether k is the prefix key, or prefix2, by either of
 // its names (keys.Name or keys.OwnName): with -prefix C-и or -prefix C-b,
 // ctrl+и on a Russian layout is the prefix, before any table.
-func (c *Client) isPrefix(k uv.Key) bool { return c.prefixOf(k) != "" }
+func (c *Client) isPrefix(k uv.Key) bool { return keyIs(k, c.prefixName) || keyIs(k, c.prefix2Name) }
 
 // handleKey dispatches a key like tmux's server_client_key_callback. A
 // pending table (after the prefix) gets the key; otherwise the prefix
@@ -409,7 +409,7 @@ func (c *Client) isPrefix(k uv.Key) bool { return c.prefixOf(k) != "" }
 // swallowed.
 func (c *Client) handleKey(k uv.Key) {
 	if c.table == "root" && c.isPrefix(k) {
-		c.enterPrefix(k)
+		c.enterPrefix()
 		return
 	}
 	name := c.keyName(k, c.boundNow)
@@ -417,7 +417,7 @@ func (c *Client) handleKey(k uv.Key) {
 		table, again := c.table, c.repeating()
 		b := c.binding(table, name)
 		if b == nil && c.isPrefix(k) {
-			c.enterPrefix(k)
+			c.enterPrefix()
 			return
 		}
 		c.endRepeat()

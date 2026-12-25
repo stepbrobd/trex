@@ -151,7 +151,7 @@ func TestNoFloatIntendedDifferences(t *testing.T) {
 	}{
 		{"behind a tiled zoom", 10, func(c *Client) {
 			c.view.Windows[0].TiledZoomedBlockID = "b2"
-		}, "[work] 0:one*Z 1:zs> focus: hidden pane "},
+		}, "[work] 0:one*Z 1:zsh focus: hidden pane "},
 		{"not laid out", 10, func(c *Client) {
 			c.view.Windows[0].FocusedBlockID = "b9"
 		}, "[work] 0:one* 1:zshZ focus: hidden pane "},

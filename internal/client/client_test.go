@@ -78,6 +78,7 @@ func testClient(t *testing.T, prefix string) (*Client, *fakeLink) {
 	if prefix != "" && prefix != "ctrl+b" && prefix != "C-b" {
 		usePrefix(t, c, prefix)
 	}
+	plainBar(c)
 	rec := newFakeLink()
 	c.setLink(rec, "me")
 	c.setSession(newSessionState("sess", testView()))
@@ -101,6 +102,13 @@ func usePrefix(t *testing.T, c *Client, prefix string) {
 	if prefix != "None" {
 		mustBind(t, c, "prefix", prefix, "send-prefix")
 	}
+}
+
+// plainBar leaves the clock and the pane's title off the status line and
+// has the current window in bold.
+func plainBar(c *Client) {
+	setOpt(c, "status-right", "")
+	setOpt(c, "window-status-current-style", "bold")
 }
 
 // setOpt sets an option's value without what set-option does then.
@@ -414,9 +422,6 @@ func TestDefaultBindings(t *testing.T) {
 		"MouseDown1Status":   "select-window -t =",
 		"WheelUpStatus":      "previous-window",
 		"WheelDownStatus":    "next-window",
-		// Not tmux's: the wheel steps on the window list's other columns.
-		"WheelUpStatusDefault":   "previous-window",
-		"WheelDownStatusDefault": "next-window",
 		// tmux's, with quoted commands for its {} blocks.
 		"WheelUpPane":    `if-shell -F '#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -e'`,
 		"MouseDrag1Pane": `if-shell -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' 'send-keys -M' 'copy-mode -M'`,

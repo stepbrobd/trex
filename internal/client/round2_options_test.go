@@ -102,8 +102,8 @@ func TestPrefixSpelling(t *testing.T) {
 		setOpt(c, "prefix", name)
 		c.loadPrefixes()
 		press(c, "C-b")
-		if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"C-b"}) {
-			t.Errorf("prefix %q: indicators %q", name, m.Indicators)
+		if c.table != "prefix" {
+			t.Errorf("prefix %q: table %q", name, c.table)
 		}
 		if got := c.msgNoWindows(); got != "no windows: C-b c creates one" {
 			t.Errorf("prefix %q: %q", name, got)
@@ -112,12 +112,12 @@ func TestPrefixSpelling(t *testing.T) {
 	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g prefix2 M-a")
 	press(c, "M-a")
-	if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"M-a"}) {
-		t.Errorf("after prefix2: indicators %q", m.Indicators)
+	if c.table != "prefix" {
+		t.Errorf("after prefix2: table %q", c.table)
 	}
 	press(c, "Escape", "C-b")
-	if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"C-b"}) {
-		t.Errorf("after prefix: indicators %q", m.Indicators)
+	if c.table != "prefix" {
+		t.Errorf("after prefix: table %q", c.table)
 	}
 	// ^A is C-a (tmux's rule), C-A is ctrl+shift+a, as in tmux.
 	mustRun(t, c, "set -g prefix ^A")

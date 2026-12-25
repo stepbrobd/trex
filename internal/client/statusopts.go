@@ -127,29 +127,23 @@ func (c *Client) statusOptionChanged(name string, skip func(string), fromFile bo
 
 // liveStatusStyle is the status line's style for a frame: status-style
 // as liveStyleOpt has it, with status-bg and status-fg over it.
-func (c *Client) liveStatusStyle() *render.Style {
+func (c *Client) liveStatusStyle() render.Style {
 	if c.liveStyleOpt(&c.statusOpt) {
-		if st := c.statusColours(nil); st == nil || c.statusStyle == nil || *st != *c.statusStyle {
-			c.statusStyle = st
-		}
+		c.statusStyle = c.statusColours(nil)
 	}
 	return c.statusStyle
 }
 
 // statusColours is the row's style from status-style (statusOpt, as last
-// resolved), status-bg and status-fg, nil while none of them is set
-// (status's default look). As tmux 3.8 draws them (measured): status-bg
+// resolved), status-bg and status-fg. As tmux 3.8 draws them (measured): status-bg
 // and status-fg, unless default, replace status-style's background and
 // foreground, whichever was set last; status-style alone is the whole
 // style, a colour it doesn't name being the terminal's default, and one
-// trex can't take (styleOpt) leaves status's default. A status-bg or
+// trex can't take (styleOpt) leaves the default. A status-bg or
 // status-fg trex can't draw is its own value not applied, told to skip
 // (by option) unless skip is nil.
-func (c *Client) statusColours(skip func(opt, msg string)) *render.Style {
+func (c *Client) statusColours(skip func(opt, msg string)) render.Style {
 	bg, fg := c.opt.String("status-bg"), c.opt.String("status-fg")
-	if !c.opt.IsSet("status-style") && bg == "default" && fg == "default" {
-		return nil
-	}
 	st := c.statusOpt.or(statusDefault)
 	for _, o := range []struct {
 		name, v string
@@ -164,7 +158,7 @@ func (c *Client) statusColours(skip func(opt, msg string)) *render.Style {
 			skip(o.name, o.name+": trex ignores "+o.v)
 		}
 	}
-	return &st
+	return st
 }
 
 // styleOpt is what trex keeps of a style option it draws with

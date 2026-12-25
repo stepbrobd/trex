@@ -42,7 +42,7 @@ var trexOptions = map[string]struct {
 	"status-style":    {},
 	"status-bg":       {},
 	"status-fg":       {},
-	// The status line as tmux's format draws it, once one of these is set
+	// The status line's format
 	// (internal/client/bar.go).
 	// TODO: status-format's lines after the first aren't drawn.
 	"status-format":                {},

@@ -164,8 +164,8 @@ func TestReconnectPacing(t *testing.T) {
 		l.drop() // within redialStable of connecting: the first attempt waits
 		synctest.Wait()
 		onLoop(t, c, func() {
-			if m := c.statusModel(); !slices.Contains(m.Indicators, "reconnecting…") {
-				t.Errorf("indicators %q while down", m.Indicators)
+			if m := c.statusModel(); m.Message != "reconnecting…" {
+				t.Errorf("message %q while down", m.Message)
 			}
 		})
 		settle(time.Minute)
@@ -174,8 +174,8 @@ func TestReconnectPacing(t *testing.T) {
 			t.Errorf("dials at %v, want %v", got, want)
 		}
 		onLoop(t, c, func() {
-			if m := c.statusModel(); c.rc.down || len(m.Indicators) != 0 || !c.online() {
-				t.Errorf("after reconnecting: down %v, indicators %q, online %v", c.rc.down, m.Indicators, c.online())
+			if m := c.statusModel(); c.rc.down || m.Message == "reconnecting…" || !c.online() {
+				t.Errorf("after reconnecting: down %v, message %q, online %v", c.rc.down, m.Message, c.online())
 			}
 			// Revision 10 at attach, 11 when the drop left b0 and b2
 			// without an owner, 12 when the resume gave them back.
@@ -981,8 +981,8 @@ func TestLocalKeysWhileDown(t *testing.T) {
 		send(t, c, "a", "ctrl+b", "c")
 		onLoop(t, c, func() {
 			c.newCtx(SrcKey).onErr(fmt.Errorf("select-window: %w", errNoConn))
-			if m := c.statusModel(); m.Message != "" || !slices.Equal(m.Indicators, []string{"reconnecting…"}) {
-				t.Errorf("message %q, indicators %q", m.Message, m.Indicators)
+			if m := c.statusModel(); m.Message != "reconnecting…" {
+				t.Errorf("message %q", m.Message)
 			}
 		})
 	})
@@ -1020,8 +1020,8 @@ func TestLostCommand(t *testing.T) {
 				l.drop()
 				synctest.Wait()
 				onLoop(t, c, func() {
-					if m := c.statusModel(); c.rc.lost != tc.lost || m.Message != "" || !slices.Equal(m.Indicators, []string{"reconnecting…"}) {
-						t.Errorf("while down: %d lost commands (want %d), message %q, indicators %q", c.rc.lost, tc.lost, m.Message, m.Indicators)
+					if m := c.statusModel(); c.rc.lost != tc.lost || m.Message != "reconnecting…" {
+						t.Errorf("while down: %d lost commands (want %d), message %q", c.rc.lost, tc.lost, m.Message)
 					}
 				})
 				settle(time.Second)
@@ -1056,8 +1056,8 @@ func TestAPIErrorBeforeDrop(t *testing.T) {
 		})
 		synctest.Wait()
 		onLoop(t, c, func() {
-			if m := c.statusModel(); m.Message != "" || !slices.Contains(m.Indicators, "reconnecting…") {
-				t.Errorf("message %q, indicators %q; want no message and reconnecting…", m.Message, m.Indicators)
+			if m := c.statusModel(); m.Message != "reconnecting…" {
+				t.Errorf("message %q, want reconnecting…", m.Message)
 			}
 		})
 		if got := logs.matching(refused.Error()); len(got) != 1 {

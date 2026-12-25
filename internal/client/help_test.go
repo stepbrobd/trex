@@ -327,10 +327,8 @@ func TestHelpWheelNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"WheelUpStatus":          "Select the previous window",
-		"WheelDownStatus":        "Select the next window",
-		"WheelUpStatusDefault":   "Select the previous window (elsewhere on the list)",
-		"WheelDownStatusDefault": "Select the next window (elsewhere on the list)",
+		"WheelUpStatus":   "Select the previous window",
+		"WheelDownStatus": "Select the next window",
 	}
 	found := 0
 	for y := 0; y < c.h; y++ {

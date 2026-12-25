@@ -2194,6 +2194,7 @@ func loopClient(t *testing.T, setup ...func(*fakeRex)) (*Client, *fakeRex, *fake
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainBar(c)
 	f := newFakeRex(t, c)
 	for _, s := range setup {
 		s(f)

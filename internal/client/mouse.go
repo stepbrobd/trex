@@ -86,10 +86,8 @@ type hit struct {
 	// pointer on the status line, or -1.
 	Window int
 	// Place is, on the status line, the key tables' location there:
-	// keys.LocStatus on a window's name, LocStatusLeft on the session,
-	// LocStatusRight on the indicators, and LocStatusDefault elsewhere
-	// (the window list's other columns: its spaces, cut marks and blank
-	// end; or a message).
+	// keys.LocStatus on a window's name, LocStatusLeft on status-left,
+	// LocStatusRight on status-right, and LocStatusDefault elsewhere.
 	Place string
 }
 
@@ -97,38 +95,21 @@ type hit struct {
 // the layout shown has in front there (layout.Result.Top: a pane, a tiled
 // border, or a floating layer's box or split border, which is a border
 // with Float set), and the status line as the last frame drew it
-// (mouseState.spans).
+// (mouseState.ranges).
 func (c *Client) hit(x, y int) hit {
 	if x < 0 || x >= c.w || y < 0 || y >= c.h {
 		return hit{Window: -1}
 	}
 	if y == c.statusHitRow() {
 		h := hit{Kind: hitStatus, Window: -1, Place: keys.LocStatusDefault}
-		if c.mouse.formatted {
-			var kind string
-			switch h.Window, kind = c.barRange(x); kind {
-			case "window":
-				h.Place = keys.LocStatus
-			case "left":
-				h.Place = keys.LocStatusLeft
-			case "right":
-				h.Place = keys.LocStatusRight
-			}
-			return h
-		}
-		for i, s := range c.mouse.spans {
-			if x >= s.Start && x < s.End {
-				h.Window, h.Place = i, keys.LocStatus
-				break
-			}
-		}
-		if l := c.mouse.list; h.Window < 0 && !c.mouse.msgShown {
-			switch {
-			case x < l.Start:
-				h.Place = keys.LocStatusLeft
-			case x >= l.End:
-				h.Place = keys.LocStatusRight
-			}
+		var kind string
+		switch h.Window, kind = c.barRange(x); kind {
+		case "window":
+			h.Place = keys.LocStatus
+		case "left":
+			h.Place = keys.LocStatusLeft
+		case "right":
+			h.Place = keys.LocStatusRight
 		}
 		return h
 	}
@@ -285,16 +266,11 @@ type mouseState struct {
 
 	freshened bool // the gesture's first drag applied the queued output
 
-	statusY int           // the row the status line was drawn on, -1 for none (once drawn)
-	drawn   bool          // a frame set statusY
-	spans   []status.Span // where the windows' names were, nil while a message showed
-	list    status.Span   // the window list's columns, between the session and the indicators
-	// formatted says the line was drawn from a format, and ranges then
-	// what is where on it, in place of spans and list (bar.go).
-	formatted bool
-	ranges    []status.Range
-	msgShown  bool      // a message covered the status line
-	ctls      []ctlSpan // the floating panes' controls drawn (floatctl.go)
+	statusY  int            // the row the status line was drawn on, -1 for none (once drawn)
+	drawn    bool           // a frame set statusY
+	ranges   []status.Range // what is where on it (bar.go), none while a message showed
+	msgShown bool           // a message covered the status line
+	ctls     []ctlSpan      // the floating panes' controls drawn (floatctl.go)
 
 	// exiting: the loop has ended (cleanup); what is sent now is kept in
 	// exitCalls for leave to send within its bound, after the terminal

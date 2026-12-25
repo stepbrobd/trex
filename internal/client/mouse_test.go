@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -178,14 +177,11 @@ func TestMouseHit(t *testing.T) {
 	if got := c.hit(1, 9); got.Place != keys.LocStatusDefault {
 		t.Errorf("on the session under a message: %+v", got)
 	}
-	// The indicators are StatusRight.
-	c.message, c.table = "", "prefix"
+	c.message = ""
+	mustRun(t, c, "set -g status-right xx")
 	redraw(t, c)
 	if got := c.hit(39, 9); got.Place != keys.LocStatusRight {
-		t.Errorf("on the prefix indicator: %+v", got)
-	}
-	if got := c.hit(20, 9); got.Place != keys.LocStatusDefault {
-		t.Errorf("before the prefix indicator: %+v", got)
+		t.Errorf("on status-right: %+v", got)
 	}
 }
 
@@ -612,14 +608,12 @@ func TestWheel(t *testing.T) {
 	c.handleInput(uv.MouseWheelEvent{X: 3, Y: 9, Button: uv.MouseWheelUp}) // on the session: nothing, as in tmux
 	c.handleInput(uv.MouseWheelEvent{X: 15, Y: 9, Button: uv.MouseWheelUp})
 	c.handleInput(uv.MouseWheelEvent{X: 8, Y: 9, Button: uv.MouseWheelDown})
-	// On the list's columns but no window's name: still steps, where
-	// tmux does nothing.
-	c.handleInput(uv.MouseWheelEvent{X: 30, Y: 9, Button: uv.MouseWheelUp})
+	c.handleInput(uv.MouseWheelEvent{X: 30, Y: 9, Button: uv.MouseWheelUp}) // on no window: nothing, as in tmux
 	// Window changes are trex's alone: w1 (sized the first time it
-	// shows), w0, w1.
+	// shows), then w0.
 	checkCalls(t, "wheel on the status line", rec.calls, resizeB1)
-	if c.win != "w1" {
-		t.Errorf("after the wheel on the status line: %s shown, want w1", c.win)
+	if c.win != "w0" {
+		t.Errorf("after the wheel on the status line: %s shown, want w0", c.win)
 	}
 }
 
@@ -656,8 +650,7 @@ func statusRow(t *testing.T, c *Client) string {
 }
 
 // When the window list is cut, a click on a window's cells still selects
-// it, and on a cut mark or a space does nothing; the wheel steps on
-// either.
+// it, and on a cut mark or a space does nothing, as does the wheel.
 func TestClickCutStatusList(t *testing.T) {
 	c, rec := mouseClient(t)
 	c.w = 18
@@ -667,14 +660,9 @@ func TestClickCutStatusList(t *testing.T) {
 	click(c, 17, 9, left, 0) // '>'
 	checkCalls(t, "'>'", rec.calls)
 	c.handleInput(uv.MouseWheelEvent{X: 17, Y: 9, Button: uv.MouseWheelDown})
-	checkCalls(t, "wheel on '>'", rec.calls, call{"com.superlogical.terminal.resize", `{"args":{"columns":18,"rows":9},"block_id":"b1","session_id":"sess"}`})
-	if c.win != "w1" {
-		t.Errorf("wheel on '>': %s shown", c.win)
-	}
-	setWin(c, "w0")
-	rec.calls = nil
+	checkCalls(t, "wheel on '>'", rec.calls)
 	click(c, 16, 9, left, 0) // the z of zsh
-	checkCalls(t, "window 1, cut", rec.calls)
+	checkCalls(t, "window 1, cut", rec.calls, call{"com.superlogical.terminal.resize", `{"args":{"columns":18,"rows":9},"block_id":"b1","session_id":"sess"}`})
 	if c.win != "w1" {
 		t.Errorf("window 1, cut: %s shown", c.win)
 	}
@@ -688,10 +676,9 @@ func TestClickCutStatusList(t *testing.T) {
 	click(c, 10, 9, left, 0) // the space between
 	checkCalls(t, "'<'", rec.calls)
 	c.handleInput(uv.MouseWheelEvent{X: 7, Y: 9, Button: uv.MouseWheelUp})
-	if c.win != "w0" {
+	if c.win != "w1" {
 		t.Errorf("wheel on '<': %s shown", c.win)
 	}
-	setWin(c, "w1")
 	click(c, 8, 9, left, 0) // the 'e' of one, its index cut off
 	if c.win != "w0" {
 		t.Errorf("window 0, cut: %s shown", c.win)
@@ -1481,72 +1468,6 @@ func TestExitReleaseBounded(t *testing.T) {
 		}
 		synctest.Wait()
 	})
-}
-
-// The wheel never stalls on a cut window list: with 30 windows at 40
-// columns the list re-centres on each notch, so a space or a cut mark
-// may come under the pointer, and the wheel still steps there. At each
-// column of the list, 60 notches down then 60 up each step one window,
-// wrapping, as the server would.
-func TestWheelThroughCutList(t *testing.T) {
-	c, rec := mouseClient(t)
-	labels := []string{"sh", "vim", "logs", "htop", "a"}
-	var ws []rex.Window
-	for i := range 30 {
-		ws = append(ws, rex.Window{WindowID: "w" + strconv.Itoa(i), Label: labels[i%len(labels)]})
-	}
-	c.view.Windows = ws
-	c.w = 40
-	for x := 7; x < 40; x++ {
-		active := 0
-		for n := range 120 {
-			setWin(c, "w"+strconv.Itoa(active))
-			row := statusRow(t, c)
-			rec.calls = nil
-			b, step := uv.MouseWheelDown, 1
-			if n >= 60 {
-				b, step = uv.MouseWheelUp, -1
-			}
-			c.handleInput(uv.MouseWheelEvent{X: x, Y: 9, Button: b})
-			active = (active + step + 30) % 30
-			if want := "w" + strconv.Itoa(active); c.win != want || len(rec.calls) != 0 {
-				t.Fatalf("column %d, notch %d, row %q: %s shown, calls %v, want %s", x, n, row, c.win, rec.calls, want)
-			}
-		}
-		if active != 0 {
-			t.Fatalf("column %d: back at window %d", x, active)
-		}
-	}
-}
-
-// Pressing the prefix, or losing the server, doesn't move a cut window
-// list: the window under the pointer stays there, unless the indicator
-// would cover the active window.
-func TestIndicatorKeepsCutList(t *testing.T) {
-	c, _ := mouseClient(t)
-	var ws []rex.Window
-	for i := range 30 {
-		ws = append(ws, rex.Window{WindowID: "w" + strconv.Itoa(i), Label: "w"})
-	}
-	c.view.Windows, c.win, c.w = ws, "w15", 40
-	for _, tc := range []struct {
-		name  string
-		set   func()
-		want  string
-		moved bool
-	}{
-		{"root", func() {}, "[work] < 13:w  14:w  15:w* 16:w  17:w  >", false},
-		{"prefix", func() { c.table = "prefix" }, "[work] < 13:w  14:w  15:w* 16:w  1> C-b ", false},
-		{"reconnecting", func() { c.table, c.rc.down = "root", true }, "[work] <3:w  14:w  15:w*> reconnecting… ", true},
-	} {
-		tc.set()
-		if got := statusRow(t, c); got != tc.want {
-			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
-		}
-		if h := c.hit(25, 9); (h.Window != 15) != tc.moved {
-			t.Errorf("%s: column 25 is on %+v", tc.name, h)
-		}
-	}
 }
 
 // A binding on the status line acts on the window clicked, not on the one
