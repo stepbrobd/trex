@@ -60,6 +60,9 @@ func TestSearchWholeViewMatch(t *testing.T) {
 // A search with no match over rows that each hold a non-ASCII character
 // maps cells for O(1) rows, not one per row; the map cache stays small.
 func TestSearchRowMapsBounded(t *testing.T) {
+	old := SearchBudget
+	SearchBudget = time.Minute
+	defer func() { SearchBudget = old }()
 	var b strings.Builder
 	for i := range 50000 {
 		if i%2 == 0 {

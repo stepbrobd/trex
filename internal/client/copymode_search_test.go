@@ -83,7 +83,7 @@ func searchPane(t *testing.T, block string, lines ...string) *pane.Pane {
 // if it doesn't.
 func waitCount(t *testing.T, c *Client, m *copyMode) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for m.count < 0 && time.Now().Before(deadline) {
 		pump(c)
 		time.Sleep(time.Millisecond)
@@ -284,11 +284,11 @@ func TestCopyModeSearchLargeHistory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 100,000-row terminal")
 	}
-	// The budget is tested through its clock seam (copymode's
-	// TestSearchBudget); here, under -race, a full scan can exceed it.
-	old := copymode.SearchBudget
-	copymode.SearchBudget = time.Minute
-	defer func() { copymode.SearchBudget = old }()
+	// The budgets are tested elsewhere (copymode's TestSearchBudget);
+	// here, under -race, a full scan can exceed them.
+	oldSearch, oldCount := copymode.SearchBudget, countBudget
+	copymode.SearchBudget, countBudget = time.Minute, time.Minute
+	defer func() { copymode.SearchBudget, countBudget = oldSearch, oldCount }()
 	c, _ := bigClient(t)
 	press(c, "ctrl+b", "[")
 	m := copyModeOf(t, c, "b0")
