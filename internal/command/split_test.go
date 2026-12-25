@@ -85,3 +85,22 @@ func TestQuoteRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// Split splits src into commands, each an argv, expanding nothing.
+func Split(src string) ([][]string, error) { return SplitExpand(src, nil) }
+
+// SplitExpand is Split with e's expansion.
+func SplitExpand(src string, e *Expand) ([][]string, error) {
+	sc := &scanner{src: src, line: 1, exp: e}
+	var cmds [][]string
+	for {
+		argv, _, err := sc.command(false)
+		if err != nil {
+			return nil, err
+		}
+		if argv == nil {
+			return cmds, nil
+		}
+		cmds = append(cmds, argv)
+	}
+}

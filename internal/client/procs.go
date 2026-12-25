@@ -6,8 +6,8 @@ import (
 	"log"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // ---- #17: automatic window names ----

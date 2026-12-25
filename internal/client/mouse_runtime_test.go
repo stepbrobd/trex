@@ -11,8 +11,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/input"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/input"
+	"ysun.co/trex/internal/render"
 )
 
 // set -g mouse off and on take effect at once: the outer terminal's

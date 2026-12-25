@@ -11,8 +11,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/rex"
 )
 
 // Config files (#26): trex reads tmux's syntax (command.ParseConfig) and

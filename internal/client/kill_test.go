@@ -6,12 +6,11 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // Tests of confirm-before, kill-window, kill-session, their bindings
-// (prefix x, prefix &), and the client leaving an emptied session
-// (features.md #20).
+// (prefix x, prefix &), and the client leaving an emptied session.
 
 // confirmed opens confirm-before (flags and command as in line) with
 // test-prompt-record after it in the list, answers with keys (each

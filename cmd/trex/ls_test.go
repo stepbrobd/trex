@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/rex"
 )
 
 // hostsSetup is this machine's server, with a session labelled like a

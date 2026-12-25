@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // floating returns a floating layer at bounds holding root.

@@ -215,7 +215,7 @@ func TestSplitLinear(t *testing.T) {
 
 // {name} is a word only for tmux's target tokens; a { that isn't at a
 // word's start is literal with its } in the same word, as before blocks
-// (every target form of target_test.go and the README parses as it did).
+// (every target form of target_test.go parses as it did).
 func TestBraceWords(t *testing.T) {
 	for _, w := range []string{
 		"{start}", "{end}", "{last}", "{next}", "{previous}", "{mouse}", "{marked}", "{up-of}", "{left-of}",

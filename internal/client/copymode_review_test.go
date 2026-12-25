@@ -9,8 +9,8 @@ import (
 
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/copymode"
-	"github.com/RESPRiT/trex/internal/pane"
+	"ysun.co/trex/internal/copymode"
+	"ysun.co/trex/internal/pane"
 )
 
 // sizedPane builds a ready cols×rows pane that printed lines.

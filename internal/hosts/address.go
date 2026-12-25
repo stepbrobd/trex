@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/tunnel"
+	"ysun.co/trex/internal/tunnel"
 )
 
 // defaultPort is the port a Rex server listens on if its address doesn't

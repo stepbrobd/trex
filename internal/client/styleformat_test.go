@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // exampleStyle is a status-style that colours the bar by whether this

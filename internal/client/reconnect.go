@@ -10,7 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // Reconnect tuning. Variables so tests can name them.

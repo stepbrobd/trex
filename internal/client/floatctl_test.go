@@ -10,9 +10,9 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // ctlClient is floatClient at 100x14 with float A's box outer cells wide

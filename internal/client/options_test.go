@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // mustRun runs command lines from the prompt, failing on an error.

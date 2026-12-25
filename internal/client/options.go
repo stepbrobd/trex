@@ -7,9 +7,9 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/options"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/options"
+	"ysun.co/trex/internal/render"
 )
 
 // Options (#26): trex keeps tmux's options (internal/options), set with

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
-// The last window and the last pane (features.md #18) are tracked here,
+// The last window and the last pane are tracked here,
 // from the views trex installs, as tmux keeps them: a stack of the
 // windows that were current before the current one, most recent first
 // (tmux's session lastw), and for each window a stack of the panes that

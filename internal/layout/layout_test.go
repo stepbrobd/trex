@@ -3,7 +3,7 @@ package layout
 import (
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 func window(root rex.Node) *rex.Window {

@@ -1,10 +1,10 @@
 package client
 
 import (
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // A floating pane's status line and its controls, as tmux 3.8 draws them

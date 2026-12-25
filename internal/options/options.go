@@ -1,6 +1,6 @@
 // Package options holds trex's options, set with tmux's set-option: every
 // option tmux 3.8 has (tmux_options.go, measured from tmux by
-// scripts/gentmux.go), with its type, scope and default; what trex does
+// internal/command/gen.go), with its type, scope and default; what trex does
 // with each (trex.go); the values set; and set-option's rules and error
 // messages, as tmux words them.
 //
@@ -21,7 +21,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/keys"
 )
 
 // Type is an option's type, which says what values it takes.

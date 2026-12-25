@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/options"
+	"ysun.co/trex/internal/options"
 )
 
 // window-size tests (#40): latest takes on attach and use; manual only

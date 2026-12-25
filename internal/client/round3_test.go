@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 // The templates of the default command-prompt bindings, and any other,

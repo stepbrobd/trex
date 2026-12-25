@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/rex"
 )
 
 func init() {

@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/status"
 	uv "github.com/charmbracelet/ultraviolet"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/status"
 )
 
 func init() {

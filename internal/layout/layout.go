@@ -7,7 +7,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // Rect is a rectangle of cells.
@@ -599,7 +599,7 @@ func Adjacent(r Rect, x, y int) bool {
 //     the newest pane, sometimes the second newest too, goes without
 //     the ┼, wherever it sits), which a Rex view doesn't give. The rule
 //     matches the usual build order (splitting right and down, tiled
-//     layouts) and misses some others (docs/untested.md).
+//     layouts) and misses some others.
 func (r *Result) ActiveBorder(focus Rect, x, y int, halves bool) bool {
 	if halves {
 		if l, ok := r.twoPaneLine(); ok {

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/tunnel"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/tunnel"
 )
 
 // Sessions is the sessions of the server c is connected to.

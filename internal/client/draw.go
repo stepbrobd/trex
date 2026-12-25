@@ -3,11 +3,11 @@ package client
 import (
 	"time"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/status"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/status"
 )
 
 var (
@@ -509,8 +509,7 @@ func (c *Client) windowsModel() status.Model {
 // as it comes, until the program starts another hold. libghostty sets no
 // limit and asks for one. 1 s is Ghostty's, the terminal libghostty
 // comes from: it resets the mode a second after the program set it
-// (sync_reset_ms in src/termio/Thread.zig, at the commit the Makefile
-// pins). The synchronized output spec (contour-terminal/vt-extensions)
+// (sync_reset_ms in src/termio/Thread.zig). The synchronized output spec (contour-terminal/vt-extensions)
 // sets none, saying there is no consensus. A variable so tests can name
 // it.
 //

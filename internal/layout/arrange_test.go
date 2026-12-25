@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 //go:generate go run gen.go

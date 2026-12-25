@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // activeShapes are the layouts of activeCases as Rex trees: each gives

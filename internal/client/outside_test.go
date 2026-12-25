@@ -13,11 +13,11 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/options"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/options"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 var updateOutside = flag.Bool("update-outside", false, "rewrite testdata/outside/*.golden")

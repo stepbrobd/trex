@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
 )
 
 var updateNoFloat = flag.Bool("update-nofloat", false, "rewrite testdata/floats/nofloat-*.golden")

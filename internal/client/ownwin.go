@@ -6,7 +6,7 @@ import (
 	"log"
 	"slices"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // trex keeps its own current window, as Rex.app keeps a tab per client:

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/rex"
 )
 
 // switch-client, as tmux 3.8's (measured): -T sets the key table for

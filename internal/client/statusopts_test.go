@@ -8,8 +8,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/render"
 )
 
 func pal(n uint32) render.Color { return render.Color{Kind: render.ColorPalette, V: n} }

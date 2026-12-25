@@ -5,7 +5,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 // bind-key -r: a repeatable binding, as tmux 3.8 runs one (measured

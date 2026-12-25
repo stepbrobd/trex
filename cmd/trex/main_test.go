@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/client"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/client"
+	"ysun.co/trex/internal/rex"
 )
 
 func TestMain(m *testing.M) {

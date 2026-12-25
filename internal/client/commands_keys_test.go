@@ -5,7 +5,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/keys"
 )
 
 func keyCall(t *testing.T, block string, k uv.Key) call {

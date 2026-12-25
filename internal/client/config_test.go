@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
 )
 
 // configHome makes a scratch HOME with files (relative paths), sets

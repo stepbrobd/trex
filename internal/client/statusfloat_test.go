@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // shiftedGolden is a float golden as drawn with the status line at the

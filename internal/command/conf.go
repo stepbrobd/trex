@@ -15,7 +15,7 @@ type ConfCmd struct {
 
 // ConfOptions are what ParseConfig needs from its caller.
 type ConfOptions struct {
-	// Expand expands ~ and $VAR (SplitExpand). A variable assigned
+	// Expand expands ~ and $VAR. A variable assigned
 	// earlier in the same source is seen, before Assign applies it.
 	Expand *Expand
 	// Cond judges a %if or %elif format.
@@ -23,7 +23,7 @@ type ConfOptions struct {
 }
 
 // ParseConfig parses a config file's source as tmux 3.8 parses one, as
-// far as trex goes: commands as SplitExpand reads them (quotes, ;, {
+// far as trex goes: commands as split.go reads them (quotes, ;, {
 // } blocks, continuations, comments, ~ and $VAR), with their lines;
 // NAME=value statements and %hidden NAME=value, which become the
 // command {"=", NAME, value} (AssignCommand), so they apply only if and

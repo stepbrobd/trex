@@ -10,7 +10,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/pane"
+	"ysun.co/trex/internal/pane"
 )
 
 // mouseCopyClient is copyClient with the mouse on and a frame drawn: b0

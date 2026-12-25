@@ -1,4 +1,4 @@
-module github.com/RESPRiT/trex
+module ysun.co/trex
 
 go 1.27.4
 

@@ -10,7 +10,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/input"
+	"ysun.co/trex/internal/input"
 )
 
 // press parses seq as the terminal's bytes for one key press.

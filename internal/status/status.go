@@ -12,8 +12,8 @@ import (
 
 	"github.com/clipperhouse/displaywidth"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
 )
 
 // Window is one entry in the window list. Its number is its position

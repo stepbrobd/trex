@@ -12,9 +12,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // resizeArgs is a session.resize_pane payload.

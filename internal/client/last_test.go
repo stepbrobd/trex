@@ -11,10 +11,10 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
-// Tests of the last window and the last pane (features.md #18): the
+// Tests of the last window and the last pane: the
 // tracking (last.go), last-window and last-pane, the -l and -T flags,
 // the ! and {last} targets, the bindings and the status line's flag.
 

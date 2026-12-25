@@ -8,9 +8,9 @@ import (
 
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/copymode"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/copymode"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
 )
 
 // blank reports whether row y has no characters, as copy mode decides it:

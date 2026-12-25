@@ -5,7 +5,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/keys"
 )
 
 // synchronize-panes is one window's: what is typed or pasted there goes to

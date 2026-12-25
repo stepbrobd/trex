@@ -5,7 +5,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/keys"
 )
 
 // clickTime is the most between two presses of a double or triple click,

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // layoutRex plays the calls a client made on its view's first window, as the

@@ -11,8 +11,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/input"
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/input"
+	"ysun.co/trex/internal/keys"
 )
 
 // parsed runs seq, a terminal's bytes for one key press, through trex's

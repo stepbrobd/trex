@@ -11,12 +11,12 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
-// Tests of rename-window and rename-session (features.md #16), their
+// Tests of rename-window and rename-session, their
 // bindings, and the formats in prompt fields.
 
 // labelCall is a set_window_label or set_label call: the window it names

@@ -14,47 +14,29 @@ import (
 	"strings"
 )
 
-// Split splits src into commands, each an argv, using tmux's quoting rules:
-// words are separated by spaces and tabs, ' quotes literally, " quotes with
+// The syntax is tmux's: words are separated by spaces and tabs, ' quotes
+// literally, " quotes with
 // backslash escapes, a word starting with # comments out the rest of the
 // line, and an unquoted ; or newline ends a command (\; is a literal ;).
 // A backslash before a newline joins the lines, in single quotes too.
 // Empty commands are dropped. A { at the start of a word begins a block
 // of commands, up to its matching unquoted }, which becomes one word
 // holding their source (block); an unquoted } anywhere else is a syntax
-// error, as in tmux. Nothing is expanded: SplitExpand expands ~ and
-// $VAR as tmux does.
-func Split(src string) ([][]string, error) { return SplitExpand(src, nil) }
+// error.
 
-// Expand is how SplitExpand expands what tmux expands as it parses: Var
-// looks a variable up ($NAME, ${NAME}; an unset one is empty), Home a
-// user's home directory ("" for the user's own; ~, ~user).
-type Expand struct {
-	Var  func(name string) (string, bool)
-	Home func(user string) (string, bool)
-}
-
-// SplitExpand is Split with e's expansion, as tmux expands while parsing
-// (measured, in a file and at its prompt alike): $NAME and ${NAME} bare
-// and inside double quotes, never in single quotes; ~ or ~user at the
+// Expand is how what tmux expands as it parses is expanded, in a file and
+// at its prompt alike (measured): $NAME and ${NAME} bare and inside double
+// quotes, never in single quotes; ~ or ~user at the
 // start of a word, or at the start of a double-quoted word, when the
 // name is followed by / or the word's end. A $ not followed by a name
 // or { stays a $; a ${ that doesn't close on a name is "invalid
 // environment variable", and ~user for no such user a syntax error, as
-// in tmux. With e nil it is Split.
-func SplitExpand(src string, e *Expand) ([][]string, error) {
-	sc := &scanner{src: src, line: 1, exp: e}
-	var cmds [][]string
-	for {
-		argv, _, err := sc.command(false)
-		if err != nil {
-			return nil, err
-		}
-		if argv == nil {
-			return cmds, nil
-		}
-		cmds = append(cmds, argv)
-	}
+// in tmux. Var looks a variable up (an unset one is empty), Home a
+// user's home directory ("" for the user's own). A nil Expand expands
+// nothing.
+type Expand struct {
+	Var  func(name string) (string, bool)
+	Home func(user string) (string, bool)
 }
 
 // maxWord is the most bytes a word may expand to: a longer one fails its
@@ -78,7 +60,7 @@ type CommandError struct {
 
 func (e *CommandError) Error() string { return e.Msg }
 
-// scanState is where a byte of a command line is, as Split reads it.
+// scanState is where a byte of a command line is, as the scanner reads it.
 type scanState byte
 
 const (
@@ -97,7 +79,7 @@ var structureExpand = &Expand{
 	Home: func(string) (string, bool) { return "", true },
 }
 
-// scanStates returns the state of each byte of src, as SplitExpand reads
+// scanStates returns the state of each byte of src, as the scanner reads
 // it. A byte after an error (an unterminated quote) is plain.
 func scanStates(src string) []scanState {
 	st := make([]scanState, len(src))

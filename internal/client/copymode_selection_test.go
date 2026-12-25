@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/copymode"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/copymode"
+	"ysun.co/trex/internal/render"
 )
 
 // sent returns the sequences c sent to the outer terminal.

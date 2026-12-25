@@ -1,18 +1,14 @@
 //go:build ignore
 
-// Command genstatus records how tmux draws its status line for the
+// Command gen records how tmux draws its status line for the
 // configurations below, for trex's to be compared with cell by cell
-// (internal/client's TestBarTmux):
-//
-//	internal/client/testdata/bar/tmux.json
+// (TestBarTmux), in testdata/bar/tmux.json.
 //
 // Everything is measured from outside a running tmux, never taken from its
 // source: a tmux runs inside a pane of another one, which reads its last
 // row back with capture-pane. Both run on private sockets with no user
 // configuration, in a scrubbed environment with a scratch HOME, and are
 // killed at the end. No case shows the machine's name.
-//
-// Run from the repository root: go run scripts/genstatus.go
 package main
 
 import (
@@ -52,7 +48,7 @@ type testCase struct {
 	Row     []run    `json:"row"`
 }
 
-const theme = "internal/client/testdata/bar/nord.conf"
+const theme = "testdata/bar/nord.conf"
 
 func cases() []testCase {
 	var out []testCase
@@ -392,7 +388,7 @@ func main() {
 		}
 	}
 	b.WriteString("]}\n")
-	if err := os.WriteFile(filepath.Join("internal", "client", "testdata", "bar", "tmux.json"), b.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join("testdata", "bar", "tmux.json"), b.Bytes(), 0o644); err != nil {
 		log.Fatal(err)
 	}
 }

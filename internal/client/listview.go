@@ -3,8 +3,8 @@ package client
 import (
 	"math"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
 )
 
 // What the full-screen list overlays share, help and its viewer

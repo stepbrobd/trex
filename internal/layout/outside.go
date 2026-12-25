@@ -1,6 +1,6 @@
 package layout
 
-import "github.com/RESPRiT/trex/internal/rex"
+import "ysun.co/trex/internal/rex"
 
 // A window smaller than the cells a client shows it in, because another
 // client sized its panes, is drawn as tmux 3.8 draws a window smaller than

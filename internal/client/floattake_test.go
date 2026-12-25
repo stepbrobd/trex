@@ -12,8 +12,8 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // tookAll reports whether calls hold a take (own_block, mode take) of

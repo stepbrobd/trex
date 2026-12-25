@@ -16,12 +16,12 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/options"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/status"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/options"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/status"
 )
 
 // tmux's formats, measured from tmux 3.8: literal text, with ## for #, #,

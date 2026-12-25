@@ -19,7 +19,7 @@ import (
 	"github.com/coder/websocket"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 var errRefused = errors.New("connection refused")

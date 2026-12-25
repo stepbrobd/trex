@@ -11,8 +11,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // layerBoxes are the boxes, in the 40x13 pane area, of the resize_layer

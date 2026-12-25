@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // maxOSCPayload is the most an OSC 52 may carry between ESC ] and its

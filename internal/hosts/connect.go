@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/tunnel"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/tunnel"
 )
 
 // dialTimeout bounds a connection attempt, probeTimeout one where there

@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/layout"
+	"ysun.co/trex/internal/layout"
 )
 
 // splitResize is session.resize_pane for one split: the call out, if

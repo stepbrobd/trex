@@ -10,8 +10,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/rex"
 )
 
 // Tests of a list waiting for the view (waitView), on the fake server

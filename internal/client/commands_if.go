@@ -3,7 +3,7 @@ package client
 import (
 	"fmt"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 func init() {

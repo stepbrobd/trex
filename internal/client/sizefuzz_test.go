@@ -24,8 +24,8 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 const rzMethod = "com.superlogical.terminal.resize"
@@ -552,8 +552,7 @@ func rvFuzz(t *testing.T, refuse, holdLM, reconnect bool) {
 	kinds := map[string]int{}
 	for seed := int64(1); seed <= int64(n); seed++ {
 		bad, log := rvRun(t, seed, 40, refuse, holdLM, reconnect)
-		// A refused size with none newer waiting is believed sent, as
-		// on main (docs/untested.md).
+		// A refused size with none newer waiting is believed sent.
 		bad = slices.DeleteFunc(bad, func(b string) bool { return strings.HasPrefix(b, "REFUSED-ONLY") })
 		if len(bad) == 0 {
 			continue

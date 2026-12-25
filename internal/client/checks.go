@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/copymode"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/copymode"
 )
 
 // Argument checks (command.Spec.Check): what makes a command fail

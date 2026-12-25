@@ -9,7 +9,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // A live message takes the whole status row from the left edge, over the

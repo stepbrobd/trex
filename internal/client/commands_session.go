@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 func init() {

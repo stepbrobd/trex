@@ -10,9 +10,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // Window IDs as Rex makes them, and the default labels it gives them.

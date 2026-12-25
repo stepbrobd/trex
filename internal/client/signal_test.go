@@ -17,8 +17,8 @@ import (
 	"go.mitchellh.com/libghostty"
 	"golang.org/x/term"
 
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // signalled reports whether err is a *SignalError for sig.

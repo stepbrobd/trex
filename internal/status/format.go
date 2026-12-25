@@ -4,8 +4,8 @@ import (
 	"iter"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
 )
 
 // Format is a row's format, expanded but for its styles: #[...] colour the

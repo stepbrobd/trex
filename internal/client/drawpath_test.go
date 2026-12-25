@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // drawnFrame is a frame a timedScreen drew: when, the frame, and what

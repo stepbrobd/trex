@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/user"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 // trex expands ~ and $VAR as tmux does wherever it parses a command line

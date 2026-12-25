@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // gridWindow is b0 | (b2 / b3), each split at half.

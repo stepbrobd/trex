@@ -3,8 +3,8 @@ package client
 import (
 	"fmt"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/keys"
 )
 
 type defaultBinding struct {

@@ -10,10 +10,10 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/copymode"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/copymode"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
 )
 
 // rawPane builds a ready cols×rows pane that was sent raw, with no

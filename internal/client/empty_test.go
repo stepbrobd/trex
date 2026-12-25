@@ -7,11 +7,11 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/rex"
 )
 
 // Tests of the client leaving a session emptied while attached
-// (sessionEmptied, features.md #20).
+// (sessionEmptied).
 
 // The session losing its last window while attached ends the client
 // with [exited] (ErrExited), whatever closed it; the client destroys the

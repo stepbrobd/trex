@@ -1,10 +1,10 @@
 package client
 
 import (
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // Dragging a border with the mouse resizes the panes on each side of it

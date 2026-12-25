@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/options"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/options"
+	"ysun.co/trex/internal/render"
 )
 
 // cellStyle is a tmux style: a colour it doesn't name is the default, or,

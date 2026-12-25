@@ -17,8 +17,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/tunnel"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/tunnel"
 )
 
 func TestParseEndpoint(t *testing.T) {

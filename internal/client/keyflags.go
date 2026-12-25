@@ -3,7 +3,7 @@ package client
 import (
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/keys"
+	"ysun.co/trex/internal/keys"
 )
 
 // forKitty adjusts a key bound for block to what its program asked for.

@@ -3,7 +3,7 @@ package client
 import (
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
+	"ysun.co/trex/internal/command"
 )
 
 // commands holds every trex command. Each commands_*.go file registers its

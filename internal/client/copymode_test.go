@@ -14,11 +14,11 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/copymode"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/copymode"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 const resizeMsg = "\x1b_rex1;7;" + `{"type":"resize","cols":%d,"rows":%d,"cell_width_px":0,"cell_height_px":0}` + "\x1b\\"

@@ -7,8 +7,8 @@ import (
 
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
 )
 
 // fedPane builds a ready 20x5 pane whose terminal was fed s.

@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/RESPRiT/trex/internal/client"
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/client"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/rex"
 )
 
 // The command line is tmux's as far as it goes: its session commands under

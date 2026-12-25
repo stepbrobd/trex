@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
-// Floating panes (features.md #38): tmux 3.8's commands for them, on
+// Floating panes: tmux 3.8's commands for them, on
 // Rex's floating layers, and trex's minimize-pane. tmux 3.8 measures a
 // floating pane's size and position by its box: new-pane -x 20 -y 6 -X 5
 // -Y 2 makes a 18x4 pane whose box's top-left corner is at column 5, row

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/layout"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/layout"
 )
 
 // Moving and resizing floating panes with the mouse, as tmux 3.8 binds

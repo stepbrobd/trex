@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/status"
+	"ysun.co/trex/internal/status"
 )
 
 // The status line is status-format's first line, whose default puts

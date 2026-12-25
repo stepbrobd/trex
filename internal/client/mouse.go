@@ -11,12 +11,12 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/status"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/status"
 )
 
 // The mouse, while the mouse option is on (Options.Mouse at attach, then

@@ -3,9 +3,9 @@ package client
 import (
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/pane"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/pane"
+	"ysun.co/trex/internal/render"
 )
 
 // Overlay is a client-wide mode that takes raw input and draws over

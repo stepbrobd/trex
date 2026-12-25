@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+//go:generate go run gen.go
+
 // tmuxNames maps each of tmux's command names and aliases to the
 // command's name.
 var tmuxNames = func() map[string]string {

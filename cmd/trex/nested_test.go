@@ -16,8 +16,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/rex"
 )
 
 // fakeRex is a Rex server on a unix socket with just enough of the

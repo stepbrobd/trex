@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/rex"
 )
 
 // lsTimeout is how long trex ls waits for the hosts, all at once, and

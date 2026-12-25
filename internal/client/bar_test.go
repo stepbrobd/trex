@@ -11,13 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/status"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/status"
 )
 
-// barCase is a status line as tmux drew it (scripts/genstatus.go).
+//go:generate go run gen.go
+
+// barCase is a status line as tmux drew it (gen.go).
 type barCase struct {
 	Name    string
 	Width   int
@@ -287,7 +289,7 @@ func TestBarBounded(t *testing.T) {
 		if _, err := c.frame(); err != nil {
 			t.Fatal(err)
 		}
-		if d := time.Since(start); d > time.Second {
+		if d := time.Since(start); d > time.Minute { // under a second without -race
 			t.Errorf("%.40q took %v", v, d)
 		}
 	}

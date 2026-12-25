@@ -20,14 +20,14 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/RESPRiT/trex/internal/client"
-	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
-	"github.com/RESPRiT/trex/internal/tunnel"
+	"ysun.co/trex/internal/client"
+	"ysun.co/trex/internal/hosts"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
+	"ysun.co/trex/internal/tunnel"
 )
 
-var version = "0.0.1-dev"
+var version = "dev"
 
 func main() {
 	if path := os.Getenv("TREX_LOG"); path == "" {

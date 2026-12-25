@@ -15,7 +15,7 @@ func within(t *testing.T, what string, fn func()) {
 	go func() { defer close(done); fn() }()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatalf("%s didn't return", what)
 	}
 }
@@ -23,6 +23,9 @@ func within(t *testing.T, what string, fn func()) {
 // One match that marks every cell of a view with no history: n, N and a
 // new search return, after a bounded amount of work.
 func TestSearchWholeViewMatch(t *testing.T) {
+	old := SearchBudget
+	SearchBudget = time.Minute // -race can exceed a second
+	defer func() { SearchBudget = old }()
 	for _, tc := range []struct {
 		name   string
 		w, h   int

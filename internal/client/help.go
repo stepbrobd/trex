@@ -7,11 +7,11 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/input"
-	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/lineedit"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/input"
+	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/lineedit"
+	"ysun.co/trex/internal/render"
 )
 
 // Help is the key help overlay (#29) that list-keys opens: the key

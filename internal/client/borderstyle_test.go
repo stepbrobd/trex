@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RESPRiT/trex/internal/layout"
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/render"
 )
 
 // exampleBorders are a plain border colour and an active one chosen by

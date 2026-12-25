@@ -5,7 +5,7 @@ import (
 
 	"go.mitchellh.com/libghostty"
 
-	"github.com/RESPRiT/trex/internal/render"
+	"ysun.co/trex/internal/render"
 )
 
 // A pane whose mirror is built from the server's snapshot, as at attach,

@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/options"
+	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/options"
 )
 
 func init() {

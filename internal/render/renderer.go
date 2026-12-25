@@ -463,8 +463,7 @@ func (r *Renderer) writeText(c Cell, f *Frame, i int) {
 		// there) is written as it is, and a terminal that
 		// clusters graphemes shows it whole. With autowrap off the
 		// cursor stays on the base, and libghostty's print
-		// (Terminal.zig, at the commit the Makefile pins as
-		// GHOSTTY_COMMIT), with clustering on, joins what follows
+		// (Terminal.zig), with clustering on, joins what follows
 		// to the cell under the cursor when the cursor is in the
 		// last column and that cell holds text. With clustering off
 		// it attaches a code point of no width to the cell under

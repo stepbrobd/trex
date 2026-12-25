@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/render"
-	"github.com/RESPRiT/trex/internal/rex"
+	"ysun.co/trex/internal/render"
+	"ysun.co/trex/internal/rex"
 )
 
 // Passthrough: what programs in panes ask of the outer terminal, which
