@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -1022,5 +1023,52 @@ func TestSnapshotUnreadable(t *testing.T) {
 	}
 	if c.retry["b0"] == nil || !s.isClosed() {
 		t.Error("its reopening isn't paced, or its stream is still open")
+	}
+}
+
+// cellGrid is a grid that gives nothing but cells.
+type cellGrid struct{ g *termGrid }
+
+func (g cellGrid) Size() (int, int)         { return g.g.Size() }
+func (g cellGrid) Line(y int) copymode.Line { return g.g.Line(y) }
+
+// Rows copied whole from the text pass are the rows the cells give, on
+// random screens; only those with clusters or a wrap are read by cells.
+func TestCopyWholeRows(t *testing.T) {
+	const w, h = 20, 8
+	rng := rand.New(rand.NewPCG(21, 22))
+	words := []string{"a", "bc ", "é", "│", "● ", "─", "日本", "e\u0301", "\t", "\r\n", "  ", "\x1b[K", "\x1b[44m", "\x1b[0m", "\x1b[3C", "\u00a0", "\u3000", "\x1b[X"}
+	whole := 0
+	for range 300 {
+		term, err := libghostty.NewTerminal(libghostty.WithSize(w, h), libghostty.WithMaxScrollbackBytes(1<<20))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 120 {
+			term.VTWrite([]byte(words[rng.IntN(len(words))]))
+		}
+		g := newTermGrid(term)
+		_, rows := g.Size()
+		for y := range rows {
+			if _, ok := g.WholeRow(y); ok && !g.RowWrapped(y) {
+				whole++
+			}
+		}
+		var got [2]string
+		for i, grid := range []copymode.Grid{newTermGrid(term), cellGrid{newTermGrid(term)}} {
+			v := copymode.New(grid, h, 0, 0)
+			for _, c := range []string{"history-top", "select-line", "history-bottom"} {
+				v.Do(c, 1)
+			}
+			r, _ := v.Do("copy-selection-no-clear", 1)
+			got[i] = string(r.Text)
+		}
+		if got[0] != got[1] || got[0] == "" {
+			t.Fatalf("copied\n%q, by cells\n%q", got[0], got[1])
+		}
+		term.Close()
+	}
+	if whole < 1000 {
+		t.Errorf("only %d rows copied whole", whole)
 	}
 }

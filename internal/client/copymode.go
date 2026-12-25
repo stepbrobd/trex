@@ -752,6 +752,18 @@ func (g *termGrid) ASCIIRow(y int) ([]byte, bool) {
 	return g.simpleText(y)
 }
 
+// WholeRow implements copymode.WholeRower from the text pass, but for a
+// row with grapheme clusters, whose cells the text can't be trusted for.
+func (g *termGrid) WholeRow(y int) ([]byte, bool) {
+	if y < 0 || y >= g.rows {
+		return nil, false
+	}
+	if g.scan(); g.starts == nil || g.graphemes(y) {
+		return nil, false
+	}
+	return g.rowText(y), true
+}
+
 // RowWrapped implements copymode.RowTexter.
 func (g *termGrid) RowWrapped(y int) bool {
 	if y < 0 || y >= g.rows {

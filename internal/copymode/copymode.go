@@ -98,6 +98,13 @@ type ASCIIRower interface {
 	ASCIIRow(y int) (text []byte, ok bool)
 }
 
+// WholeRower is an optional Grid capability for copying many rows whole:
+// the text of row y's cells, trailing blanks trimmed, whatever its
+// characters. ok false means the caller reads Line(y).
+type WholeRower interface {
+	WholeRow(y int) (text []byte, ok bool)
+}
+
 // Grid is the text copy mode moves over. Lines must not change while a
 // View uses them; after a change (a resize), call View.Resize.
 type Grid interface {

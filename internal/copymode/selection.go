@@ -538,6 +538,11 @@ func (v *View) copyLine(buf []byte, y, sx, ex int) []byte {
 		return buf
 	}
 	wrapped := v.wrapped(y)
+	if g, ok := v.g.(WholeRower); ok && sx == 0 && ex >= v.sx && !wrapped {
+		if text, ok := g.WholeRow(y); ok {
+			return append(append(buf, text...), '\n')
+		}
+	}
 	text, fast := v.asciiRow(y)
 	if fast && wrapped && len(text) < v.sx {
 		// The text doesn't say whether its blank end is a spacer.
