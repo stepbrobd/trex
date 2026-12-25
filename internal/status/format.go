@@ -200,6 +200,18 @@ func pieces(s string) iter.Seq[piece] {
 	}
 }
 
+// Plain is an expanded format without its styles.
+func Plain(s string) string {
+	if strings.IndexByte(s, '#') < 0 {
+		return s
+	}
+	var b strings.Builder
+	for p := range pieces(s) {
+		b.WriteString(p.text)
+	}
+	return b.String()
+}
+
 // Width is how many columns an expanded format takes.
 func Width(s string) int {
 	w := 0

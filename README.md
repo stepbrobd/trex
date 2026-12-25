@@ -544,9 +544,10 @@ tmux; a key neither binds does nothing there. `split-window -c` and `new-window
 -c` are accepted and ignored. Command names are judged against tmux's, so
 tmux's aliases never run another trex command: `new` is tmux's
 new-session, not supported, never new-window. `display-message`
-(`display`) shows its text with `#S`, `#W`, `#I`, `#P` and `##` expanded
-(other formats are shown as written), and with no text tmux's default
-line as far as that goes: `[work] 0:one, current pane 0`.
+(`display`) shows its text with the formats the status line understands
+expanded, without their styles (`-l` shows it as written), and with no
+text tmux's default line as far as that goes: `[work] 0:one, current
+pane 0`.
 
 Keys are written as in tmux: `C-a`, `M-x`, `^a` or `^A` (the same
 key: Ctrl+a), `0x41` for a code point. `C-A` is Ctrl+Shift+a, as in

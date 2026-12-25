@@ -324,7 +324,7 @@ func TestDisplayTime(t *testing.T) {
 		if err := runCmd(c, SrcPrompt, "display -d x y"); err == nil || err.Error() != "invalid delay: x" {
 			t.Errorf("-d x: %v", err)
 		}
-		mustRun(t, c, "display '#{session_name}'") // shown as written
+		mustRun(t, c, "display -l '#{session_name}'") // shown as written
 		if c.message != "#{session_name}" {
 			t.Errorf("message %q", c.message)
 		}

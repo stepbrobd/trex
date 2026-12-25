@@ -474,6 +474,25 @@ func TestBarFormatMeasured(t *testing.T) {
 	}
 }
 
+// display-message expands what the status line does, for its target.
+func TestDisplayFormatsShown(t *testing.T) {
+	c, _ := testClient(t, "")
+	c.bar.now = func() time.Time { return time.Date(2026, 12, 25, 13, 5, 0, 0, time.UTC) }
+	for s, want := range map[string]string{
+		"display 'synchronize-panes: #{?pane_synchronized,on,off}'":           "synchronize-panes: off",
+		"display '#{session_name}:#{window_name} #[fg=red]x#[default] %H:%M'": "work:one x 13:05",
+		"display -t :1 '#W #{window_index} #{?window_active,here,there}'":     "zsh 1 there",
+		"display -l '#{session_name}'":                                        "#{session_name}",
+		"display '#{nosuch}a#(ls)b ##[x]'":                                    "ab #[x]",
+	} {
+		c.message = ""
+		mustRun(t, c, s)
+		if c.message != want {
+			t.Errorf("%s: %q, want %q", s, c.message, want)
+		}
+	}
+}
+
 // strftime's conversions, as date(1) gives them for these times.
 func TestStrftime(t *testing.T) {
 	a := time.Date(2026, 1, 4, 0, 7, 9, 0, time.UTC) // a Sunday

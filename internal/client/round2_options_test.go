@@ -311,8 +311,8 @@ func TestDisplayFormats(t *testing.T) {
 		t.Errorf("-t: %q", c.message)
 	}
 	mustRun(t, c, "display '#{session_name} #S'")
-	if c.message != "#{session_name} work" {
-		t.Errorf("other formats: %q", c.message)
+	if c.message != "work work" {
+		t.Errorf("long formats: %q", c.message)
 	}
 	mustRun(t, c, "display -l '#S'")
 	if c.message != "#S" {

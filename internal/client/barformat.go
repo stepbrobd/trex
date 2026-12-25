@@ -14,10 +14,11 @@ import (
 	"github.com/RESPRiT/trex/internal/status"
 )
 
-// Expanding formats for show: the status line's (status-format). It is
-// condParser's grammar with what a condition refuses: styles (#[...], left
-// for internal/status to draw), the short names (#S), every option and the
-// variables below, the time (strftime's %H), and
+// Expanding formats for show: the status line's (status-format) and
+// display-message's. It is condParser's grammar with what a condition
+// refuses: styles (#[...], left for internal/status to draw), the short
+// names (#S), every option and the variables below, the time (strftime's
+// %H), and
 //
 //   - #{E:x} and #{T:x}: x's value expanded again, with the time for T;
 //   - #{W:all,current}: all for each window, current for the current one;
