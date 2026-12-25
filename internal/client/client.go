@@ -190,6 +190,10 @@ type sessionState struct {
 	bells map[string]bool
 	// focusing is select-pane's focus call in flight (pendingFocus).
 	focusing pendingFocus
+	// late is the input held behind a paste (holdInput), and lateTimer
+	// the most it waits.
+	late      []uv.Event
+	lateTimer *timer
 	// track is the last window and panes (last.go).
 	track focusTrack
 	// resizing is the session.resize_pane calls out, by split
@@ -966,6 +970,7 @@ func (c *Client) loop(winch, stop <-chan os.Signal) error {
 		case <-frame.C:
 			armed = false
 		}
+		c.settleInput()
 	}
 	return c.quit
 }
@@ -995,6 +1000,7 @@ func (c *Client) handleReady(winch, stop <-chan os.Signal) bool {
 	default:
 		return false
 	}
+	c.settleInput()
 	return true
 }
 

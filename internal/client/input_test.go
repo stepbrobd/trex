@@ -729,3 +729,91 @@ func TestTerminalFocus(t *testing.T) {
 		}
 	})
 }
+
+// A paste right after a command that moves the focus goes where the keys
+// around it go, in order.
+func TestPasteAfterFocusChange(t *testing.T) {
+	for _, tc := range []struct{ line, want string }{
+		{"select-pane -t :.1", "b2"},
+		{"split-window", "n1"},
+		{"new-window", "n1"},
+	} {
+		t.Run(tc.line, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				c, f, l := ownClient(t)
+				f.setHoldEvents(true)
+				if err := runOnLoop(t, c, SrcKey, tc.line); err != nil {
+					t.Fatal(err)
+				}
+				l.sent()
+				c.inputCh <- uv.PasteEvent{Content: "pasted"}
+				send(t, c, "x")
+				f.setHoldEvents(false)
+				f.touch()
+				settle(time.Second)
+				var got []string
+				for _, cl := range l.sent() {
+					switch cl.Method {
+					case "block.event":
+						got = append(got, cl.Payload)
+					case "client.key":
+						got = append(got, "key")
+					}
+				}
+				want := []string{`{"block_id":"` + tc.want + `","event":{"payload":{"text":"pasted"},"type":"paste"},"session_id":"sess"}`, "key"}
+				if !slices.Equal(got, want) {
+					t.Errorf("sent %v, want %v", got, want)
+				}
+			})
+		})
+	}
+}
+
+// The paste held isn't lost, nor kept waiting, when the call that might
+// move the focus is refused or its connection drops.
+func TestPasteHeldThenRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		end  func(*fakeRex, *fakeLink)
+		wait time.Duration
+	}{
+		{"refused", func(f *fakeRex, l *fakeLink) {
+			f.removeBlock("b2") // another client's
+			l.releaseHeld()
+		}, 10 * time.Millisecond},
+		{"dropped", func(_ *fakeRex, l *fakeLink) { l.drop() }, 5 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				c, f, l := ownClient(t)
+				l.mu.Lock()
+				l.holdView["session.focus_block"] = true
+				l.mu.Unlock()
+				if err := runOnLoop(t, c, SrcKey, "select-pane -t :.1"); err != nil {
+					t.Fatal(err)
+				}
+				l.sent()
+				c.inputCh <- uv.PasteEvent{Content: "pasted"}
+				synctest.Wait()
+				if got := pastes(l.sent()); got != 0 {
+					t.Fatalf("%d pastes before the answer", got)
+				}
+				tc.end(f, l)
+				settle(tc.wait)
+				if got := pastes(f.newest().sent()); got != 1 {
+					t.Errorf("%d pastes after it, want 1", got)
+				}
+			})
+		})
+	}
+}
+
+// pastes is how many pastes calls has.
+func pastes(calls []call) (n int) {
+	for _, cl := range calls {
+		if strings.Contains(cl.Payload, `"type":"paste"`) {
+			n++
+		}
+	}
+	return n
+}

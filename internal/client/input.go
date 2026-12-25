@@ -154,6 +154,61 @@ func (c *Client) handleEvents(evs []uv.Event) {
 }
 
 func (c *Client) handleInput(ev uv.Event) {
+	if !c.holdInput(ev) {
+		c.takeInput(ev)
+	}
+}
+
+// focusMoving reports whether a call that may move the focus is out, or
+// the view after it: the focus the view shows may be the one before.
+func (c *Client) focusMoving() bool { return c.viewCalls > 0 || c.owed }
+
+// holdInput holds ev for settleInput, and reports whether it did. A paste
+// names its pane, where a key goes to whichever has the focus on the
+// server, so while the focus moves a paste waits for the view that shows
+// where, for listWait at most, and all input after it waits too, to stay
+// in order.
+func (c *Client) holdInput(ev uv.Event) bool {
+	if _, paste := ev.(uv.PasteEvent); len(c.late) == 0 {
+		if !paste || !c.focusMoving() {
+			return false
+		}
+		c.lateTimer = c.after(listWait, c.releaseInput)
+	}
+	c.late = append(c.late, ev)
+	return true
+}
+
+// settleInput handles the input held, once the focus is known. The loop
+// calls it after each event, so whatever ends the wait does (the view, a
+// refusal, a reconnect).
+func (c *Client) settleInput() {
+	if len(c.late) > 0 && !c.focusMoving() {
+		c.releaseInput()
+	}
+}
+
+// releaseInput handles the input held: the paste it began with now, the
+// rest as it comes, which may hold it again behind another paste.
+func (c *Client) releaseInput() {
+	late := c.late
+	c.late = nil
+	c.lateTimer.Stop()
+	c.lateTimer = nil
+	for i, ev := range late {
+		if c.quit != nil {
+			return
+		}
+		if i == 0 {
+			c.takeInput(ev)
+		} else {
+			c.handleInput(ev)
+		}
+	}
+}
+
+// takeInput handles ev now.
+func (c *Client) takeInput(ev uv.Event) {
 	if c.tr != nil {
 		c.tracedInput(ev)
 		return
