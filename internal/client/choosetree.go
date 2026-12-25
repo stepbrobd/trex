@@ -62,7 +62,7 @@ func cmdChooseTree(x *Ctx, a *command.Args) error {
 		}
 		for i, s := range res.Sessions {
 			if s.SessionID == c.session {
-				got(i, c.view)
+				got(i, nil)
 				continue
 			}
 			request(c, "session.view", map[string]any{"session_id": s.SessionID}, func(v rex.View, err error) {
@@ -82,11 +82,14 @@ func cmdChooseTree(x *Ctx, a *command.Args) error {
 func (c *Client) openTree(sessions []rex.SessionInfo, views []*rex.View, open bool) {
 	t := &chooseTree{}
 	for i, v := range views {
+		id := sessions[i].SessionID
+		own := id == c.session
+		if own {
+			v = c.view // it may have changed since
+		}
 		if v == nil {
 			continue
 		}
-		id := sessions[i].SessionID
-		own := id == c.session
 		s := treeSession{id: id, text: fmt.Sprintf("%s: %d windows", v.Label, len(v.Windows)), open: open}
 		if own {
 			s.text += " (attached)"
@@ -107,7 +110,9 @@ func (c *Client) openTree(sessions []rex.SessionInfo, views []*rex.View, open bo
 		}
 		t.sessions = append(t.sessions, s)
 	}
-	c.setOverlay(t)
+	if len(t.sessions) > 0 {
+		c.setOverlay(t)
+	}
 }
 
 func (t *chooseTree) lines() []treeLine {
