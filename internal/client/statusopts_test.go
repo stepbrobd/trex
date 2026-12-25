@@ -197,7 +197,6 @@ func TestStatusOptionsConfig(t *testing.T) {
 	want := []string{
 		"~/.tmux.conf:1: status 3: trex shows one status line",
 		"~/.tmux.conf:4: status-fg: trex ignores orange",
-		"~/.tmux.conf:5: status-left: no effect in trex",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("skips\n%s", strings.Join(got, "\n"))

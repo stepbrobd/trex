@@ -309,6 +309,7 @@ func (p *Prompt) Close(c *Client) {
 // TODO: a prompt on the status row covers the focus alert while it is
 // open (keys go to the prompt then, not to a pane).
 func (p *Prompt) Draw(c *Client, f *render.Frame) error {
+	st, rest := c.promptStyle()
 	x0, y, w, fill := 0, c.barRow(), f.W, true
 	if p.opts.Pane != "" {
 		found := false
@@ -339,21 +340,25 @@ func (p *Prompt) Draw(c *Client, f *render.Frame) error {
 		return nil
 	}
 	w = min(w, f.W-x0)
-	if fill {
-		f.Fill(x0, y, w, 1, render.Cell{Text: " ", Width: 1, Style: stylePrompt})
+	if fill && rest != nil {
+		bg := render.Style{Bg: *rest}
+		if *rest == st.Bg {
+			bg = st
+		}
+		f.Fill(x0, y, w, 1, render.Cell{Text: " ", Width: 1, Style: bg})
 	}
 	field := p.opts.Fields[min(p.field, len(p.opts.Fields)-1)]
-	x := drawChars(f, x0, y, x0+w, lineedit.Graphemes(field.Label))
+	x := drawChars(f, x0, y, x0+w, lineedit.Graphemes(field.Label), st)
 	input, col := p.ed.View(x0 + w - x)
 	cursor := x + col
-	drawChars(f, x, y, x0+w, input)
+	drawChars(f, x, y, x0+w, input, st)
 	if field.Placeholder != "" && p.ed.Text() == "" {
-		st := render.Style{Attrs: render.AttrFaint}
+		dim := render.Style{Attrs: render.AttrFaint}
 		if fill {
-			st = stylePrompt
-			st.Attrs |= render.AttrFaint
+			dim = st
+			dim.Attrs |= render.AttrFaint
 		}
-		drawCut(f, x, y, x0+w, field.Placeholder, st)
+		drawCut(f, x, y, x0+w, field.Placeholder, dim)
 	}
 	f.Cursor = render.Cursor{X: min(cursor, x0+w-1), Y: y, Visible: true}
 	return nil
@@ -370,23 +375,23 @@ func (c *Client) rowInFront(block string, x, y, w int) bool {
 	return true
 }
 
-// drawChars draws characters from x in the prompt style, each
+// drawChars draws characters from x in st, the prompt's style, each
 // lineedit.CellWidth cells wide (the editor's own widths), stopping at
 // end; a control character shows as ^X. It returns the column after the
 // last character drawn.
-func drawChars(f *render.Frame, x, y, end int, chars []string) int {
+func drawChars(f *render.Frame, x, y, end int, chars []string, st render.Style) int {
 	for _, ch := range chars {
 		cw := lineedit.CellWidth(ch)
 		if x+cw > end {
 			return x
 		}
 		if pic := lineedit.Picture(ch); pic != ch {
-			f.Set(x, y, render.Cell{Text: pic[:1], Width: 1, Style: stylePrompt})
-			f.Set(x+1, y, render.Cell{Text: pic[1:], Width: 1, Style: stylePrompt})
+			f.Set(x, y, render.Cell{Text: pic[:1], Width: 1, Style: st})
+			f.Set(x+1, y, render.Cell{Text: pic[1:], Width: 1, Style: st})
 		} else {
-			f.Set(x, y, render.Cell{Text: ch, Width: uint8(cw), Style: stylePrompt})
+			f.Set(x, y, render.Cell{Text: ch, Width: uint8(cw), Style: st})
 			for i := 1; i < cw; i++ {
-				f.Set(x+i, y, render.Cell{Width: 0, Style: stylePrompt})
+				f.Set(x+i, y, render.Cell{Width: 0, Style: st})
 			}
 		}
 		x += cw

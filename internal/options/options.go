@@ -146,7 +146,12 @@ type Values struct {
 	arrays map[string]*array // set array options
 	byUser map[string]bool   // options set since Baseline
 	start  map[string]string // startup values (SetStartup), over the defaults
+	rev    uint64            // counts the calls that may have changed a value
 }
+
+// Rev changes whenever a value may have: what is made from the options
+// holds while it stays the same.
+func (v *Values) Rev() uint64 { return v.rev }
 
 // array is a set array option's elements, by index: sparse, so an
 // index costs nothing in proportion to its size, and an element is set
@@ -171,6 +176,7 @@ func (v *Values) Baseline() { clear(v.byUser) }
 // the user's for -o, and is what -u goes back to, rather than the
 // default.
 func (v *Values) SetStartup(name, value string) error {
+	v.rev++
 	d, err := Lookup(name)
 	if err != nil {
 		return err
@@ -301,6 +307,7 @@ func appendValue(d *Def, cur, add string) string {
 // someone set (tmux says "already set" for every option but a user
 // option).
 func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error) {
+	v.rev++
 	t, ignored, err := resolve(name, f.Quiet)
 	if ignored {
 		return Result{Ignored: true}, nil

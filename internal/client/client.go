@@ -310,6 +310,8 @@ type Client struct {
 	statusOpt   styleOpt
 	borderOpt   styleOpt
 	activeOpt   styleOpt
+	messageOpt  styleOpt // message-style's (bar.go)
+	bar         barState
 	// styleExpands counts the style values with a format expanded
 	// (expandStyle), for tests of the work a frame does.
 	styleExpands int
@@ -427,6 +429,8 @@ func newClient(opts Options) (*Client, error) {
 		statusOpt: styleOpt{name: "status-style"},
 		borderOpt: styleOpt{name: "pane-border-style"},
 		activeOpt: styleOpt{name: "pane-active-border-style"},
+
+		messageOpt: styleOpt{name: "message-style"},
 	}
 	// -prefix (Options.Prefix), -mouse and -title, over the defaults.
 	if err := c.initOptions(); err != nil {

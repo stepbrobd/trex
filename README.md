@@ -186,13 +186,40 @@ invalid by a user option set at the prompt says so only in
 `show-messages`. tmux refuses such a
 value when it is set if it has no format, and with one draws the row
 with no style (the terminal's own colours), where trex keeps the last
-look; the rest of the
-status options (`status-left`, `status-right`, `window-status-*`,
-`status-justify`) have no effect. With `status off`, as in tmux, a
+look. With `status off`, as in tmux, a
 message or the prompt takes the row the status line would have, over
 the panes, while it shows, and the pending prefix doesn't show; the
 focus warning (`focus: hidden pane`) does the same, for as long as it
 holds, hiding the pane row and any cursor under it.
+
+That line is trex's own. Once an option that says what the line shows is
+set (`status-format`, `status-left`, `status-right`, their `-length` and
+`-style`, `status-justify` or a `window-status-*`), trex draws tmux's
+instead, from the first line of `status-format`, whose default puts the
+others together: cell for cell what tmux 3.8 draws, but for a list
+aligned right with no room left for it. Unsetting them (`set -gu`) goes
+back. trex's own notices (the pending prefix, `reconnecting…`, the focus
+warning) show over its right end. It understands styles (`#[…]`, with
+`align`, `list`, `range`, `fill`, `push-default` and the like), the
+formats above with `#S`, `#I`, `#W`, `#F`, `#P`, `#T`, `#H`, `#h` and `#D`, the
+time (`%H:%M`, drawn again every `status-interval`), every option by its
+name, `#{E:…}`, `#{T:…}`, `#{W:…}`, `#{=n:…}`, `#{pn:…}`, `#{s/…/…/:…}`,
+`#{b:…}`, `#{d:…}`, `#{l:…}`, `#{n:…}`, `#{w:…}`, `#{q/h:…}`, `#{<:…}` and
+`#{e|…:…}`, and the variables a line usually shows (`session_name`,
+`window_flags`, `window_zoomed_flag`, `pane_title`,
+`pane_current_command`, `client_prefix`, `client_width`…). What trex
+doesn't have shows nothing, as an unknown variable does in tmux, and
+`show-messages` says so once. `#(…)` is never run. Unlike in tmux, a name
+holding `#[…]` shows as it is and can't restyle the line. An X11 colour
+name leaves out the style it is in, and only the first of
+`status-format`'s lines is drawn.
+
+A theme plugin does nothing in trex, as it runs a shell, but the options
+it leaves in tmux do: `tmux show-options -g` and `show-options -gw` print
+them, for `trex.conf`.
+
+Messages and prompts follow `message-style`: when it is set they cover
+only their own text, or the row with `fill=`, as in tmux.
 
 The borders between panes follow `pane-border-style`, and where they
 are the focused pane's `pane-active-border-style`, by tmux's rules for
@@ -547,10 +574,13 @@ once (`set -g mouse` toggles; a gesture in progress ends as if the
 pointer had left the terminal: the program gets its release, a
 copy-mode drag stops where it was; `-mouse=false` keeps it off whatever
 config files say, and `set -gu mouse` goes back to that), and the
-status line's `status`, `status-position`, `status-style`, `status-bg`
-and `status-fg`, and the borders' `pane-border-style`,
-`pane-active-border-style` and `pane-border-indicators` (below). `mode-keys` takes only `vi` and `renumber-windows` only `on`;
-another value is logged and ignored. A value trex refuses says why on the status line
+status line's `status`, `status-position`, `status-style`, `status-bg`,
+`status-fg` and what its line shows (`status-format`, `status-left` and
+the others above), `status-interval`, `message-style`, and
+the borders' `pane-border-style`, `pane-active-border-style` and
+`pane-border-indicators` (below). `mode-keys` takes only `vi` and
+`renumber-windows` only `on`; another value is logged and ignored. A
+value trex refuses says why on the status line
 (`mode-keys: trex has vi keys only`); the rest of tmux's options are
 kept with no effect, silently. `show-options` (`show`) shows them as
 tmux prints them, over the screen in `prefix ?`'s viewer: with `-g`
@@ -1419,7 +1449,7 @@ is described at the top of `internal/client/trace.go`.
 | `internal/keys` | `key-string.c` | Turns decoded keys into Rex key events (W3C key codes, US layout), and names and parses keys in tmux's spelling and Rex's keymap spelling |
 | `internal/command` | `cmd-parse.y`, `arguments.c`, `cmd.c`, `key-bindings.c` | Parses tmux command syntax and flags, looks up commands by name, alias, or prefix, fills in command-prompt templates, and holds the key tables |
 | `internal/lineedit` | `prompt.c`, `prompt-history.c` | The prompt's line editor (tmux's emacs keys) and its history |
-| `internal/status` | `status.c` | Draws the status line from a model of the session and its windows |
+| `internal/status` | `status.c`, `format-draw.c` | Draws the status line, from a model of the session and its windows or from an expanded format |
 | `internal/copymode` | `window-copy.c`, `grid-reader.c` | Copy mode's cursor motion, scrolling, search, selection, and the text a copy copies, over a frozen grid, run by tmux's copy-mode command names |
 | `internal/client` | `server-client.c`, `cmd-queue.c`, `cmd-find.c`, `cmd-*.c`, `status.c` | The single-owner event loop, with posted callbacks, timers, and requests; trex's commands (`commands_*.go`), their targets, and default bindings; the client overlay and per-pane modes; the prompt and `command-prompt`; key help (`list-keys`) and Rex's keymap; copy mode over a clone of the pane's terminal; passing programs' clipboard copies, the title and bells to the outer terminal between frames; windows' automatic names |
 

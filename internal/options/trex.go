@@ -50,6 +50,28 @@ var trexOptions = map[string]struct {
 	"status-style":    {},
 	"status-bg":       {},
 	"status-fg":       {},
+	// The status line as tmux's format draws it, once one of these is set
+	// (internal/client/bar.go).
+	// TODO: status-format's lines after the first aren't drawn.
+	"status-format":                {},
+	"status-justify":               {},
+	"status-interval":              {},
+	"status-left":                  {},
+	"status-left-length":           {},
+	"status-left-style":            {},
+	"status-right":                 {},
+	"status-right-length":          {},
+	"status-right-style":           {},
+	"window-status-format":         {},
+	"window-status-current-format": {},
+	"window-status-separator":      {},
+	"window-status-style":          {},
+	"window-status-current-style":  {},
+	"window-status-last-style":     {},
+	"window-status-bell-style":     {},
+	"window-status-activity-style": {},
+	// Messages and prompts.
+	"message-style": {},
 	// The borders' styles (internal/client/draw.go, frameBorders).
 	"pane-border-style":        {},
 	"pane-active-border-style": {},

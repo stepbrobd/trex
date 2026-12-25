@@ -224,31 +224,40 @@ const regexCompileWork = 32
 // TODO: Go's regexp isn't POSIX ERE: back-references and some bracket
 // forms differ, and a pattern Go refuses is an error where tmux gives 0.
 func regexMatch(pat, s string, fold bool, work *int) (bool, error) {
+	re, err := regexCompile(pat, len(s), fold, work)
+	if err != nil {
+		return false, err
+	}
+	return re.MatchString(s), nil
+}
+
+// regexCompile compiles pat for a string n bytes long, charging work for
+// the match as regexMatch says.
+func regexCompile(pat string, n int, fold bool, work *int) (*regexp.Regexp, error) {
+	if *work > maxMatchWork {
+		return nil, errMatchWork // before the cost of compiling it to find out
+	}
 	if len(pat) > maxRegexBytes {
-		return false, fmt.Errorf("regular expression longer than %d bytes", maxRegexBytes)
+		return nil, fmt.Errorf("regular expression longer than %d bytes", maxRegexBytes)
 	}
 	if fold {
 		pat = "(?i)" + pat
 	}
 	sre, err := syntax.Parse(pat, syntax.Perl)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	prog, err := syntax.Compile(sre.Simplify())
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if len(s) > maxMatchWork {
+	if n > maxMatchWork {
 		*work = maxMatchWork + 1
 	} else {
-		*work += len(prog.Inst) * (len(s) + regexCompileWork)
+		*work += len(prog.Inst) * (n + regexCompileWork)
 	}
 	if *work > maxMatchWork {
-		return false, errMatchWork
+		return nil, errMatchWork
 	}
-	re, err := regexp.Compile(pat)
-	if err != nil {
-		return false, err
-	}
-	return re.MatchString(s), nil
+	return regexp.Compile(pat)
 }

@@ -104,6 +104,18 @@ func (c *Client) hit(x, y int) hit {
 	}
 	if y == c.statusHitRow() {
 		h := hit{Kind: hitStatus, Window: -1, Place: keys.LocStatusDefault}
+		if c.mouse.formatted {
+			var kind string
+			switch h.Window, kind = c.barRange(x); kind {
+			case "window":
+				h.Place = keys.LocStatus
+			case "left":
+				h.Place = keys.LocStatusLeft
+			case "right":
+				h.Place = keys.LocStatusRight
+			}
+			return h
+		}
 		for i, s := range c.mouse.spans {
 			if x >= s.Start && x < s.End {
 				h.Window, h.Place = i, keys.LocStatus
@@ -273,12 +285,16 @@ type mouseState struct {
 
 	freshened bool // the gesture's first drag applied the queued output
 
-	statusY  int           // the row the status line was drawn on, -1 for none (once drawn)
-	drawn    bool          // a frame set statusY
-	spans    []status.Span // where the windows' names were, nil while a message showed
-	list     status.Span   // the window list's columns, between the session and the indicators
-	msgShown bool          // a message covered the status line
-	ctls     []ctlSpan     // the floating panes' controls drawn (floatctl.go)
+	statusY int           // the row the status line was drawn on, -1 for none (once drawn)
+	drawn   bool          // a frame set statusY
+	spans   []status.Span // where the windows' names were, nil while a message showed
+	list    status.Span   // the window list's columns, between the session and the indicators
+	// formatted says the line was drawn from a format, and ranges then
+	// what is where on it, in place of spans and list (bar.go).
+	formatted bool
+	ranges    []status.Range
+	msgShown  bool      // a message covered the status line
+	ctls      []ctlSpan // the floating panes' controls drawn (floatctl.go)
 
 	// exiting: the loop has ended (cleanup); what is sent now is kept in
 	// exitCalls for leave to send within its bound, after the terminal

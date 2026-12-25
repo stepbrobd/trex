@@ -47,10 +47,9 @@ import (
 // of one expansion share a budget of maxMatchWork (beyond it the format
 // is refused as unsupported).
 //
-// General formats are out of scope (the project owner skipped them, with
-// the status-line options of features.md #28): this is a condition
-// evaluator, not to be used for the status line's text or prompt
-// prefills.
+// This is a condition evaluator, not to be used for text that is shown:
+// expandBar (barformat.go) expands the status line's formats, with the same
+// parser but leaving out what trex doesn't have.
 func (c *Client) condFormat(s, block string) (string, error) {
 	p := &condParser{c: c, block: block, s: s}
 	return p.text(0, "")
@@ -138,6 +137,10 @@ type condParser struct {
 	unterminated bool // the input ended inside a #{...}
 	shape        bool // judging the shape only: a user option and client_tty are ""
 	work         int  // the steps #{m:...} took so far (maxMatchWork)
+	// bar is set to expand a format for show (barformat.go), and styleEnd
+	// is then where the last #[ ends: a # before it is no short format.
+	bar      *barFormat
+	styleEnd int
 }
 
 // text expands literal text and #{...} items from p.i, up to the end of
@@ -156,6 +159,10 @@ func (p *condParser) text(depth int, stops string) (string, error) {
 			continue
 		}
 		if p.i+1 >= len(p.s) || p.s[p.i+1] != '{' {
+			if p.bar != nil {
+				b.WriteString(p.barHash())
+				continue
+			}
 			if p.i+1 < len(p.s) && strings.IndexByte("#,}", p.s[p.i+1]) >= 0 {
 				b.WriteByte(p.s[p.i+1]) // an escape
 				p.i += 2
@@ -174,7 +181,12 @@ func (p *condParser) text(depth int, stops string) (string, error) {
 			return "", unsupportedf("unsupported format: #%s", next)
 		}
 		p.i += 2
+		at := p.i
 		v, err := p.item(depth + 1)
+		if err != nil && p.bar != nil {
+			p.skipItem(at, err)
+			v, err = "", nil
+		}
 		if err != nil {
 			return "", err
 		}
@@ -199,6 +211,11 @@ const hashSpecial = "DFHhIPSTW(["
 func (p *condParser) item(depth int) (string, error) {
 	if depth > maxCondDepth {
 		return "", fmt.Errorf("format nested too deep (more than %d)", maxCondDepth)
+	}
+	if p.bar != nil {
+		if p.bar.run.items++; p.bar.run.items > maxBarItems {
+			return "", fmt.Errorf("format too long (more than %d items)", maxBarItems)
+		}
 	}
 	rest := p.s[p.i:]
 	switch {
@@ -279,6 +296,9 @@ func (p *condParser) item(depth int) (string, error) {
 	case strings.HasPrefix(rest, "?"):
 		p.i++
 		return p.choose(depth)
+	}
+	if p.bar != nil {
+		return p.barItem()
 	}
 	j := closingBrace(rest)
 	if j < 0 {
@@ -405,6 +425,9 @@ const maxMatchWork = 1_000_000
 // Without a client (a config's %if) a user option and client_tty are
 // unknown too, unless only the shape is checked (shape).
 func (p *condParser) lookup(name string) (string, error) {
+	if p.bar != nil {
+		return p.barVar(name), nil
+	}
 	switch {
 	case name == "pane_in_mode", name == "pane_floating_flag", name == "alternate_on",
 		name == "mouse_any_flag", name == "host", name == "host_short":

@@ -294,13 +294,13 @@ feature request.
 
 ### #28 Copy-mode and status-line options
 
-**Status Quo:** Fixed status line format.
+**Status Quo:** A fixed line until one of the options that say what the line shows is set; then tmux's `status-format`, whose default reads `status-left`, `status-right`, `status-justify` and `window-status-*`, drawn as tmux 3.8 draws it (internal/client/bar.go, barformat.go; internal/status/format.go). Compared cell by cell with rows recorded from tmux (scripts/genstatus.go). `message-style` too.
 
 **Proposed Change:** Support `status-left`, `status-right`, `window-status-format` with a small subset of tmux `#{}` formats, plus `mode-keys vi|emacs`.
 
 **Reasoning:** Customizing the status line is a top tmux config habit; a subset covers most configs.
 
-**Decision:** Skip
+**Decision:** Skip upstream; OK in this fork -- `status-format` itself rather than a subset of the options it reads, so that a theme's options look as they do in tmux
 
 ### #29 Key help
 

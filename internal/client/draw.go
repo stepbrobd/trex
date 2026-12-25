@@ -81,6 +81,7 @@ func (c *Client) draw() error {
 	}
 	c.raiseCoveredFocus() // after frame, which judged the focused pane (focusWarn)
 	c.queueTitle()
+	c.armBarTimer()
 	c.syncMotion()
 	if tr := c.tr; tr != nil {
 		t0 := time.Now()
@@ -126,8 +127,6 @@ func (c *Client) frame() (*render.Frame, error) {
 	// panes, for as long as they show: the pane row under it is hidden,
 	// its cursor too, and a click there is on the status line. The
 	// pending prefix doesn't show.
-	// TODO: with an overlay open, statusModel runs twice (below too),
-	// expanding a formatted status-style twice.
 	sm := c.statusModel()
 	row := c.statusRow()
 	over := row < 0 && (sm.Message != "" || len(sm.Alert) > 0 || c.rc.down)
@@ -143,10 +142,15 @@ func (c *Client) frame() (*render.Frame, error) {
 		case over && dm.Message == "":
 			dm.Message = " " // the alert alone, on a row like a message's
 		}
-		lay = status.Draw(f, row, dm)
+		if ms := dm.MessageStyle; over && ms != nil && ms.Fill == nil {
+			// There is no status line for the rest of the row to show.
+			dm.MessageStyle = &status.MessageStyle{Style: ms.Style, Fill: &ms.Style.Bg}
+		}
+		lay = status.DrawBar(f, row, dm)
 	}
 	c.mouse.statusY, c.mouse.drawn = row, true
 	c.mouse.spans, c.mouse.list, c.mouse.msgShown = lay.Windows, lay.List, sm.Message != ""
+	c.mouse.formatted, c.mouse.ranges = lay.Formatted, lay.Ranges
 	if over && cursor.Y == row {
 		cursor.Visible = false
 	}
@@ -157,10 +161,11 @@ func (c *Client) frame() (*render.Frame, error) {
 		}
 		// A message shows over a prompt on the status row, as in tmux;
 		// the prompt's cursor there is hidden until the message clears.
-		if m := c.statusModel(); m.Message != "" {
+		if c.shownMessage() != "" {
 			row := c.barRow()
-			status.Draw(f, row, m)
+			status.DrawBar(f, row, c.statusModel())
 			c.mouse.statusY, c.mouse.spans, c.mouse.msgShown = row, nil, true
+			c.mouse.formatted, c.mouse.ranges = false, nil
 			if f.Cursor.Y == row {
 				f.Cursor.Visible = false
 			}
@@ -510,8 +515,33 @@ func (c *Client) pane(block string) *pane.Pane {
 	return nil
 }
 
+// shownMessage is the message on the status line, "" for none.
+func (c *Client) shownMessage() string {
+	if c.message != "" && time.Now().Before(c.msgUntil) {
+		return c.message
+	}
+	return ""
+}
+
 func (c *Client) statusModel() status.Model {
-	m := status.Model{Session: statusSession(c.view.Label), Base: c.windowNumbers().shown(0), Style: c.liveStatusStyle()}
+	m := c.windowsModel()
+	m.Style, m.MessageStyle = c.liveStatusStyle(), c.messageStyle()
+	m.Message = c.shownMessage()
+	if c.rc.down {
+		m.Indicators = append(m.Indicators, "reconnecting…")
+	}
+	m.Alert = focusAlerts[c.focusWarn]
+	if c.table != "root" {
+		m.Indicators = append(m.Indicators, c.prefixShown())
+	}
+	m.Format = c.barFormat(&m)
+	return m
+}
+
+// windowsModel is the part of the status line's model that says what there
+// is, not what shows: the session and its windows.
+func (c *Client) windowsModel() status.Model {
+	m := status.Model{Session: statusSession(c.view.Label), Base: c.windowNumbers().shown(0)}
 	last := c.lastWindow()
 	for i := range c.view.Windows {
 		w := &c.view.Windows[i]
@@ -524,16 +554,6 @@ func (c *Client) statusModel() status.Model {
 			// (see layout.ComputeWindow): either way a pane is zoomed.
 			Zoomed: w.ZoomedBlockID != "" || w.TiledZoomedBlockID != "",
 		})
-	}
-	if c.message != "" && time.Now().Before(c.msgUntil) {
-		m.Message = c.message
-	}
-	if c.rc.down {
-		m.Indicators = append(m.Indicators, "reconnecting…")
-	}
-	m.Alert = focusAlerts[c.focusWarn]
-	if c.table != "root" {
-		m.Indicators = append(m.Indicators, c.prefixShown())
 	}
 	return m
 }

@@ -13,8 +13,8 @@ import (
 
 // The status line's options (#26, step D): status on or off,
 // status-position top or bottom, and the row's colours from status-style,
-// status-bg and status-fg. The rest of tmux's status options (formats,
-// window-status-*, justify) are kept with no effect.
+// status-bg and status-fg. The formats (status-left, window-status-* and
+// the like) are in bar.go.
 //
 // With status off the panes get the row, and nothing shows there but a
 // message or the command prompt, which take the row the status line
@@ -110,6 +110,8 @@ func (c *Client) statusOptionChanged(name string, skip func(string), fromFile bo
 		// TODO: help scrolled to its end stays one line off after status
 		// is toggled (its top isn't clamped to the new rows until the
 		// next scroll).
+	case "message-style":
+		c.setStyleOpt(&c.messageOpt, skip, fromFile)
 	case "status-style", "status-bg", "status-fg":
 		if name == "status-style" {
 			c.setStyleOpt(&c.statusOpt, skip, fromFile)
@@ -168,8 +170,8 @@ func (c *Client) statusColours(skip func(opt, msg string)) *render.Style {
 }
 
 // styleOpt is what trex keeps of a style option it draws with
-// (status-style, pane-border-style, pane-active-border-style), whose
-// value may hold formats.
+// (status-style, pane-border-style, pane-active-border-style,
+// message-style), whose value may hold formats.
 //
 // A value with a format is expanded again for each frame (liveStyleOpt),
 // as tmux draws it, so that what it depends on (a user option, the
@@ -190,6 +192,8 @@ type styleOpt struct {
 	// flash says a formatted value was last set from the prompt or a
 	// key, not a config file: a frame's report of it is flashed too.
 	flash bool
+	// fill is cur's fill= colour, for message-style, which alone has one.
+	fill *render.Color
 }
 
 // or is o's style as drawn, d while o has none.
@@ -260,11 +264,20 @@ func (c *Client) liveStyleOpt(o *styleOpt) bool {
 // passed it on, which counts as told only then.
 func (c *Client) resolveStyleOpt(o *styleOpt, force bool, skip func(msg string) bool) {
 	if !c.opt.IsSet(o.name) {
-		o.cur, o.good, o.told = nil, nil, ""
+		o.cur, o.good, o.told, o.fill = nil, nil, "", nil
 		return
 	}
-	st, err := c.evalStyle(c.opt.String(o.name), c.focusedBlock())
+	v, err := c.expandStyle(c.opt.String(o.name), c.focusedBlock())
+	var fill *render.Color
+	if err == nil && o.name == "message-style" {
+		v, fill = cutFill(v)
+	}
+	var st render.Style
 	if err == nil {
+		st, err = c.takeStyle(v, c.opt.String(o.name))
+	}
+	if err == nil {
+		o.fill = fill
 		if o.cur == nil || *o.cur != st {
 			o.cur = &st
 		}
@@ -300,6 +313,11 @@ func (c *Client) evalStyle(v, block string) (render.Style, error) {
 	if err != nil {
 		return render.Style{}, err
 	}
+	return c.takeStyle(ex, v)
+}
+
+// takeStyle is the style ex, a value v with its formats expanded.
+func (c *Client) takeStyle(ex, v string) (render.Style, error) {
 	st, ignored := parseStyle(ex)
 	if len(ignored) > 0 {
 		if ex != v {
@@ -338,31 +356,63 @@ func (c *Client) expandStyle(v, block string) (string, error) {
 // than tmux's eight) is returned in ignored.
 func parseStyle(s string) (st render.Style, ignored []string) {
 	for _, tok := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
-		k, v, isKV := strings.Cut(tok, "=")
-		switch {
-		case isKV && (k == "fg" || k == "bg"):
-			col, ok := parseColour(v)
-			switch {
-			case !ok:
-				ignored = append(ignored, tok)
-			case k == "fg":
-				st.Fg = col
-			default:
-				st.Bg = col
-			}
-		case !isKV && tok == "default":
-			st.Fg, st.Bg = render.Color{}, render.Color{}
-		case !isKV && tok == "none":
-			st.Attrs = 0
-		case !isKV && styleAttrs[tok] != 0:
-			st.Attrs |= styleAttrs[tok]
-		case !isKV && strings.HasPrefix(tok, "no") && styleAttrs[tok[2:]] != 0:
-			st.Attrs &^= styleAttrs[tok[2:]]
-		default:
+		if !applyStyle(&st, tok) {
 			ignored = append(ignored, tok)
 		}
 	}
 	return st, ignored
+}
+
+// applyStyle changes st by one word of a style, or reports false for one
+// trex doesn't take.
+func applyStyle(st *render.Style, tok string) bool {
+	k, v, isKV := strings.Cut(tok, "=")
+	switch {
+	case isKV && (k == "fg" || k == "bg"):
+		col, ok := parseColour(v)
+		switch {
+		case !ok:
+			return false
+		case k == "fg":
+			st.Fg = col
+		default:
+			st.Bg = col
+		}
+	case isKV:
+		return false
+	case tok == "default":
+		st.Fg, st.Bg = render.Color{}, render.Color{}
+	case tok == "none", tok == "noattr":
+		st.Attrs = 0
+	case styleAttrs[tok] != 0:
+		st.Attrs |= styleAttrs[tok]
+	case strings.HasPrefix(tok, "no") && styleAttrs[tok[2:]] != 0:
+		st.Attrs &^= styleAttrs[tok[2:]]
+	default:
+		return false
+	}
+	return true
+}
+
+// applyBarStyle is applyStyle for a #[...] in the status line, where one
+// word trex can't draw doesn't cost the rest of the style: every kind of
+// underline is a plain one, and an underline's colour, a line drawing
+// character and what styles a scrollbar are left out.
+func applyBarStyle(st *render.Style, tok string) bool {
+	if applyStyle(st, tok) {
+		return true
+	}
+	k, _, _ := strings.Cut(tok, "=")
+	switch k {
+	case "double-underscore", "curly-underscore", "dotted-underscore", "dashed-underscore":
+		st.Attrs |= render.AttrUnderline
+	case "nodouble-underscore", "nocurly-underscore", "nodotted-underscore", "nodashed-underscore":
+		st.Attrs &^= render.AttrUnderline
+	case "us", "acs", "noacs", "ignore", "noignore", "width", "pad":
+	default:
+		return false
+	}
+	return true
 }
 
 // styleAttrs are the attributes a style may name, as tmux spells them.

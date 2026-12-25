@@ -66,6 +66,11 @@ type Model struct {
 	// in bold and a bell's it reversed, as with the default. Nil is
 	// tmux's default, green.
 	Style *render.Style
+	// Format, if set, draws the row in place of the session and the window
+	// list, and MessageStyle, if set, is the style of Message, Alert and
+	// Indicators (DrawBar only).
+	Format       *Format
+	MessageStyle *MessageStyle
 }
 
 // rowStyles are the styles of a row's parts.
@@ -108,6 +113,10 @@ type Layout struct {
 	// marks and the spaces between entries. Columns before it are the
 	// session's, columns after it the indicators'.
 	List Span
+	// Formatted says the row was drawn from Model.Format: Ranges then say
+	// what is where, left to right, and Windows and List are empty.
+	Formatted bool
+	Ranges    []Range
 }
 
 // Draw draws m across row y of f, and nowhere else, and returns where it
@@ -186,7 +195,7 @@ func Draw(f *render.Frame, y int, m Model) Layout {
 					room = 0
 				}
 			}
-			left.end = indicators(f, y, " "+s+" ", room)
+			left.end = indicators(f, y, " "+s+" ", room, m.noticeStyle())
 		}
 	}
 	if alert != "" {
@@ -194,9 +203,9 @@ func Draw(f *render.Frame, y int, m Model) Layout {
 		if left.end < f.W {
 			x = left.end + 1 - aw
 		}
-		f.Fill(x, y, aw, 1, render.Cell{Text: " ", Width: 1, Style: styleRight})
+		f.Fill(x, y, aw, 1, render.Cell{Text: " ", Width: 1, Style: m.noticeStyle()})
 		l := line{f: f, y: y, x: x, end: x + aw}
-		l.text(alert, styleRight)
+		l.text(alert, m.noticeStyle())
 		left.end = x
 	}
 	left.text("[", rs.status)
@@ -540,9 +549,9 @@ func (s *strip) text(t string, st render.Style) {
 
 // indicators draws s against the right edge of row y in at most room
 // cells, dropping characters from its left until it fits, and returns the
-// column where its space begins. The whole space is in the indicators'
+// column where its space begins. The whole space is in st, the indicators'
 // style, including a cell left over where a wide character was dropped.
-func indicators(f *render.Frame, y int, s string, room int) int {
+func indicators(f *render.Frame, y int, s string, room int, st render.Style) int {
 	chars := lineedit.Graphemes(s)
 	w := 0
 	for _, ch := range chars {
@@ -550,14 +559,14 @@ func indicators(f *render.Frame, y int, s string, room int) int {
 	}
 	room = max(min(room, w), 0)
 	start := f.W - room
-	f.Fill(start, y, room, 1, render.Cell{Text: " ", Width: 1, Style: styleRight})
+	f.Fill(start, y, room, 1, render.Cell{Text: " ", Width: 1, Style: st})
 	for len(chars) > 0 && w > room {
 		w -= lineedit.CellWidth(chars[0])
 		chars = chars[1:]
 	}
 	l := line{f: f, y: y, x: f.W - w, end: f.W}
 	for _, ch := range chars {
-		l.put(ch, styleRight)
+		l.put(ch, st)
 	}
 	return start
 }
