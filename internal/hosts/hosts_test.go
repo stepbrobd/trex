@@ -144,8 +144,6 @@ func server(label string) http.Handler {
 			json.Unmarshal(b, &m)
 			ws.Write(ctx, websocket.MessageText, fmt.Appendf(nil,
 				`{"type":"response","id":%q,"payload":{"hosts":[{"id":"host:1","label":%q,"endpoints":["h"],"new":1}],"hash":"x"}}`, m.ID, label))
-			ws.Write(ctx, websocket.MessageText, []byte(`{"type":"event","seq":1,"payload":{"type":"other","payload":{}}}`))
-			ws.Write(ctx, websocket.MessageText, []byte(`{"type":"event","seq":2,"payload":{"type":"hosts_changed","payload":{"hash":"y"}}}`))
 		}
 	})
 }
@@ -163,37 +161,9 @@ func listen(t *testing.T, label string) string {
 	return socket
 }
 
-func TestSource(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	src, err := Open(ctx, listen(t, "a"), "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := src.List(ctx)
-	if want := []Host{{ID: "host:1", Label: "a", Endpoints: []string{"h"}}}; err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("%+v, %v", got, err)
-	}
-	wait := func(want bool) {
-		t.Helper()
-		select {
-		case _, ok := <-src.Changed():
-			if ok != want {
-				t.Errorf("Changed: %v, want %v", ok, want)
-			}
-		case <-ctx.Done():
-			t.Fatal("no change")
-		}
-	}
-	wait(true)
-	src.Close()
-	wait(false)
-}
-
 func labelOf(t *testing.T, conn *rex.Conn) string {
 	t.Helper()
-	s := &serverSource{conn: conn}
-	l, err := s.List(context.Background())
+	l, err := List(context.Background(), conn)
 	if err != nil || len(l) != 1 {
 		t.Fatalf("%+v, %v", l, err)
 	}

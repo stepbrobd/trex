@@ -141,9 +141,6 @@ func TestCopyModeCopyArgs(t *testing.T) {
 func TestSetClipboard(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	limit := clipboardLimit("")
-	if n := osc52Len("", make([]byte, limit)); n > maxOSCPayload || osc52Len("", make([]byte, limit+3)) <= maxOSCPayload {
-		t.Errorf("limit %d makes a payload of %d, max %d", limit, n, maxOSCPayload)
-	}
 	if limit != 786417 {
 		t.Errorf("limit %d", limit)
 	}

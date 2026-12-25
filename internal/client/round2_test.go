@@ -159,7 +159,7 @@ func TestPromptControls(t *testing.T) {
 	c := promptClient(t)
 	p := openPrompt(t, c, `command-prompt -p ">" -I "a\u0085b" "test-prompt-record %%"`)
 	c.handleInput(uv.KeyPressEvent{Code: 0x9b, Text: "\u009b"})
-	typeText(c, "x​y")
+	typeText(c, "x\u200by")
 	f, _ := c.frame()
 	y := c.h - 1
 	var row strings.Builder

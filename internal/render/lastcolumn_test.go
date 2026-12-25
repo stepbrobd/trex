@@ -28,7 +28,7 @@ import (
 // drops the second joiner, as it drops any joiner not directly after a
 // visible character (appendCellText).
 var lastColumnKinds = []struct{ name, text, left string }{
-	{"family", "\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466", ""},
+	{"family", "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466", ""},
 	{"flag", "\U0001F1EF\U0001F1F5", ""},
 	{"skin tone", "\U0001F44D\U0001F3FD", ""},
 	{"e acute", "é", ""},
@@ -37,13 +37,13 @@ var lastColumnKinds = []struct{ name, text, left string }{
 	{"VS16", "❤️", ""},
 	{"conjunct", "क्ष", ""},
 	{"jamo", "각", ""},
-	{"filtered family", "\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466‮", ""},
-	{"filtered keycap", "1️⃣‮", ""},
-	{"filtered VS16", "❤️‮", ""},
-	{"filtered e acute", "é‮", ""},
-	{"VS16 after a ZWJ", "❤️", "a‍"},
-	{"filtered VS16 after a ZWJ", "❤️‮", "a‍"},
-	{"smiley VS16 after a ZWJ", "☺️", "a‍"},
+	{"filtered family", "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466\u202e", ""},
+	{"filtered keycap", "1️⃣\u202e", ""},
+	{"filtered VS16", "❤️\u202e", ""},
+	{"filtered e acute", "é\u202e", ""},
+	{"VS16 after a ZWJ", "❤️", "a\u200d"},
+	{"filtered VS16 after a ZWJ", "❤️\u202e", "a\u200d"},
+	{"smiley VS16 after a ZWJ", "☺️", "a\u200d"},
 }
 
 // clusterWidths returns a function giving the width libghostty with
@@ -285,7 +285,7 @@ func TestLastColumnCluster(t *testing.T) {
 		blank,
 		{Text: "é", Width: 1},
 		{Text: "z", Width: 1, Style: Style{Bg: Color{Kind: ColorPalette, V: 1}, Attrs: AttrBold}, Link: link},
-		{Text: "a‮", Width: 1},
+		{Text: "a\u202e", Width: 1},
 	}
 	// What the cell before a narrow cluster in the last column holds,
 	// besides the letters every cluster has before it (nil): a terminal
@@ -411,7 +411,7 @@ func TestLastColumnStatusLine(t *testing.T) {
 	}
 	old := status("x")
 	old = append(old[:9], Cell{Text: "x", Width: 1}, Cell{Text: ">", Width: 1})
-	for _, name := range []string{"\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466", "\U0001F1EF\U0001F1F5"} {
+	for _, name := range []string{"\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466", "\U0001F1EF\U0001F1F5"} {
 		for _, h := range []int{1, 3} {
 			prev, f := sentinelFrame(11, h, h-1, old), sentinelFrame(11, h, h-1, status(name))
 			if _, err := lastColumnCheck(t, d, prev, f, h-1, 8); err != nil {
@@ -433,7 +433,7 @@ func TestLastColumnSweep(t *testing.T) {
 	d := newDrawer(t)
 	width := clusterWidths(t, d)
 	tokens := []string{
-		"\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466", "a", "\U0001F1EF\U0001F1F5", "é",
+		"\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466", "a", "\U0001F1EF\U0001F1F5", "é",
 		"1️⃣", "b", "각", "❤️", "क्ष", "\U0001F44D\U0001F3FD", "日",
 	}
 	ended := 0
@@ -490,7 +490,7 @@ func TestLastColumnBytes(t *testing.T) {
 		}
 		return "\x1b[?2026h" + cells + "\x1b[?2026l"
 	}
-	family := "\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466"
+	family := "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466"
 	for _, tc := range []struct {
 		name  string
 		cells []Cell // to the end of a row of 7 (from column 4 if 3)
@@ -508,22 +508,22 @@ func TestLastColumnBytes(t *testing.T) {
 		{"one code point", []Cell{{Text: "x", Width: 1}, {Text: "é", Width: 1}, {Text: ">", Width: 1}}, false, ""},
 		{"a wide one of one code point", []Cell{{Text: "日", Width: 2}, {}, {Text: ">", Width: 1}}, false, ""},
 		{"a full redraw", []Cell{{Text: family, Width: 2}, {}, {Text: ">", Width: 1}}, true, ""},
-		{"a filtered keycap in the second-to-last column", []Cell{{Text: "x", Width: 1}, {Text: "1️⃣‮", Width: 2}, {}}, false,
+		{"a filtered keycap in the second-to-last column", []Cell{{Text: "x", Width: 1}, {Text: "1️⃣\u202e", Width: 2}, {}}, false,
 			"\x1b[1;6H\x1b[K  \x1b[1;6H\x1b[K1️⃣"},
-		{"in a full redraw", []Cell{{Text: "x", Width: 1}, {Text: "1️⃣‮", Width: 2}, {}}, true,
+		{"in a full redraw", []Cell{{Text: "x", Width: 1}, {Text: "1️⃣\u202e", Width: 2}, {}}, true,
 			linkClose + "\x1b[0m\x1b[H\x1b[2J\x1b[1;1Habcdx  \x1b[1;6H\x1b[K1️⃣"},
-		{"a filtered keycap ending next to the last cell", []Cell{{Text: "1️⃣‮", Width: 2}, {}, {Text: ">", Width: 1}}, false,
+		{"a filtered keycap ending next to the last cell", []Cell{{Text: "1️⃣\u202e", Width: 2}, {}, {Text: ">", Width: 1}}, false,
 			"\x1b[1;5H\x1b[K  \x1b[1;5H1️⃣\x1b[1;7H>"},
-		{"a filtered narrow cluster ending next to it", []Cell{{Text: "x", Width: 1}, {Text: "é‮", Width: 1}, {Text: ">", Width: 1}}, false,
+		{"a filtered narrow cluster ending next to it", []Cell{{Text: "x", Width: 1}, {Text: "é\u202e", Width: 1}, {Text: ">", Width: 1}}, false,
 			"\x1b[1;6H\x1b[K \x1b[1;6Hé\x1b[1;7H>"},
-		{"a filtered keycap left of the last cell", []Cell{{Text: "1️⃣‮", Width: 2}, {}, {Text: ">", Width: 1}}, true,
+		{"a filtered keycap left of the last cell", []Cell{{Text: "1️⃣\u202e", Width: 2}, {}, {Text: ">", Width: 1}}, true,
 			linkClose + "\x1b[0m\x1b[H\x1b[2J\x1b[1;1Habcd  \x1b[1;5H1️⃣\x1b[1;7H>"},
-		{"a filtered wide cell of one code point there", []Cell{{Text: "x", Width: 1}, {Text: "日‮", Width: 2}, {}}, false,
+		{"a filtered wide cell of one code point there", []Cell{{Text: "x", Width: 1}, {Text: "日\u202e", Width: 2}, {}}, false,
 			"\x1b[1;6H\x1b[K  \x1b[1;6H日"},
-		{"a wide cell there joining the one before", []Cell{{Text: "\U0001F468‍", Width: 2}, {}, {Text: "\U0001F469‍", Width: 2}, {}}, false,
-			"\x1b[1;4H\U0001F468‍\x1b[1;6H\x1b[K  \x1b[1;6H\x1b[K\U0001F469‍"},
-		{"in a full redraw", []Cell{{Text: "\U0001F468‍", Width: 2}, {}, {Text: "\U0001F469‍", Width: 2}, {}}, true,
-			linkClose + "\x1b[0m\x1b[H\x1b[2J\x1b[1;1Habc\U0001F468‍\x1b[1;6H  \x1b[1;6H\x1b[K\U0001F469‍"},
+		{"a wide cell there joining the one before", []Cell{{Text: "\U0001F468\u200d", Width: 2}, {}, {Text: "\U0001F469\u200d", Width: 2}, {}}, false,
+			"\x1b[1;4H\U0001F468\u200d\x1b[1;6H\x1b[K  \x1b[1;6H\x1b[K\U0001F469\u200d"},
+		{"in a full redraw", []Cell{{Text: "\U0001F468\u200d", Width: 2}, {}, {Text: "\U0001F469\u200d", Width: 2}, {}}, true,
+			linkClose + "\x1b[0m\x1b[H\x1b[2J\x1b[1;1Habc\U0001F468\u200d\x1b[1;6H  \x1b[1;6H\x1b[K\U0001F469\u200d"},
 	} {
 		prev := NewFrame(7, 1)
 		prev.Text(0, 0, "abcdxx>", Style{})

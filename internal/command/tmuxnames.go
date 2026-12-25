@@ -50,13 +50,6 @@ func TmuxCopyModeCommand(name string) bool { return tmuxCopyModeCommands[name] }
 // not as errors.
 var ErrUnsupported = errors.New("not supported in trex")
 
-// IsTmuxCommand reports whether name is one of tmux's command names or
-// aliases, and returns the command's name.
-func IsTmuxCommand(name string) (string, bool) {
-	full, ok := tmuxNames[name]
-	return full, ok
-}
-
 // UseTmuxNames makes Lookup judge names against tmux's commands as well
 // as the registry's, so a tmux command trex lacks is never taken for
 // another: its name or alias is "not supported in trex: NAME" (tmux's

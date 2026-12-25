@@ -284,10 +284,7 @@ func (l *fakeLink) thenMethods() []string {
 // ends.
 func (l *fakeLink) loseThens() {
 	l.mu.Lock()
-	var thens []thenCall
-	for _, tc := range append(append(l.held, l.applied...), l.waiting...) {
-		thens = append(thens, tc)
-	}
+	thens := slices.Concat(l.held, l.applied, l.waiting)
 	for _, tc := range append(l.held, l.applied...) {
 		l.lost = append(l.lost, tc.method) // waiting ones are in unanswered
 	}

@@ -50,12 +50,6 @@ func TestTmuxNames(t *testing.T) {
 			t.Errorf("Lookup(%q) = %v, %v; want %s", tt.name, s, err, tt.want)
 		}
 	}
-	if full, ok := IsTmuxCommand("setw"); !ok || full != "set-window-option" {
-		t.Errorf("IsTmuxCommand(setw) = %q, %v", full, ok)
-	}
-	if _, ok := IsTmuxCommand("trex-only-thing"); ok {
-		t.Error("trex-only-thing is a tmux command")
-	}
 	// Without UseTmuxNames, prefixes are the registry's alone, as before.
 	plain := NewRegistry[int]()
 	plain.Register(Spec{Name: "new-window"}, func(int, *Args) error { return nil })

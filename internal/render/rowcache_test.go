@@ -39,7 +39,7 @@ func sameFrame(t *testing.T, ctx string, f, g *Frame, ignoreLinks bool) {
 // every width with styles and links, cursor moves, erases, inserts and
 // deletes, scrolling and scroll regions, screen switches, resets.
 func randomVT(rng *rand.Rand, w, h int) string {
-	words := []string{"x", "yy", "日本", "é", " ", "zzzz", "👍🏽", "🇩🇪", "a‍b", "ﾊ", "\t", "wrap-me-around-the-edge"}
+	words := []string{"x", "yy", "日本", "é", " ", "zzzz", "👍🏽", "🇩🇪", "a\u200db", "ﾊ", "\t", "wrap-me-around-the-edge"}
 	uris := []string{"https://a", "https://b", "ftp://no", "mailto:x@y", ""}
 	var b strings.Builder
 	for range 1 + rng.IntN(6) {

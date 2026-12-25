@@ -300,22 +300,6 @@ func TestForKitty(t *testing.T) {
 	}
 }
 
-// lastKey is the key event of the last client.key sent, as key/mods.
-func lastKey(t *testing.T, rec *fakeLink) string {
-	t.Helper()
-	for i := len(rec.calls) - 1; i >= 0; i-- {
-		if rec.calls[i].Method == "client.key" {
-			var p struct {
-				Key keys.Event `json:"key"`
-			}
-			json.Unmarshal([]byte(rec.calls[i].Payload), &p)
-			return p.Key.Key + "/" + p.Key.Mods
-		}
-	}
-	t.Fatal("no client.key sent")
-	return ""
-}
-
 // The wheel's notes in prefix ? tell the window list's two places apart,
 // and fit an 80-column row whole.
 func TestHelpWheelNotes(t *testing.T) {

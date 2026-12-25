@@ -593,7 +593,7 @@ func equivScreen() string {
 			}
 		}
 	}
-	b.WriteString("\x1b[0m\x1b[22;1Htext \x1b[1;31;43mstyled\x1b[4;45m \x1b[0m é \U0001F468‍\U0001F469 \x1b[44m日本\x1b[K")
+	b.WriteString("\x1b[0m\x1b[22;1Htext \x1b[1;31;43mstyled\x1b[4;45m \x1b[0m é \U0001F468\u200d\U0001F469 \x1b[44m日本\x1b[K")
 	b.WriteString("\x1b[23;1H\x1b]8;;https://x\x1b\\linked\x1b[46m\x1b[K\x1b]8;;\x1b\\")
 	b.WriteString("\x1b[24;60H\x1b[0;42m\x1b[1K\x1b[25;1H\x1b[48;5;200mabcd\x1b[J")
 	b.WriteString("\x1b[40;1H\x1b[0m" + strings.Repeat("x", 63) + "日")

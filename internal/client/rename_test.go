@@ -445,7 +445,7 @@ func TestRenameRefused(t *testing.T) {
 		{"rename-window " + long + "x", "one-10", "rename-window: name must be at most 128 characters"},
 		{`rename-window "a\ab"`, "one-10", "rename-window: name contains control character U+0007"},
 		{`rename-window "a\u0085b"`, "one-10", "rename-window: name contains control character U+0085"},
-		{`rename-window "a‮b​"`, "a‮b​", ""},
+		{`rename-window "a‮b​"`, "a\u202eb\u200b", ""},
 		{"rename-session " + long + "x", "one-10", "rename-session: name must be at most 128 characters"},
 		{`rename-session "a\ab"`, "one-10", "rename-session: name contains control character U+0007"},
 		{"rename-window -t 1 x", "one-10", "can't find window"},
@@ -639,7 +639,7 @@ func TestRenameIsUse(t *testing.T) {
 func TestRenameNamesFiltered(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	c.w = 80
-	name := "a‮b​c⁦d"
+	name := "a\u202eb\u200bc\u2066d"
 	c.view.Windows[0].Label = name
 	c.view.Label = name
 	for _, k := range []string{"", ","} {
@@ -657,11 +657,11 @@ func TestRenameNamesFiltered(t *testing.T) {
 		if err := render.New(&out).Draw(f); err != nil {
 			t.Fatal(err)
 		}
-		if s := out.String(); strings.ContainsAny(s, "‮​⁦") || !strings.Contains(s, "a") {
+		if s := out.String(); strings.ContainsAny(s, "\u202e\u200b\u2066") || !strings.Contains(s, "a") {
 			t.Errorf("prompt %q: the terminal got %q", k, s)
 		}
 	}
-	if title := string(render.Title(c.titleString())); strings.ContainsAny(title, "‮​⁦") {
+	if title := string(render.Title(c.titleString())); strings.ContainsAny(title, "\u202e\u200b\u2066") {
 		t.Errorf("title %q", title)
 	}
 }

@@ -383,9 +383,9 @@ func TestTitleSendErrorFinish(t *testing.T) {
 // A title is filtered: whatever the session, window and pane titles hold,
 // the bytes written are one OSC 2, its body render.TitleText's.
 func TestTitleHostile(t *testing.T) {
-	c := titleClient(t, "a\x1b[31mb\x07c\u009b\u009c‮evil\U000E0041\x1b\\d", "")
+	c := titleClient(t, "a\x1b[31mb\x07c\u009b\u009c\u202eevil\U000E0041\x1b\\d", "")
 	c.view.Label = "s\x1b]2;owned\a"
-	c.view.Windows[0].Label = "w‮\x00"
+	c.view.Windows[0].Label = "w\u202e\x00"
 	c.applyView()
 	mustDraw(t, c)
 	got := sent(c)
@@ -398,7 +398,7 @@ func TestTitleHostile(t *testing.T) {
 		t.Fatalf("not an OSC 2: %q", b)
 	}
 	body = body[:len(body)-1]
-	if bytes.ContainsAny(body, "\x1b\a\u009b\u009c‮\U000E0041") || bytes.ContainsRune(body, 0) {
+	if bytes.ContainsAny(body, "\x1b\a\u009b\u009c\u202e\U000E0041") || bytes.ContainsRune(body, 0) {
 		t.Errorf("body %q keeps a control or invisible character", body)
 	}
 	if want := render.TitleText(c.titleString()); string(body) != want {
@@ -449,7 +449,7 @@ func TestAttachTitleOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		for _, titles := range []bool{true, false} {
 			e := newAttachEnv(t)
-			e.opts.Config = configOf(t, "set -g set-titles "+onOff(titles))
+			e.opts.Config = configOf(t, "set -g set-titles "+map[bool]string{true: "on", false: "off"}[titles])
 			done := e.start()
 			settle(time.Second)
 			if !e.sigs.send(syscall.SIGTERM) {

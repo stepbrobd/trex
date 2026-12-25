@@ -64,7 +64,7 @@ func cmdSourceFile(x *Ctx, a *command.Args) error {
 			if !a.Has('q') {
 				missing = append(missing, p)
 				if x.conf == nil {
-					l.report(path).add(0, "No such file or directory", msgError)
+					l.report(path).add(0, noSuchFile, msgError)
 				}
 			}
 			continue
@@ -79,10 +79,13 @@ func cmdSourceFile(x *Ctx, a *command.Args) error {
 		c.finishLoad(l)
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("No such file or directory: %s", strings.Join(missing, ", "))
+		return fmt.Errorf("%s: %s", noSuchFile, strings.Join(missing, ", "))
 	}
 	return failed
 }
+
+// noSuchFile is tmux's message for a missing file.
+const noSuchFile = "No such file or directory"
 
 // exists reports whether path is there to try: anything but a missing
 // file (a symbolic link loop is there, and fails when read).

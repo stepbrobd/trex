@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/base64"
 	"fmt"
 	"log"
 
@@ -79,11 +78,6 @@ func (c *Client) setClipboard(sel string, data []byte) error {
 		return fmt.Errorf("writing the clipboard: %w", err)
 	}
 	return nil
-}
-
-// osc52Len is the length of data's OSC 52 payload with selection sel.
-func osc52Len(sel string, data []byte) int {
-	return len("52;;") + len(sel) + base64.StdEncoding.EncodedLen(len(data))
 }
 
 // byteSize is n bytes for people, rounded: 512 bytes, 803 KiB, 2.5 MiB.

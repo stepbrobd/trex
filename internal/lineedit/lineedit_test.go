@@ -216,21 +216,21 @@ func TestGraphemesSanitize(t *testing.T) {
 // A character carries at most maxCarried code points after its first, so
 // a run of zero-width characters costs linear time and a bounded cell.
 func TestCarriedBound(t *testing.T) {
-	zw := strings.Repeat("​", maxCarried)
+	zw := strings.Repeat("\u200b", maxCarried)
 	marks := strings.Repeat("́", maxCarried)
 	for _, tc := range []struct {
 		in   string
 		want []string
 	}{
-		{"a" + strings.Repeat("​", 100) + "b", []string{"a" + zw, "b"}},
+		{"a" + strings.Repeat("\u200b", 100) + "b", []string{"a" + zw, "b"}},
 		{"a" + strings.Repeat("́", 40) + "b", []string{"a" + marks, "b"}},
-		{"👨‍👩‍👧‍👦", []string{"👨‍👩‍👧‍👦"}},
+		{"👨\u200d👩\u200d👧\u200d👦", []string{"👨\u200d👩\u200d👧\u200d👦"}},
 	} {
 		if got := Graphemes(tc.in); strings.Join(got, "|") != strings.Join(tc.want, "|") {
 			t.Errorf("Graphemes(%+q) = %+q, want %+q", tc.in, got, tc.want)
 		}
 	}
-	run := "a" + strings.Repeat("​", 100000)
+	run := "a" + strings.Repeat("\u200b", 100000)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	n := len(Graphemes(run))
@@ -247,16 +247,16 @@ func TestVisibleZeroWidthCluster(t *testing.T) {
 		in   string
 		want []string
 	}{
-		{"؀1", []string{"؀1"}},
-		{"x؀1", []string{"x", "؀1"}},
-		{"؀", nil}, // a lone format character: dropped
+		{"\u06001", []string{"\u06001"}},
+		{"x\u06001", []string{"x", "\u06001"}},
+		{"\u0600", nil}, // a lone format character: dropped
 		{"a️", []string{"a️"}},
 	} {
 		if got := Graphemes(tc.in); strings.Join(got, "|") != strings.Join(tc.want, "|") || len(got) != len(tc.want) {
 			t.Errorf("Graphemes(%+q) = %+q, want %+q", tc.in, got, tc.want)
 		}
 	}
-	if w := Width("؀1"); w != 1 {
+	if w := Width("\u06001"); w != 1 {
 		t.Errorf("Width = %d, want 1", w)
 	}
 }

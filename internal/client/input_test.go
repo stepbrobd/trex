@@ -76,7 +76,7 @@ func TestLoneEscape(t *testing.T) {
 func TestZWJEmojiTyped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, rec := testClient(t, "ctrl+b")
-		s := "👨‍👩‍👧"
+		s := "👨\u200d👩\u200d👧"
 		feed(c, s)
 		var want []call
 		for _, r := range s {

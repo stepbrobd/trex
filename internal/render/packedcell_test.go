@@ -21,7 +21,7 @@ func TestPlainCellEquivalence(t *testing.T) {
 		seqs = append(seqs, s.text(w, h), s.text(w-1, h))
 	}
 	rng := rand.New(rand.NewPCG(11, 12))
-	words := []string{"a", "bc ", "é", "│", "●", "日本", "e\u0301", "👩‍👧", "\t", "\r\n", " ", "~"}
+	words := []string{"a", "bc ", "é", "│", "●", "日本", "e\u0301", "👩\u200d👧", "\t", "\r\n", " ", "~"}
 	codes := []string{"\x1b[0m", "\x1b[1m", "\x1b[31m", "\x1b[38;2;1;2;3m", "\x1b[48;5;200m", "\x1b[4:3m", "\x1b[7m",
 		"\x1b[K", "\x1b[X", "\x1b[2P", "\x1b[3@", "\x1b[H", "\x1b[?2027h", "\x1b]8;;http://x/1\x1b\\", "\x1b]8;id=k;http://x/2\x1b\\", "\x1b]8;;\x1b\\"}
 	for range 400 {

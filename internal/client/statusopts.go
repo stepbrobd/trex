@@ -250,7 +250,7 @@ func (c *Client) liveStyleOpt(o *styleOpt) bool {
 }
 
 // resolveStyleOpt sets o.cur from o's value, its formats expanded for the
-// focused pane (evalStyle). A value trex can't take leaves o.cur at
+// focused pane (expandStyle). A value trex can't take leaves o.cur at
 // good, and skip is told why, unless forced (the option was just set)
 // only if that changed since it was last told; skip says whether it
 // passed it on, which counts as told only then.
@@ -295,17 +295,6 @@ func (c *Client) focusedBlock() string {
 		return w.FocusedBlockID
 	}
 	return ""
-}
-
-// evalStyle is a style option's value v as trex draws it, its formats
-// expanded for block (expandStyle): an error, naming what, for a value
-// trex can't take whole.
-func (c *Client) evalStyle(v, block string) (render.Style, error) {
-	ex, err := c.expandStyle(v, block)
-	if err != nil {
-		return render.Style{}, err
-	}
-	return c.takeStyle(ex, v)
 }
 
 // takeStyle is the style ex, a value v with its formats expanded.

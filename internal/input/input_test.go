@@ -82,7 +82,7 @@ var corpus = []struct {
 	{"é", "é", []uv.Event{text("é")}},
 	{"euro", "€", []uv.Event{text("€")}},
 	{"emoji", "😀", []uv.Event{text("😀")}},
-	{"zwj family", "👨‍👩‍👧", []uv.Event{text("👨"), text("‍"), text("👩"), text("‍"), text("👧")}},
+	{"zwj family", "👨\u200d👩\u200d👧", []uv.Event{text("👨"), text("\u200d"), text("👩"), text("\u200d"), text("👧")}},
 	{"text", "ab", []uv.Event{text("a"), text("b")}},
 	{"esc run then up", "\x1b\x1b\x1b[A", []uv.Event{key(uv.KeyEscape, 0), key(uv.KeyEscape, 0), key(uv.KeyUp, 0)}},
 	{"urxvt shift+insert", "\x1b[2$", []uv.Event{key(uv.KeyInsert, uv.ModShift)}},

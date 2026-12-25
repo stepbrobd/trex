@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -103,17 +104,5 @@ func DefaultSocket() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return filepath.Join(d, "rex", "server.sock")
 	}
-	return filepath.Join("/run/user", itoa(os.Getuid()), "rex", "server.sock")
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
+	return filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "rex", "server.sock")
 }

@@ -104,13 +104,6 @@ func legacyUnsendable(k uv.Key) bool {
 	return k.Code == 'i' || k.Code == 'm' || k.Code == '['
 }
 
-func onOff(b bool) string {
-	if b {
-		return "on"
-	}
-	return "off"
-}
-
 // prefixKey parses a prefix option's value: no key for None.
 func prefixKey(v string) (uv.Key, string) {
 	if v == "None" || v == "" {

@@ -1226,7 +1226,7 @@ func TestFailingBlockOpensBounded(t *testing.T) {
 		}
 		// Past the 5s wait: a resize opens it; a view change at once
 		// doesn't; a reconnect does.
-		settle(t0.Add(20 * time.Second).Sub(time.Now()))
+		settle(time.Until(t0.Add(20 * time.Second)))
 		winch <- syscall.SIGWINCH
 		synctest.Wait()
 		f.touch()
