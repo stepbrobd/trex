@@ -240,6 +240,8 @@ func (run *confRun) report(msg string, skip bool) {
 // binding).
 func (c *Client) runConfigFile(r *confReport, cmds []command.ConfCmd, parseOnly bool) {
 	run := &confRun{r: r}
+	defer func(f string) { c.confFile = f }(c.confFile)
+	c.confFile = r.file
 	for _, cc := range cmds {
 		if c.quit != nil {
 			break

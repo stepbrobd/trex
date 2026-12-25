@@ -334,6 +334,7 @@ type Client struct {
 	chunkCh  chan chunk
 	inputCh  chan uv.Event
 	input    inputState // parses inputCh's raw bytes (input.go)
+	confFile string     // the config file running, if one is
 	light    bool       // the outer terminal said it is light (themeEvent)
 	theme    render.Theme
 	mouse    mouseState // the mouse's gesture, and the status line's last frame (mouse.go)

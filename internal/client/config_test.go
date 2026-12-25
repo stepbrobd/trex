@@ -723,7 +723,7 @@ bind b split-window -fh "htop"
 bind c send-keys C-l
 bind d send -X pipe "cat"
 bind e if -F "#{nosuch}" "display x"
-source-file -F "#{d}"
+if-shell "true" "set -g status off"
 bind f resize-pane -T
 bind g command-prompt 'display ${HOME}/%%'
 `})
@@ -735,7 +735,7 @@ bind g command-prompt 'display ${HOME}/%%'
 		"~/.tmux.conf:1: new-window -k: not supported in Trex",
 		"~/.tmux.conf:2: split-window -f: not supported in Trex",
 		"~/.tmux.conf:4: send-keys -X pipe: not supported in Trex",
-		"~/.tmux.conf:6: source-file -F: not supported in Trex",
+		"~/.tmux.conf:6: if-shell without -F runs a shell command: not supported in Trex",
 		"~/.tmux.conf:7: resize-pane -T: not supported in Trex",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
@@ -743,6 +743,18 @@ bind g command-prompt 'display ${HOME}/%%'
 	}
 	if c.binding("prefix", "g") == nil {
 		t.Error("a template with ${HOME} wasn't bound")
+	}
+}
+
+// source-file -F expands formats, with the file it is in as current_file.
+func TestSourceFormat(t *testing.T) {
+	home := configHome(t, map[string]string{
+		".tmux.conf":       "set -g @theme dark\nsource -F '#{d:current_file}/themes/#{@theme}.conf'\nset -gF @file '#{b:current_file}'\n",
+		"themes/dark.conf": "set -gF @sourced '#{b:current_file}'\n",
+	})
+	c, _ := configClient(t, Options{}, defaultPaths(home)...)
+	if a, b := c.opt.String("@sourced"), c.opt.String("@file"); a != "dark.conf" || b != ".tmux.conf" {
+		t.Errorf("sourced %q, file %q, errors %q", a, b, msgTexts(c, false))
 	}
 }
 

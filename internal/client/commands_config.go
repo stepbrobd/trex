@@ -31,8 +31,8 @@ func init() {
 // unless -q, and the other paths are still read; -n parses without
 // running; files nest at most maxSourceDepth deep ("too many nested
 // files"). -v is accepted and changes nothing. An empty path is refused
-// (tmux reads the working directory, a directory). -F (formats in the
-// path) is refused as something only trex can't do.
+// (tmux reads the working directory, a directory). -F expands formats in
+// the paths.
 //
 // From a prompt or a binding, one source-file is a load: the list gets one
 // header for it and every file it sources; a file already being sourced is
@@ -48,12 +48,11 @@ func cmdSourceFile(x *Ctx, a *command.Args) error {
 	var missing []string
 	var failed error
 	for _, p := range a.Positional {
-		switch {
-		case p == "":
+		if a.Has('F') {
+			p = c.newFormat(c.focused()).expand(p)
+		}
+		if p == "" {
 			failed = errors.New("source-file: empty path")
-			continue
-		case a.Has('F'):
-			failed = fmt.Errorf("source-file -F: %w", command.ErrUnsupported)
 			continue
 		}
 		path := expandConfigPath(p)
