@@ -303,13 +303,6 @@ func putRow(f *Frame, x0, y int, r *knownRow) {
 	}
 }
 
-// TODO: a row is read cell by cell, about four cgo calls a cell, so
-// the row the cursor is on costs its whole width at every echo; and
-// libghostty marks every row dirty when the screen scrolls (whatever
-// RenderStateDirtyFull covers), so a flood rereads every row each
-// frame, as before rows were kept. A row-wide getter (as AppendText
-// is for text) would cut both.
-//
 // readRow reads the current row, id, from the render state into row y
 // of f from column x0, at most w cells, looking its links up if it may
 // have any and the frame allows (rowCache), and remembers it in st,
@@ -333,12 +326,36 @@ func (d *PaneDrawer) readRow(f *Frame, st *stateLinks, sl *scopeLinks, id libgho
 	} else {
 		row = make([]Cell, 0, w)
 	}
+	// libghostty marks every row dirty when the screen scrolls, so a flood
+	// reads every row each frame: mostly from the packed cells, as each
+	// getter is a cgo call.
+	var view libghostty.CellsView
+	if d.layout.plain {
+		if view, err = d.rows.CellsRaw(); err != nil {
+			return err
+		}
+		w = min(w, view.Len())
+	}
+	var run styleRun
 	x := 0
-	for d.cells.Next() && x < w {
-		c, hasLink, err := d.cell(fresh != nil)
+	for x < w {
+		var c Cell
+		var hasLink, plain bool
+		if d.layout.plain {
+			c, hasLink, plain, err = d.plainCell(view, x, &run)
+			if err == nil && !plain {
+				err = d.cells.Select(uint16(x))
+			}
+		} else if !d.cells.Next() {
+			break
+		}
+		if err == nil && !plain {
+			c, hasLink, err = d.cell(fresh != nil)
+		}
 		if err != nil {
 			return err
 		}
+		hasLink = hasLink && fresh != nil
 		if c.Width != 0 {
 			if hasLink {
 				c.Link = d.link(sl, links.Term, x, vy)

@@ -27,3 +27,21 @@ func BenchmarkPaneDraw(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkPaneScroll draws a 200x60 pane per op after a line more of
+// output, which makes every row dirty: plain and coloured text.
+func BenchmarkPaneScroll(b *testing.B) {
+	for _, s := range []struct{ name, line string }{
+		{"plain", "\r\n" + strings.Repeat("some text ", benchW/10-1)},
+		{"coloured", "\r\n" + strings.Repeat("\x1b[32m│ \x1b[0msome \x1b[1;34mtext\x1b[0m ", benchW/12-1)},
+	} {
+		b.Run(s.name, func(b *testing.B) {
+			d := newDrawer(b)
+			p := newBenchPane(b, strings.Repeat(s.line, benchH), NewFrame(benchW, benchH), 0)
+			runBench(b, d, func(int) {
+				p.term.VTWrite([]byte(s.line))
+				p.draw(b, d, "p")
+			})
+		})
+	}
+}

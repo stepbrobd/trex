@@ -32,6 +32,11 @@ type cellLayout struct {
 	tag           bits
 	index         bits // BG_COLOR_PALETTE
 	red, grn, blu bits // BG_COLOR_RGB
+
+	// plain says the fields below are understood too: with them, any cell
+	// but a cluster is read whole (plainCell).
+	plain                   bool
+	text, style, wide, link bits
 }
 
 // typeSchema is the TypeJSON schema version parseCellLayout understands;
@@ -79,6 +84,9 @@ func parseCellLayout(doc string) cellLayout {
 			Tags struct {
 				Values map[string]int64 `json:"values"`
 			} `json:"GhosttyCellContentTag"`
+			Wides struct {
+				Values map[string]int64 `json:"values"`
+			} `json:"GhosttyCellWide"`
 		} `json:"types"`
 	}
 	if json.Unmarshal([]byte(doc), &d) != nil || d.Schema != typeSchema {
@@ -136,5 +144,94 @@ func parseCellLayout(doc string) cellLayout {
 		blu:   arm("BG_COLOR_RGB", "b"),
 	}
 	l.ok = ok && apart(l.red, l.grn) && apart(l.red, l.blu) && apart(l.grn, l.blu)
+
+	// The rest of a cell, for plainCell.
+	cp, style, wide, link := content.Arms["CODEPOINT"].Bits["codepoint"], c.Bits["style_id"], c.Bits["wide"], c.Bits["hyperlink"]
+	l.text = bits{content.LSB + cp.LSB, cp.Width}
+	l.style, l.wide, l.link = bits{style.LSB, style.Width}, bits{wide.LSB, wide.Width}, bits{link.LSB, link.Width}
+	l.plain = l.ok && cp.Width == 21 && inside(cp.LSB, cp.Width) && cp.LSB+cp.Width <= content.Width &&
+		style.Type == "GhosttyStyleId" && wide.Type == "GhosttyCellWide" && wide.Width == 2 && link.Width == 1
+	for name, want := range map[string]libghostty.CellWide{
+		"NARROW": libghostty.CellWideNarrow, "WIDE": libghostty.CellWideWide,
+		"SPACER_TAIL": libghostty.CellWideSpacerTail, "SPACER_HEAD": libghostty.CellWideSpacerHead,
+	} {
+		if v, ok := d.Types.Wides.Values[name]; !ok || libghostty.CellWide(v) != want {
+			l.plain = false
+		}
+	}
+	all := []bits{l.tag, {content.LSB, content.Width}, l.style, l.wide, l.link}
+	for i, a := range all {
+		l.plain = l.plain && inside(a.lsb, a.width) && a.width > 0
+		for _, b := range all[:i] {
+			l.plain = l.plain && apart(a, b)
+		}
+	}
 	return l
 }
+
+// styleRun is the style last read in a row, by its ID: IDs are a page's,
+// so they mean nothing past the row.
+type styleRun struct {
+	id uint64
+	st Style
+}
+
+// plainCell reads cell x of the current row from view, its packed cells,
+// without a cgo call but for a style other than the one before it. ok is
+// false for a cell that holds more than the packed value says (a cluster)
+// and for a wide character's blank at the edge, which cell reads.
+func (d *PaneDrawer) plainCell(view libghostty.CellsView, x int, run *styleRun) (c Cell, hasLink, ok bool, err error) {
+	l, v := &d.layout, view.Cell(x).PackedValue()
+	switch libghostty.CellWide(l.wide.get(v)) {
+	case libghostty.CellWideNarrow:
+		c.Width = 1
+	case libghostty.CellWideWide:
+		c.Width = 2
+	case libghostty.CellWideSpacerTail:
+		return Cell{}, false, true, nil
+	default:
+		return Cell{}, false, false, nil
+	}
+	link := l.link.get(v) != 0
+	switch libghostty.CellContentTag(l.tag.get(v)) {
+	case libghostty.CellContentCodepoint:
+	case libghostty.CellContentBgColorPalette, libghostty.CellContentBgColorRGB:
+		c.Text = " "
+		c.Style.Bg, _, err = emptyBg(view.Cell(x), l) // no getter, with l
+		return c, link, true, err
+	default:
+		return Cell{}, false, false, nil
+	}
+	switch r := rune(l.text.get(v)); {
+	case r == 0:
+		c.Text = " "
+	case r < 0x80:
+		c.Text = ascii[r : r+1]
+	default:
+		c.Text = string(r)
+	}
+	if id := l.style.get(v); id != 0 {
+		if id != run.id {
+			if err := d.cells.Select(uint16(x)); err != nil {
+				return Cell{}, false, false, err
+			}
+			st, err := d.cells.Style()
+			if err != nil {
+				return Cell{}, false, false, err
+			}
+			*run = styleRun{id, convertStyle(st)}
+		}
+		c.Style = run.st
+	}
+	return c, link, true, nil
+}
+
+// ascii is every ASCII character in order, so that a cell's text is a
+// piece of it.
+var ascii = func() string {
+	var b [0x80]byte
+	for i := range b {
+		b[i] = byte(i)
+	}
+	return string(b[:])
+}()
