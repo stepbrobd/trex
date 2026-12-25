@@ -48,11 +48,9 @@ func init() {
 
 // cmdNewWindow makes a window. The server makes it the active one, so trex
 // says first which it shows: keys typed before the new view then go to the
-// new window, not to the one trex would assert for them. -c is accepted, so tmux configurations'
-// bindings work, and ignored.
+// new window, not to the one trex would assert for them.
 func cmdNewWindow(x *Ctx, a *command.Args) error {
-	ignoreStartDir("new-window", a)
-	x.goViewAsserted("session.new_window", map[string]any{"session_id": x.c.session, "layout": shellLayout()}, x.newWindowMade)
+	x.goViewAsserted("session.new_window", map[string]any{"session_id": x.c.session, "layout": shellLayout(a)}, x.newWindowMade)
 	return nil
 }
 

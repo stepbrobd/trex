@@ -99,11 +99,3 @@ func checkSetOption(a *command.Args) error {
 	}
 	return options.CheckSet(name, value, hasValue, f)
 }
-
-// ignoreStartDir logs that cmd's -c (a start directory, which tmux
-// configurations pass) is ignored: Rex starts panes where it does.
-func ignoreStartDir(cmd string, a *command.Args) {
-	if dir, ok := a.Get('c'); ok {
-		log.Printf("%s: -c %q ignored", cmd, dir)
-	}
-}

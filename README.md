@@ -564,8 +564,10 @@ the key changes nothing but the binding's `-N` note and `-r`; `bind c
 ''` or `bind c \; \;` binds `c` to nothing (dropping its note), which
 swallows the key. A key bound in the root table works in copy mode too
 when copy mode doesn't bind it (`bind -n M-Left select-pane -L`), as in
-tmux; a key neither binds does nothing there. `split-window -c` and `new-window
--c` are accepted and ignored. Command names are judged against tmux's, so
+tmux; a key neither binds does nothing there. `split-window -c` and
+`new-window -c` start the shell in the directory they name, one of the
+server's; without `-c`, and with a format in it, it starts in the focused
+pane's, which is what `#{pane_current_path}` asks for. Command names are judged against tmux's, so
 tmux's aliases never run another trex command: `new` is tmux's
 new-session, not supported, never new-window. `display-message`
 (`display`) shows its text with the formats the status line understands

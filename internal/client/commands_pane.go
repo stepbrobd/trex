@@ -57,9 +57,7 @@ func init() {
 
 // cmdSplitWindow splits the focused pane, or -t's. As in tmux, -h puts
 // the new pane to the right (Rex's "horizontal") and the default is below.
-// -c is accepted, so tmux configurations' bindings work, and ignored.
 func cmdSplitWindow(x *Ctx, a *command.Args) error {
-	ignoreStartDir("split-window", a)
 	block, err := x.Pane(a)
 	if err != nil || block == "" {
 		return err
@@ -70,7 +68,7 @@ func cmdSplitWindow(x *Ctx, a *command.Args) error {
 	}
 	followed := x.follow(block) // focus makes its window the session's
 	x.goViewThen("session.new_split", map[string]any{
-		"session_id": x.c.session, "anchor_id": block, "direction": dir, "side": "after", "layout": shellLayout(), "focus": true,
+		"session_id": x.c.session, "anchor_id": block, "direction": dir, "side": "after", "layout": shellLayout(a), "focus": true,
 	}, followed)
 	return nil
 }
