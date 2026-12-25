@@ -9,6 +9,7 @@ import (
 	"log"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.mitchellh.com/libghostty"
@@ -404,7 +405,7 @@ func (m *copyMode) Command(x *Ctx, cmd string, args []string, n int) error {
 		// view and the mode stay as they were, so nothing is lost.
 		// The command fails, so the rest of a command list doesn't run
 		// as if it had copied; its caller shows the error.
-		if err := m.copy(x.c, r, saved, noClip, noBuffer); err != nil {
+		if err := m.copy(x.c, cmd, r, saved, noClip, noBuffer); err != nil {
 			m.v.Restore(saved)
 			m.refused = printable(err.Error())
 			return err
@@ -1144,12 +1145,13 @@ func (m *copyMode) highlightText() *copymode.Text {
 	return m.viewText
 }
 
-// copy keeps what a copy command copied for paste-buffer and sends it to the
-// outer terminal's clipboard: the selection's text or, with no selection, the highlighted
+// copy keeps what the copy command cmd copied for paste-buffer, after what
+// is there for append-selection, and sends it to the outer terminal's
+// clipboard: the selection's text or, with no selection, the highlighted
 // search match under the cursor, found in the view before the command
 // (before saved), as tmux finds it before clearing. Nothing to copy sends
 // nothing.
-func (m *copyMode) copy(c *Client, r copymode.Result, before copymode.Saved, noClip, noBuffer bool) error {
+func (m *copyMode) copy(c *Client, cmd string, r copymode.Result, before copymode.Saved, noClip, noBuffer bool) error {
 	text := r.Text
 	if r.AtCursor && m.search.Marking {
 		after := m.v.Save()
@@ -1158,7 +1160,10 @@ func (m *copyMode) copy(c *Client, r copymode.Result, before copymode.Saved, noC
 		m.v.Restore(after)
 	}
 	if !noBuffer && len(text) > 0 {
-		c.buffer = string(text)
+		if !strings.HasPrefix(cmd, "append-") {
+			c.buffer = ""
+		}
+		c.buffer += string(text)
 	}
 	if noClip {
 		return nil

@@ -452,8 +452,8 @@ func (v *View) copySelection() {
 }
 
 // copyCommand makes the copy-selection and copy-pipe commands, and
-// append-selection (there are no paste buffers to append to, and tmux
-// sends the outer terminal just the selection): copy, then clear the
+// append-selection (the paste buffer is the caller's, and tmux sends the
+// outer terminal just the selection): copy, then clear the
 // selection unless noClear, and with cancel end the mode.
 func copyCommand(noClear, cancel bool) command {
 	return func(v *View, _ int) bool {

@@ -345,3 +345,12 @@ func TestSearchTextWideRows(t *testing.T) {
 		}
 	}
 }
+
+// A adds the selection to the last copy.
+func TestCopyModeAppend(t *testing.T) {
+	c, _ := searchClient(t, "one two")
+	press(c, "g", "Space", "e", "Enter", "ctrl+b", "[", "g", "w", "Space", "e", "A")
+	if c.buffer != "onetwo" || c.paneModes["b0"] != nil {
+		t.Errorf("copied %q, mode %v", c.buffer, c.paneModes["b0"])
+	}
+}

@@ -342,7 +342,6 @@ var commands = map[string]command{
 
 	// The copies. Without a command to pipe to (the caller drops it),
 	// the copy-pipe forms are the copy-selection ones, as in tmux.
-	// TODO: append-selection replaces what was copied.
 	"copy-selection-no-clear":          copyCommand(true, false),
 	"copy-selection":                   copyCommand(false, false),
 	"copy-selection-and-cancel":        copyCommand(false, true),
