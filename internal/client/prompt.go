@@ -62,8 +62,8 @@ type PromptOptions struct {
 	// Type names the history the prompt keeps (tmux's -T: "command",
 	// "search", "target" or "window-target"); "" keeps none.
 	Type string
-	// Pane, if set, is the block whose last row the prompt is drawn on
-	// (tmux's -P), cleared first but not filled with the prompt's style;
+	// Pane, if set, is the block whose last row, or first with the status
+	// line at the top, the prompt is drawn on (tmux's -P), cleared first but not filled with the prompt's style;
 	// otherwise it fills the status line. A prompt whose block leaves the
 	// window shown is cancelled.
 	Pane string
@@ -299,7 +299,7 @@ func (p *Prompt) Close(c *Client) {
 // Draw implements Overlay: the label and the input on the prompt's row,
 // scrolled to keep the cursor in view, and the cursor in the input. A
 // pane's prompt whose pane isn't shown any more is cancelled instead; one
-// whose pane's last row isn't wholly in front (a floating layer covers
+// whose row in the pane isn't wholly in front (a floating layer covers
 // part of it) is drawn on the status row, so it never paints over a pane
 // in front nor puts the cursor on a cell not its own.
 //
@@ -314,7 +314,10 @@ func (p *Prompt) Draw(c *Client, f *render.Frame) error {
 		if c.lay != nil {
 			for _, lp := range c.lay.Panes {
 				if lp.BlockID == p.opts.Pane && lp.Rect.W > 0 && lp.Rect.H > 0 {
-					x0, y, w, fill, found = lp.Rect.X, lp.Rect.Y+lp.Rect.H-1, lp.Rect.W, false, true
+					x0, y, w, fill, found = lp.Rect.X, lp.Rect.Y, lp.Rect.W, false, true
+					if !c.statusOn() || !c.statusTop() {
+						y += lp.Rect.H - 1
+					}
 					break
 				}
 			}
@@ -324,8 +327,8 @@ func (p *Prompt) Draw(c *Client, f *render.Frame) error {
 			return nil
 		}
 		if !c.rowInFront(p.opts.Pane, x0, y, w) {
-			// Part of the pane's last row is under a floating layer:
-			// the prompt goes on the status row, as one without a pane.
+			// Part of the row is under a floating layer: the prompt goes
+			// on the status row, as one without a pane.
 			x0, y, w, fill = 0, c.barRow(), f.W, true
 		} else {
 			// tmux doesn't fill a pane's prompt row with message-style,

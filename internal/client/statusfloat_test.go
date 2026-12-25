@@ -136,12 +136,12 @@ func TestStatusOffCursorUnderMessage(t *testing.T) {
 	}
 }
 
-// A pane's prompt whose pane's last row is under a float goes on the
-// status row at the top too.
+// With the status line at the top, a pane's prompt whose pane's first row
+// is under a float goes on the status row.
 func TestPanePromptUnderFloatTop(t *testing.T) {
 	c, _ := floatClient(t, 40, 14, func(v *rex.View) {
 		v.Windows[0].FocusedBlockID = blkL
-		viewLayerOf(v, blkA).Bounds = [4]float64{0, 0.5, 0.3, 0.5}
+		viewLayerOf(v, blkA).Bounds = [4]float64{0, 0, 0.3, 0.5}
 	}, "")
 	mustRun(t, c, "set -g status-position top")
 	if err := runCmd(c, SrcKey, "command-prompt -P -p go"); err != nil {

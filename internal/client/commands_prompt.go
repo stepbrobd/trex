@@ -33,9 +33,9 @@ func init() {
 // tmux's command-prompt: -p gives the prompts (comma-separated, one per
 // answer), -I their starting inputs (likewise), -T the history type
 // ("command", "search", "target" or "window-target", each its own
-// history), -P draws it on the pane's last row instead of
-// the status line (the status line if there is no pane), -1 takes one
-// key and -N only digits. The default prompt is the template's first word
+// history), -P draws it on the pane's row nearest the status line instead
+// of on that (the status line if there is no pane), -1 takes one key and
+// -N only digits. The default prompt is the template's first word
 // in parentheses, or ":" without a template.
 //
 // The answers go into the template (command.ExpandTemplate), which

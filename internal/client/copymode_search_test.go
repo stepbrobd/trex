@@ -129,7 +129,8 @@ func searchClient(t *testing.T, lines ...string) (*Client, *copyMode) {
 	return c, copyModeOf(t, c, "b0")
 }
 
-// / opens the search prompt on the pane's last row; Enter searches down,
+// / opens the search prompt on the pane's last row, or its first with the
+// status line at the top; Enter searches down,
 // highlighting the matches in view and the current one, and the count
 // arrives in the position indicator; n and N repeat it.
 func TestCopyModeSearchPrompt(t *testing.T) {
@@ -152,6 +153,11 @@ func TestCopyModeSearchPrompt(t *testing.T) {
 	if !strings.HasPrefix(row.String(), "(search down) ") || f.Cursor != (render.Cursor{X: r.X + 14, Y: r.Y + r.H - 1, Visible: true}) {
 		t.Errorf("prompt row %q, cursor %+v", row.String(), f.Cursor)
 	}
+	mustRun(t, c, "set -g status-position top")
+	if f, _ = c.frame(); f.Cursor.Y != 1 {
+		t.Errorf("status line at the top: cursor %+v", f.Cursor)
+	}
+	mustRun(t, c, "set -g status-position bottom")
 	typeText(c, "it's")
 	press(c, "Enter")
 	if c.overlay != nil {
