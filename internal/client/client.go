@@ -2524,24 +2524,18 @@ func (c *Client) handleChunk(ch chunk) {
 		return
 	}
 	if ch.err != nil {
-		log.Printf("stream %s ended: %v", ch.block, ch.err)
-		ps.p.Close()
-		ps.stream.Close()
-		c.dirty = true
-		c.motionChanged()
-		if ps.gen != c.gen {
-			delete(c.panes, ch.block)
-			c.applyView()
-			return
-		}
-		c.panes[ch.block] = &paneState{err: ch.err, gen: ps.gen}
-		c.paneFailed(ch.block, ps.upSince)
+		c.streamEnded(ch.block, ps, ch.err)
 		return
 	}
 	now := time.Now()
 	was := held(ps.p, now)
 	cols, rows := ps.p.Cols, ps.p.Rows
 	if err := ps.p.Feed(ch.data); err != nil {
+		if !ready(ps) {
+			// Its snapshot can't be read: nothing after it can be drawn.
+			c.streamEnded(ch.block, ps, err)
+			return
+		}
 		log.Printf("feed %s: %v", ch.block, err)
 		ps.err = err
 	}
@@ -2576,6 +2570,22 @@ func (c *Client) handleChunk(ch chunk) {
 	if !held(ps.p, now) {
 		c.echoed(ch.block, ps, now)
 	}
+}
+
+// streamEnded takes ps, block's pane, down because of err (handleChunk).
+func (c *Client) streamEnded(block string, ps *paneState, err error) {
+	log.Printf("stream %s ended: %v", block, err)
+	ps.p.Close()
+	ps.stream.Close()
+	c.dirty = true
+	c.motionChanged()
+	if ps.gen != c.gen {
+		delete(c.panes, block)
+		c.applyView()
+		return
+	}
+	c.panes[block] = &paneState{err: err, gen: ps.gen}
+	c.paneFailed(block, ps.upSince)
 }
 
 // Pacing for reopening failed blocks. Variables so tests can name them.

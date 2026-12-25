@@ -1003,3 +1003,24 @@ func TestCopyModeEnterKey(t *testing.T) {
 		}
 	}
 }
+
+// A pane whose snapshot can't be read shows why, and is opened again as
+// one whose stream ended is; it doesn't stay "connecting…", decoding the
+// bytes again with every chunk.
+func TestSnapshotUnreadable(t *testing.T) {
+	c, _ := copyClient(t)
+	s := newFakeStream()
+	c.panes["b0"].stream, c.panes["b0"].gen = s, c.gen
+	c.handleChunk(chunk{block: "b0", stream: s, err: &rex.RestartError{Nonce: 7, Cause: fmt.Errorf("gone")}})
+	c.handleChunk(chunk{block: "b0", stream: s, data: []byte("not a snapshot" + fmt.Sprintf(resizeMsg, 20, 5))})
+	ps := c.panes["b0"]
+	if ps == nil || ps.err == nil || ps.p != nil {
+		t.Fatalf("pane %+v", ps)
+	}
+	if got, _ := c.frame(); !strings.Contains(rowText(got, 0), "error: ") {
+		t.Errorf("shows %q", rowText(got, 0))
+	}
+	if c.retry["b0"] == nil || !s.isClosed() {
+		t.Error("its reopening isn't paced, or its stream is still open")
+	}
+}
