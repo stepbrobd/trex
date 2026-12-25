@@ -55,7 +55,7 @@ func (v *View) StartDrag(px, py, x, y int) (edge int) {
 	// selection (one of the ends is then always nearer) or off it, so a
 	// mouse selection is always one of characters.
 	v.sel.line = lineNone
-	v.sel.lineMode = false
+	v.sel.unit = byChar
 	v.updateCursor(px, py)
 	if !inside {
 		v.startSelection()

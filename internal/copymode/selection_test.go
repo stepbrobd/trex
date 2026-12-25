@@ -41,7 +41,7 @@ func viewSelState(v *View, exited bool) selState {
 		s.Sel = true
 		s.SX, s.SY, s.EX, s.EY = v.sel.start.X, v.sel.start.Y, v.sel.end.X, v.sel.end.Y
 		s.Active = v.sel.drag != dragNone
-		s.Line = v.sel.lineMode
+		s.Line = v.sel.unit == byLine
 	}
 	r, _ := v.Do("copy-selection-no-clear", 1)
 	if r.Text != nil {
@@ -55,12 +55,7 @@ func runSel(t *testing.T, text string, w, h int, cmds []string) selState {
 	t.Helper()
 	v := start(text, w, h)
 	for _, c := range cmds {
-		f := strings.Fields(c)
-		n := 1
-		if len(f) == 3 && f[0] == "-N" {
-			fmt.Sscan(f[1], &n)
-		}
-		r, err := v.Do(f[len(f)-1], n)
+		r, err := doLine(v, c)
 		if err != nil {
 			t.Fatalf("%s: %v", c, err)
 		}
@@ -108,6 +103,12 @@ var selectionCases = []struct {
 	{"select-line and down", textD, 20, 12, cat(down(6), s{"select-line", "cursor-down"}), selState{10, 7, 0, false, true, 0, 6, 11, 7, true, false, true, true, "short\nlonger line\n"}},
 	{"select-line and up past the start", textD, 20, 12, cat(down(7), s{"select-line", "cursor-up", "cursor-up"}), selState{0, 5, 0, false, true, 0, 5, 11, 7, true, false, true, true, "foo\nshort\nlonger line\n"}},
 	{"select-line with a count", textD, 20, 12, cat(down(5), s{"-N 3 select-line"}), selState{10, 7, 0, false, true, 0, 5, 11, 7, true, false, true, true, "foo\nshort\nlonger line\n"}},
+	{"select-word", textD, 20, 12, cat(down(6), s{"cursor-right", "cursor-right", "select-word"}), selState{4, 6, 0, false, true, 0, 6, 4, 6, true, false, false, true, "short"}},
+	{"select-word on spaces", textD, 20, 12, cat(down(6), s{"end-of-line", "cursor-down", "cursor-right", "cursor-right", "select-word"}), selState{5, 7, 0, false, true, 0, 7, 5, 7, true, false, false, true, "longer"}},
+	{"select-word and a word more", textD, 20, 12, cat(down(7), s{"select-word", "cursor-right"}), selState{6, 7, 0, false, true, 0, 7, 10, 7, true, false, false, true, "longer line"}},
+	{"select-word and back", textD, 20, 12, cat(down(7), s{"end-of-line", "select-word", "previous-word", "cursor-left", "cursor-left"}), selState{5, 7, 0, false, true, 0, 7, 10, 7, true, false, false, true, "longer line"}},
+	{"select-word over a wrapped line", textD, 20, 12, cat(down(1), s{"end-of-line", "select-word"}), selState{4, 2, 0, false, true, 0, 1, 4, 2, true, false, false, true, "AAAAAAAAAABBBBBBBBBBCCCCC"}},
+	{"select-word of one character", textC, 20, 12, s{"history-top", "select-word"}, selState{2, 0, 0, false, true, 0, 0, 2, 0, true, false, false, true, "foo"}},
 	{"a selection made upward", textD, 20, 12, cat(down(7), s{"cursor-right", "cursor-right", "cursor-right", "cursor-right", "cursor-right", "begin-selection", "cursor-up", "cursor-left"}), selState{3, 6, 0, false, true, 5, 7, 3, 6, true, false, false, true, "rt\nlonger"}},
 	{"one character", textD, 20, 12, s{"history-top", "begin-selection"}, selState{0, 0, 0, false, true, 0, 0, 0, 0, true, false, false, true, "l"}},
 	{"no selection copies nothing", textD, 20, 12, s{"history-top"}, selState{0, 0, 0, false, false, 0, 0, 0, 0, false, false, false, false, ""}},
@@ -560,4 +561,14 @@ func TestSelectionCommandsClearSearch(t *testing.T) {
 			t.Errorf("%s: highlights %v after it", name, r.s.Marking)
 		}
 	}
+}
+
+// doLine runs a command as send-keys -X takes it: [-N n] name [argument].
+func doLine(v *View, line string) (Result, error) {
+	f, n := strings.Fields(line), 1
+	if f[0] == "-N" {
+		fmt.Sscan(f[1], &n)
+		f = f[2:]
+	}
+	return v.Do(f[0], n, f[1:]...)
 }

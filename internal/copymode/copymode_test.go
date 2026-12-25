@@ -30,6 +30,8 @@ var (
 	}()
 	// textC, 12 columns: separators and wide characters for word motion.
 	textC = "foo.bar baz--qux\n(x) [y]\n漢字 字 z\n"
+
+	textE = "f(a, (b[1] + c{2}) * d) {\n  if (x) {\n    y = [z(0)];\n  }\n}\n(open [never\n"
 )
 
 // want is the state after a command: the cursor's viewport position, the
@@ -139,6 +141,23 @@ var copyCases = []struct {
 	{"previous space", textC, 12, 4, false, s{"history-top", "end-of-line"}, "previous-space", 1, want{X: 8, Y: 0, OY: 1}},
 	{"next word over wide characters", textC, 12, 4, false, s{"history-top", "cursor-down", "cursor-down"}, "next-word", 1, want{X: 1, Y: 2, OY: 1}},
 	{"next space end over wide characters", textC, 12, 4, false, s{"history-top", "cursor-down", "cursor-down"}, "next-space-end", 1, want{X: 2, Y: 2, OY: 1}},
+	{"jump forward on", textE, 30, 5, false, s{"history-top"}, "jump-forward b", 1, want{X: 6, Y: 0, OY: 2}},
+	{"jump forward again skips the one it is on", textE, 30, 5, false, s{"history-top"}, "jump-forward (", 2, want{X: 5, Y: 0, OY: 2}},
+	{"jump forward past the line stays", textE, 30, 5, false, s{"history-top"}, "jump-forward x", 1, want{X: 0, Y: 0, OY: 2}},
+	{"jump forward goes on through a wrapped line", textA, 10, 4, false, s{"history-top", "cursor-down", "cursor-down"}, "jump-forward m", 1, want{X: 2, Y: 3, OY: 4}},
+	{"jump back on a wide character", textA, 10, 4, false, s{"history-top", "cursor-down", "cursor-down", "cursor-down", "cursor-down", "end-of-line"}, "jump-backward 字", 1, want{X: 2, Y: 3, OY: 3}},
+	{"jump to before", textE, 30, 5, false, s{"history-top"}, "jump-to-forward c", 1, want{X: 12, Y: 0, OY: 2}},
+	{"jump back to after", textE, 30, 5, false, s{"history-top", "end-of-line"}, "jump-to-backward (", 1, want{X: 6, Y: 0, OY: 2}},
+	{"jump-again", textE, 30, 5, false, s{"history-top", "jump-forward ("}, "jump-again", 1, want{X: 5, Y: 0, OY: 2}},
+	{"jump-reverse", textE, 30, 5, false, s{"history-top", "jump-forward (", "jump-again"}, "jump-reverse", 1, want{X: 1, Y: 0, OY: 2}},
+	{"jump-again with no jump", textE, 30, 5, false, s{"history-top"}, "jump-again", 1, want{X: 0, Y: 0, OY: 2}},
+	{"the bracket that closes the line's first", textE, 30, 5, false, s{"history-top"}, "next-matching-bracket", 1, want{X: 22, Y: 0, OY: 2}},
+	{"over lines", textE, 30, 5, false, s{"history-top", "end-of-line"}, "next-matching-bracket", 1, want{X: 0, Y: 4, OY: 2}},
+	{"a closing bracket goes back", textE, 30, 5, false, s{"history-top", "jump-forward ]"}, "next-matching-bracket", 1, want{X: 7, Y: 0, OY: 2}},
+	{"back to the match", textE, 30, 5, false, s{"history-top", "jump-forward )"}, "previous-matching-bracket", 1, want{X: 5, Y: 0, OY: 2}},
+	{"no match", textE, 30, 5, false, s{"history-bottom", "cursor-up", "start-of-line"}, "next-matching-bracket", 1, want{X: 0, Y: 3, OY: 0}},
+	{"goto-line", textB, 10, 6, false, nil, "goto-line 7", 1, want{X: 0, Y: 5, OY: 7}},
+	{"goto-line past the history", textB, 10, 6, false, nil, "goto-line 999", 1, want{X: 0, Y: 5, OY: 25}},
 }
 
 // start returns a view of text as tmux enters copy mode after printing it.
@@ -154,14 +173,14 @@ func TestCommands(t *testing.T) {
 			v := start(tc.text, tc.w, tc.h)
 			v.ExitAtBottom = tc.exitE
 			for _, c := range tc.setup {
-				if r, err := v.Do(c, 1); err != nil || r.Exit {
+				if r, err := doLine(v, c); err != nil || r.Exit {
 					t.Fatalf("setup %s: %v %v", c, r, err)
 				}
 			}
 			var r Result
 			if tc.cmd != "" {
 				var err error
-				if r, err = v.Do(tc.cmd, tc.n); err != nil {
+				if r, err = doLine(v, fmt.Sprintf("-N %d %s", tc.n, tc.cmd)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -185,7 +204,8 @@ func TestCommands(t *testing.T) {
 func TestEveryCommandChecked(t *testing.T) {
 	inTable := map[string]bool{"toggle-position": true, "clear-selection": true}
 	for _, tc := range copyCases {
-		inTable[tc.cmd] = true
+		name, _, _ := strings.Cut(tc.cmd, " ")
+		inTable[name] = true
 	}
 	for _, tc := range selectionCases {
 		for _, c := range tc.cmds {
@@ -201,7 +221,7 @@ func TestEveryCommandChecked(t *testing.T) {
 
 func TestDo(t *testing.T) {
 	v := start(textA, 10, 4)
-	if _, err := v.Do("select-word", 1); !errors.Is(err, ErrUnknownCommand) {
+	if _, err := v.Do("no-such-command", 1); !errors.Is(err, ErrUnknownCommand) {
 		t.Errorf("unknown command: %v", err)
 	}
 	// Counts below 1 are 1.
@@ -227,7 +247,7 @@ func TestDo(t *testing.T) {
 	}
 	names := Commands()
 	slices.Sort(names)
-	if len(names) != len(commands) || names[0] != "append-selection" {
+	if len(names) != len(commands)+len(argCommands) || names[0] != "append-selection" {
 		t.Errorf("Commands() = %v", names)
 	}
 }
@@ -425,7 +445,7 @@ func TestInvariants(t *testing.T) {
 							continue
 						}
 						pre := fmt.Sprintf("%+v rect %v sel %+v", v.state(), v.rect, v.sel)
-						v.Do(name, n)
+						v.Do(name, n, []string{"x", " ", "3"}[rng.IntN(3)])
 						checkBounds(t, v, fmt.Sprintf("grid %d %dx%d step %d %s -N %d (before %s)", i, w, h, step, name, n, pre))
 					}
 				}
@@ -457,7 +477,7 @@ func TestHugeCounts(t *testing.T) {
 			v := New(g, 24, 0, 23)
 			v.Do(from, 1)
 			g.reads = 0
-			v.Do(name, math.MaxInt)
+			v.Do(name, math.MaxInt, "x")
 			// The character motions step once per character (5 a row
 			// here) and read a few rows per step.
 			if rows := len(g.lines); g.reads > 40*rows {

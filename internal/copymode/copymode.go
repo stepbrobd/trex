@@ -48,6 +48,8 @@ package copymode
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -188,6 +190,7 @@ type View struct {
 	// selection until the mode ends.
 	sel  selection
 	rect bool
+	jump jump
 	// copied is what the running command copied, for Do.
 	copied copyResult
 }
@@ -290,42 +293,47 @@ func (v *View) Refresh(g Grid, sy int) {
 type command func(v *View, n int) bool
 
 var commands = map[string]command{
-	"cursor-left":              repeat((*View).cursorLeft),
-	"cursor-right":             repeat((*View).cursorRight),
-	"cursor-up":                repeat(func(v *View) { v.cursorUp(false) }),
-	"cursor-down":              repeat(func(v *View) { v.cursorDown(false) }),
-	"start-of-line":            once((*View).startOfLine),
-	"end-of-line":              once((*View).endOfLine),
-	"back-to-indentation":      once((*View).backToIndentation),
-	"next-word":                repeat(func(v *View) { v.nextWord(v.Separators) }),
-	"previous-word":            repeat(func(v *View) { v.previousWord(v.Separators) }),
-	"next-word-end":            repeat(func(v *View) { v.nextWordEnd(v.Separators) }),
-	"next-space":               repeat(func(v *View) { v.nextWord("") }),
-	"previous-space":           repeat(func(v *View) { v.previousWord("") }),
-	"next-space-end":           repeat(func(v *View) { v.nextWordEnd("") }),
-	"top-line":                 once(func(v *View) { v.toLine(0) }),
-	"middle-line":              once(func(v *View) { v.toLine((v.sy - 1) / 2) }),
-	"bottom-line":              once(func(v *View) { v.toLine(v.sy - 1) }),
-	"history-top":              once((*View).historyTop),
-	"history-bottom":           once((*View).historyBottom),
-	"page-up":                  repeat(func(v *View) { v.pageUp(false) }),
-	"halfpage-up":              repeat(func(v *View) { v.pageUp(true) }),
-	"page-down":                pageDown(false, false),
-	"halfpage-down":            pageDown(true, false),
-	"page-down-and-cancel":     pageDown(false, true),
-	"halfpage-down-and-cancel": pageDown(true, true),
-	"scroll-up":                (*View).cmdScrollUp,
-	"scroll-down":              (*View).cmdScrollDown,
-	"scroll-down-and-cancel":   (*View).cmdScrollDownAndCancel,
-	"scroll-middle":            once((*View).scrollMiddle),
-	"previous-paragraph":       repeat((*View).previousParagraph),
-	"next-paragraph":           repeat((*View).nextParagraph),
-	"toggle-position":          once(func(v *View) { v.HidePosition = !v.HidePosition }),
-	"cancel":                   func(*View, int) bool { return true },
+	"cursor-left":               repeat((*View).cursorLeft),
+	"cursor-right":              repeat((*View).cursorRight),
+	"cursor-up":                 repeat(func(v *View) { v.cursorUp(false) }),
+	"cursor-down":               repeat(func(v *View) { v.cursorDown(false) }),
+	"start-of-line":             once((*View).startOfLine),
+	"end-of-line":               once((*View).endOfLine),
+	"back-to-indentation":       once((*View).backToIndentation),
+	"next-word":                 repeat(func(v *View) { v.nextWord(v.Separators) }),
+	"previous-word":             repeat(func(v *View) { v.previousWord(v.Separators) }),
+	"next-word-end":             repeat(func(v *View) { v.nextWordEnd(v.Separators) }),
+	"next-space":                repeat(func(v *View) { v.nextWord("") }),
+	"previous-space":            repeat(func(v *View) { v.previousWord("") }),
+	"next-space-end":            repeat(func(v *View) { v.nextWordEnd("") }),
+	"top-line":                  once(func(v *View) { v.toLine(0) }),
+	"middle-line":               once(func(v *View) { v.toLine((v.sy - 1) / 2) }),
+	"bottom-line":               once(func(v *View) { v.toLine(v.sy - 1) }),
+	"history-top":               once((*View).historyTop),
+	"history-bottom":            once((*View).historyBottom),
+	"page-up":                   repeat(func(v *View) { v.pageUp(false) }),
+	"halfpage-up":               repeat(func(v *View) { v.pageUp(true) }),
+	"page-down":                 pageDown(false, false),
+	"halfpage-down":             pageDown(true, false),
+	"page-down-and-cancel":      pageDown(false, true),
+	"halfpage-down-and-cancel":  pageDown(true, true),
+	"scroll-up":                 (*View).cmdScrollUp,
+	"scroll-down":               (*View).cmdScrollDown,
+	"scroll-down-and-cancel":    (*View).cmdScrollDownAndCancel,
+	"scroll-middle":             once((*View).scrollMiddle),
+	"previous-paragraph":        repeat((*View).previousParagraph),
+	"next-paragraph":            repeat((*View).nextParagraph),
+	"toggle-position":           once(func(v *View) { v.HidePosition = !v.HidePosition }),
+	"cancel":                    func(*View, int) bool { return true },
+	"jump-again":                func(v *View, n int) bool { return v.jumpAgain(false, n) },
+	"jump-reverse":              func(v *View, n int) bool { return v.jumpAgain(true, n) },
+	"next-matching-bracket":     (*View).nextMatchingBracket,
+	"previous-matching-bracket": repeat((*View).previousMatchingBracket),
 
 	// The selection (selection.go).
 	"begin-selection":  once((*View).beginSelection),
 	"select-line":      (*View).selectLine,
+	"select-word":      once((*View).selectWord),
 	"clear-selection":  once((*View).clearSelection),
 	"other-end":        (*View).otherEndCommand,
 	"rectangle-on":     once(func(v *View) { v.setRectangle(true) }),
@@ -415,16 +423,18 @@ func once(fn func(*View)) command {
 
 // Commands returns the names Do implements.
 func Commands() []string {
-	names := make([]string, 0, len(commands))
-	for n := range commands {
-		names = append(names, n)
-	}
-	return names
+	return slices.AppendSeq(slices.Collect(maps.Keys(commands)), maps.Keys(argCommands))
 }
 
 // Do runs the copy-mode command name with a repeat count (below 1 is 1),
 // as tmux's send-keys -X -N does. Result.Exit means the mode should end.
-func (v *View) Do(name string, n int) (Result, error) {
+func (v *View) Do(name string, n int, args ...string) (Result, error) {
+	if c := argCommands[name]; c != nil {
+		if len(args) > 0 {
+			c(v, args[0], max(n, 1))
+		}
+		return Result{}, nil
+	}
 	c, ok := commands[name]
 	if !ok {
 		return Result{}, ErrUnknownCommand

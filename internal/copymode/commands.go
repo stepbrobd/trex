@@ -269,12 +269,16 @@ func (v *View) endOfLine() {
 	v.acquireDown(px, r.cy)
 }
 
-// backToIndentation follows tmux, except that a first non-blank on a
-// wrapped row below the view scrolls down to it, where tmux's
-// acquire_cursor_up would leave the cursor out of view.
 func (v *View) backToIndentation() {
 	r := v.reader()
 	r.backToIndentation()
+	v.acquireBack(r)
+}
+
+// acquireBack is acquireUp for a motion that may end on a wrapped row below
+// the view, which it scrolls down to, where tmux's acquire_cursor_up would
+// leave the cursor out of view.
+func (v *View) acquireBack(r *reader) {
 	if r.cy >= v.Top()+v.sy {
 		v.acquireDown(r.cx, r.cy)
 		return
@@ -291,12 +295,16 @@ func (v *View) nextWord(seps string) {
 // nextWordEnd lands on the word's last character, as vi does.
 func (v *View) nextWordEnd(seps string) {
 	r := v.reader()
+	r.toWordEnd(seps)
+	v.acquireDown(r.cx, r.cy)
+}
+
+func (r *reader) toWordEnd(seps string) {
 	if !r.inSet(whitespace) {
 		r.right(false, false, false)
 	}
 	r.nextWordEnd(seps)
 	r.left(true)
-	v.acquireDown(r.cx, r.cy)
 }
 
 func (v *View) previousWord(seps string) {

@@ -155,6 +155,7 @@ func TestTmuxCompareCases(t *testing.T) {
 func TestTmuxCompareRandom(t *testing.T) {
 	texts := []string{textA, textB, textC,
 		"word\n\n\npara two line one\npara two line two\n\n   \nthird para\nwith/slashes/and.dots\n\nend\n",
+		"f(a, (b[1] + c{2}) * d) {\n  if (x) {\n    y[z(0)] = w;\n  }\n}\n(open [never) closed\n]\n)\nlast (one)\n",
 		"$ ls -la /usr/local/bin\ntotal 42\ndrwxr-xr-x  2 root root 4096 Jan  1 00:00 .\n$ echo \"hello, world!\"\nhello, world!\n$ \n",
 	}
 	names := []string{"cursor-left", "cursor-right", "cursor-up", "cursor-down", "start-of-line", "end-of-line",
@@ -162,6 +163,10 @@ func TestTmuxCompareRandom(t *testing.T) {
 		"next-space-end", "top-line", "middle-line", "bottom-line", "history-top", "history-bottom", "page-up",
 		"page-down", "halfpage-up", "halfpage-down", "scroll-up", "scroll-down", "scroll-middle",
 		"previous-paragraph", "next-paragraph"}
+	jumps := []string{"jump-forward o", "jump-backward a", "jump-to-forward e", "jump-to-backward l", "-N 2 jump-forward )", "jump-forward \u5b57",
+		"jump-again", "jump-reverse", "-N 2 jump-again", "next-matching-bracket", "previous-matching-bracket", "-N 2 next-matching-bracket",
+		"goto-line 0", "goto-line 2", "goto-line 99", "goto-line x"}
+	names = append(append(names, jumps...), jumps...)
 	rng := rand.New(rand.NewPCG(1, 1))
 	for ti, text := range texts {
 		for trial := range 4 {
@@ -178,7 +183,7 @@ func TestTmuxCompareRandom(t *testing.T) {
 			v := start(text, w, h)
 			for i, s := range states {
 				if i > 0 {
-					v.Do(cmds[i-1], 1)
+					doLine(v, cmds[i-1])
 				}
 				oy, hsize := v.Position()
 				got := tmuxState{want: want{X: v.cx, Y: v.cy, OY: oy}, hsize: hsize, count: s.count}
@@ -370,7 +375,7 @@ func TestTmuxCompareSelectionRandom(t *testing.T) {
 		"page-up", "page-down", "halfpage-up", "halfpage-down", "scroll-up", "scroll-down", "scroll-middle",
 		"previous-paragraph", "next-paragraph", "back-to-indentation"}
 	sel := []string{"begin-selection", "select-line", "rectangle-toggle", "rectangle-on", "rectangle-off",
-		"other-end", "clear-selection", "copy-selection", "copy-line", "copy-end-of-line", "-N 2 select-line", "-N 3 other-end"}
+		"select-word", "select-word", "other-end", "clear-selection", "copy-selection", "copy-line", "copy-end-of-line", "-N 2 select-line", "-N 3 other-end"}
 	rng := rand.New(rand.NewPCG(6, 6))
 	for ti, tx := range texts {
 		for trial := range 8 {

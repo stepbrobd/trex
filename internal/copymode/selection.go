@@ -44,7 +44,7 @@
 package copymode
 
 // The selection, as tmux keeps it in window_copy_mode_data with mode-keys
-// vi. Word selection (select-word) isn't here yet.
+// vi.
 
 // drag is tmux's cursordrag: which end of the selection follows the
 // cursor.
@@ -65,18 +65,27 @@ const (
 	lineRightLeft
 )
 
+// unit is tmux's selflag: what a selection grows by.
+type unit uint8
+
+const (
+	byChar unit = iota
+	byWord
+	byLine
+)
+
 // selection is the selection state. on is tmux's screen.sel being set;
 // the rest is kept as tmux keeps it, positions absolute.
 type selection struct {
-	on       bool
-	start    Pos  // selx, sely: the anchor
-	end      Pos  // endselx, endsely
-	drag     drag // cursordrag
-	line     lineSel
-	lineMode bool // selflag is SEL_LINE (else SEL_CHAR)
-	// d is where select-line began (dx, dy); startR and endR are the
-	// line selection's first and last rows' ends (selrx, selry,
-	// endselrx, endselry).
+	on    bool
+	start Pos  // selx, sely: the anchor
+	end   Pos  // endselx, endsely
+	drag  drag // cursordrag
+	line  lineSel
+	unit  unit
+	// d is where select-line or select-word began (dx, dy); startR and
+	// endR are the ends of what it selected (selrx, selry, endselrx,
+	// endselry).
 	d, startR, endR Pos
 }
 
@@ -272,11 +281,24 @@ func (v *View) synchronizeCursor(noReset bool) {
 	}
 }
 
-// synchronizeCursorEnd is window_copy_synchronize_cursor_end, without word
-// selection.
+// synchronizeCursorEnd is window_copy_synchronize_cursor_end.
 func (v *View) synchronizeCursorEnd(begin, noReset bool) {
 	xx, yy := v.cx, v.Cursor().Y
-	if v.sel.lineMode && !noReset {
+	switch {
+	case noReset:
+	case v.sel.unit == byWord:
+		r := v.reader()
+		if begin = v.sel.d.Y > yy || v.sel.d.Y == yy && v.sel.d.X > xx; begin {
+			r.previousWord(v.Separators, false, true)
+			v.sel.end = v.sel.endR
+		} else {
+			if xx >= v.lineLength(yy) || v.inSet(xx+1, yy, whitespace) == 0 {
+				r.toWordEnd(v.Separators)
+			}
+			v.sel.start = v.sel.startR
+		}
+		xx, yy = r.cx, r.cy
+	case v.sel.unit == byLine:
 		begin = false
 		if v.sel.d.Y > yy {
 			// Right to left.
@@ -362,8 +384,34 @@ func (v *View) setRectangle(on bool) {
 // beginSelection is window_copy_cmd_begin_selection.
 func (v *View) beginSelection() {
 	v.sel.line = lineNone
-	v.sel.lineMode = false
+	v.sel.unit = byChar
 	v.startSelection()
+}
+
+// selectWord is window_copy_cmd_select_word: the word at the cursor.
+func (v *View) selectWord() {
+	v.sel.line = lineLeftRight
+	v.rect = false
+	v.sel.unit = byWord
+	v.sel.d = v.Cursor()
+	r := v.reader()
+	r.previousWord(v.Separators, false, false)
+	v.acquireUp(r.cx, r.cy)
+	p := v.Cursor()
+	v.sel.startR = p
+	v.startSelection()
+	next := Pos{Y: p.Y, X: p.X + 1}
+	if v.wrapped(p.Y) && next.X > v.sx-1 {
+		next = Pos{Y: p.Y + 1}
+	}
+	if p.X >= v.lineLength(p.Y) || v.inSet(next.X, next.Y, whitespace) == 0 {
+		v.nextWordEnd(v.Separators)
+	}
+	v.updateSelection(true)
+	v.sel.endR = v.Cursor()
+	if d, end := &v.sel.d, v.sel.endR; d.Y > end.Y || d.X > end.X {
+		*d = Pos{Y: min(d.Y, end.Y), X: end.X}
+	}
 }
 
 // selectLine is window_copy_cmd_select_line: the cursor's line, and n-1
@@ -371,7 +419,7 @@ func (v *View) beginSelection() {
 func (v *View) selectLine(n int) bool {
 	v.sel.line = lineLeftRight
 	v.rect = false
-	v.sel.lineMode = true
+	v.sel.unit = byLine
 	v.sel.d = v.Cursor()
 	v.startOfLine()
 	v.sel.startR = v.Cursor()
@@ -425,7 +473,7 @@ func copyLineCommand(fromStart, cancel bool) command {
 	return func(v *View, n int) bool {
 		cx, cy, oy := v.cx, v.cy, v.oy
 		if fromStart {
-			v.sel.lineMode = false
+			v.sel.unit = byChar
 			v.startOfLine()
 		}
 		v.startSelection()
@@ -443,7 +491,7 @@ func copyLineCommand(fromStart, cancel bool) command {
 
 // otherEndCommand is window_copy_cmd_other_end: an odd count swaps ends.
 func (v *View) otherEndCommand(n int) bool {
-	v.sel.lineMode = false
+	v.sel.unit = byChar
 	if n%2 != 0 {
 		v.otherEnd()
 	}
