@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,21 @@ func init() {
 	// tmux binds these with a {} block; the quoted template is parsed
 	// again after substitution, which keeps a ' in the search intact.
 	bindDefault("copy-mode-vi", "/", `command-prompt -P -T search -p'(search down)' "send -X search-forward -- '%%'"`, "Search down")
+	for _, j := range []struct{ key, prompt, cmd, note string }{
+		{"f", "jump forward", "jump-forward", "Jump forward to a character"},
+		{"F", "jump backward", "jump-backward", "Jump back to a character"},
+		{"t", "jump to forward", "jump-to-forward", "Jump forward to before a character"},
+		{"T", "jump to backward", "jump-to-backward", "Jump back to after a character"},
+	} {
+		bindDefault("copy-mode-vi", j.key, "command-prompt -1P -p'("+j.prompt+")' \"send -X "+j.cmd+" -- '%%'\"", j.note)
+	}
+	bindDefault("copy-mode-vi", ":", `command-prompt -P -p'(goto line)' "send -X goto-line -- '%%'"`, "Go to a line")
+	for n := range 9 {
+		d := strconv.Itoa(n + 1)
+		bindDefault("copy-mode-vi", d, "command-prompt -NP -I "+d+" -p'(repeat)' \"send -N '%%'\"", "Repeat the next command")
+	}
+	bindDefault("copy-mode-vi", "*", `send-keys -FX search-forward -- "#{copy_cursor_word}"`, "Search down for the word at the cursor")
+	bindDefault("copy-mode-vi", "#", `send-keys -FX search-backward -- "#{copy_cursor_word}"`, "Search up for the word at the cursor")
 	bindDefault("copy-mode-vi", "?", `command-prompt -P -T search -p'(search up)' "send -X search-backward -- '%%'"`, "Search up")
 	// The mouse, as tmux 3.8's key-bindings.c binds it, with quoted
 	// commands for its {} blocks. The wheel up over a pane enters copy
@@ -56,8 +72,8 @@ func init() {
 
 // copyModeViKeys are tmux 3.8's default copy-mode-vi bindings for the
 // commands copy mode has so far, following its key-bindings.c (list-keys
-// -T copy-mode-vi on a server started with -f /dev/null), and v and y as
-// noted. The notes are trex's: tmux has none for this table.
+// -T copy-mode-vi on a server started with -f /dev/null). The notes are
+// trex's: tmux has none for this table.
 var copyModeViKeys = []struct{ key, cmd, note string }{
 	{"h", "cursor-left", "Cursor left"},
 	{"Left", "cursor-left", "Cursor left"},
@@ -108,7 +124,11 @@ var copyModeViKeys = []struct{ key, cmd, note string }{
 	{"C-c", "cancel", "Exit copy mode"},
 	{"Space", "begin-selection", "Begin a selection"},
 	{"V", "select-line", "Select the line"},
+	{"v", "rectangle-toggle", "Toggle rectangle selection"},
 	{"C-v", "rectangle-toggle", "Toggle rectangle selection"},
+	{";", "jump-again", "Repeat the last jump"},
+	{",", "jump-reverse", "Repeat the last jump the other way"},
+	{"%", "next-matching-bracket", "Go to the matching bracket"},
 	{"o", "other-end", "Go to the selection's other end"},
 	{"Escape", "clear-selection", "Clear the selection"},
 	{"C-[", "clear-selection", "Clear the selection"},
@@ -119,10 +139,6 @@ var copyModeViKeys = []struct{ key, cmd, note string }{
 	{"C-j", "copy-pipe-and-cancel", "Copy the selection and exit"},
 	{"A", "append-selection-and-cancel", "Copy the selection and exit"},
 	{"D", "copy-pipe-end-of-line-and-cancel", "Copy to the end of the line and exit"},
-	// Not tmux's defaults (v is rectangle-toggle there, y unbound): the
-	// usual vi-style tmux.conf lines, so v, V and C-v select and y copies.
-	{"v", "begin-selection", "Begin a selection"},
-	{"y", "copy-selection-and-cancel", "Copy the selection and exit"},
 }
 
 // cmdCopyMode puts a pane in copy mode, as tmux's copy-mode: -u pages up
@@ -191,6 +207,7 @@ type copyMode struct {
 	rs     *libghostty.RenderState
 	grid   *termGrid
 	v      *copymode.View
+	repeat int  // the next command's, from send-keys -N alone; 0 for none
 	closed bool // after Close, nothing may touch term or rs
 	// refused is the message of the last copy that couldn't be made, so
 	// a copy that then works can take it off the status line.
@@ -311,6 +328,7 @@ func (m *copyMode) Command(x *Ctx, cmd string, args []string, n int) error {
 	if m.closed {
 		return nil
 	}
+	n, m.repeat = max(cmp.Or(n, m.repeat), 1), 0
 	defer m.recompress()
 	// Run by a mouse binding (not the wheel's), a command first moves the
 	// cursor to the pointer, if it is on the pane (window_copy_command);
@@ -355,29 +373,29 @@ func (m *copyMode) Command(x *Ctx, cmd string, args []string, n int) error {
 		x.c.dirty = true
 		return nil
 	}
-	noClip := false
+	var noClip, noBuffer bool
 	if isCopy {
 		var err error
-		if noClip, err = copyArgs(m.block, cmd, args, pipe); err != nil {
+		if noClip, noBuffer, err = copyArgs(m.block, cmd, args, pipe); err != nil {
 			return err
 		}
 	}
 	before := m.viewState()
 	saved := m.v.Save()
-	r, err := m.v.Do(cmd, n)
+	r, err := m.v.Do(cmd, n, args...)
 	if errors.Is(err, copymode.ErrUnknownCommand) {
 		return fmt.Errorf("send-keys: unknown copy-mode command: %s", cmd)
 	}
 	if err != nil {
 		return err
 	}
-	if r.Copied && !noClip {
+	if r.Copied {
 		// Before the mode can exit, while the search is still marked. A
 		// copy that couldn't be made changes nothing: the selection, the
 		// view and the mode stay as they were, so nothing is lost.
 		// The command fails, so the rest of a command list doesn't run
 		// as if it had copied; its caller shows the error.
-		if err := m.copy(x.c, r, saved); err != nil {
+		if err := m.copy(x.c, r, saved, noClip, noBuffer); err != nil {
 			m.v.Restore(saved)
 			m.refused = printable(err.Error())
 			return err
@@ -1117,12 +1135,12 @@ func (m *copyMode) highlightText() *copymode.Text {
 	return m.viewText
 }
 
-// copy sends what a copy command copied to the outer terminal's
-// clipboard: the selection's text or, with no selection, the highlighted
+// copy keeps what a copy command copied for paste-buffer and sends it to the
+// outer terminal's clipboard: the selection's text or, with no selection, the highlighted
 // search match under the cursor, found in the view before the command
 // (before saved), as tmux finds it before clearing. Nothing to copy sends
 // nothing.
-func (m *copyMode) copy(c *Client, r copymode.Result, before copymode.Saved) error {
+func (m *copyMode) copy(c *Client, r copymode.Result, before copymode.Saved, noClip, noBuffer bool) error {
 	text := r.Text
 	if r.AtCursor && m.search.Marking {
 		after := m.v.Save()
@@ -1130,16 +1148,21 @@ func (m *copyMode) copy(c *Client, r copymode.Result, before copymode.Saved) err
 		text = m.search.MatchAtCursor(m.v, m.highlightText())
 		m.v.Restore(after)
 	}
+	if !noBuffer && len(text) > 0 {
+		c.buffer = string(text)
+	}
+	if noClip {
+		return nil
+	}
 	return c.setClipboard("", text)
 }
 
 // copyArgs checks a copy command's arguments as tmux's command table
-// does: the flags -C (don't set the clipboard; with no paste buffers,
-// copy nothing) and -P (no paste buffer: there are none), then for
-// copy-pipe a command and a prefix, for the others a prefix. The prefix
-// names paste buffers, which trex doesn't have; the command is ignored
-// and logged: the copy still goes to the clipboard.
-func copyArgs(block, cmd string, args []string, pipe bool) (noClip bool, err error) {
+// does: the flags -C (don't set the clipboard) and -P (don't set the paste
+// buffer), then for copy-pipe a command and a prefix, for the others a
+// prefix. The prefix names paste buffers, of which trex has one; the command
+// is ignored and logged: the copy still goes to the clipboard.
+func copyArgs(block, cmd string, args []string, pipe bool) (noClip, noBuffer bool, err error) {
 	for len(args) > 0 && len(args[0]) > 1 && args[0][0] == '-' { // at most len(args) times
 		if args[0] == "--" {
 			args = args[1:]
@@ -1150,8 +1173,9 @@ func copyArgs(block, cmd string, args []string, pipe bool) (noClip bool, err err
 			case 'C':
 				noClip = true
 			case 'P':
+				noBuffer = true
 			default:
-				return false, fmt.Errorf("send-keys: %s: unknown flag -%c", cmd, f)
+				return false, false, fmt.Errorf("send-keys: %s: unknown flag -%c", cmd, f)
 			}
 		}
 		args = args[1:]
@@ -1161,12 +1185,12 @@ func copyArgs(block, cmd string, args []string, pipe bool) (noClip bool, err err
 		most = 2
 	}
 	if len(args) > most {
-		return false, fmt.Errorf("send-keys: %s: too many arguments", cmd)
+		return false, false, fmt.Errorf("send-keys: %s: too many arguments", cmd)
 	}
 	if pipe && len(args) > 0 && args[0] != "" {
 		log.Printf("copy-mode %s: %s: ignoring the command %q: trex copies to the clipboard only", block, cmd, args[0])
 	}
-	return noClip, nil
+	return noClip, noBuffer, nil
 }
 
 // paintMatches restyles the cells of the matches in view, drawn with the

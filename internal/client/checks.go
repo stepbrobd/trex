@@ -37,19 +37,16 @@ func checkIfShell(a *command.Args) error {
 	return nil
 }
 
-// checkSendKeys: -M, or -X with a copy-mode command trex has and a repeat
-// count it can read. (trex can't send keys yet.)
+// checkSendKeys: a repeat count it can read, and with -X a copy-mode
+// command trex has.
 func checkSendKeys(a *command.Args) error {
-	if a.Has('M') {
-		return nil
-	}
-	if !a.Has('X') {
-		return unsupportedf("send-keys: only -X and -M are supported")
-	}
 	if s, ok := a.Get('N'); ok {
 		if _, err := repeatCount(s); err != nil {
 			return err
 		}
+	}
+	if !a.Has('X') {
+		return nil
 	}
 	if len(a.Positional) == 0 {
 		return errors.New("send-keys: no command given")

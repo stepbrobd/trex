@@ -48,7 +48,7 @@ type PaneMode interface {
 
 // ModeCommander is a PaneMode that runs commands sent to it with
 // send-keys -X, like tmux's window_mode command callback (copy mode's
-// cursor-up, page-down…). n is the repeat count from -N, at least 1. The
+// cursor-up, page-down…). n is the repeat count from -N, 0 without. The
 // mode may exit itself with exitPaneMode. It marks the frame dirty itself
 // when it changes what shows, since a prompt or the mouse may call it as
 // well as a key binding.

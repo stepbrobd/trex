@@ -10,6 +10,7 @@ import (
 )
 
 func init() {
+	bindDefault("prefix", "i", "display-message", "Display window information")
 	commands.Register(command.Spec{Name: "display-message", Alias: "display", Flags: "aCIjlNpvc:d:F:t:", MaxArgs: 1,
 		Usage: "[-aCIjlNpv] [-c target-client] [-d delay] [-F format] [-t target-pane] [message]", Config: true}, cmdDisplayMessage)
 }

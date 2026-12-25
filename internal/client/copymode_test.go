@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -251,14 +252,13 @@ func TestCopyModeFlags(t *testing.T) {
 func TestSendKeys(t *testing.T) {
 	c, _ := copyClient(t)
 	for line, want := range map[string]string{
-		"send-keys a":                               "send-keys: only -X and -M are supported",
 		"send-keys -M":                              "send-keys: no mouse target",
 		"select-pane -t =":                          "select-pane: no mouse target",
 		"select-window -t {mouse}":                  "select-window: no mouse target",
 		"send-keys -X cursor-up":                    "send-keys: not in a mode",
 		"send-keys -X":                              "send-keys: no command given",
 		"send-keys -X -N 0 cursor-up":               "send-keys: repeat count too small",
-		"send-keys -X select-word":                  "send-keys -X select-word: not supported in trex", // tmux's manual lists it
+		"send-keys -X line-numbers-on":              "send-keys -X line-numbers-on: not supported in trex", // tmux's manual lists it
 		"send-keys -X no-such-motion":               "send-keys: unknown copy-mode command: no-such-motion",
 		"send -X -N x cursor-up":                    "send-keys: repeat count invalid",
 		"send -X -N -3 cursor-up":                   "send-keys: repeat count too small",
@@ -266,7 +266,7 @@ func TestSendKeys(t *testing.T) {
 		"copy-mode -t 7":                            "can't find pane: 7",
 		"send-keys -t 7 -X cursor-left":             "can't find pane: 7",
 	} {
-		if line == "send-keys -X select-word" {
+		if line == "send-keys -X line-numbers-on" {
 			if err := run(t, c, "copy-mode"); err != nil {
 				t.Fatal(err)
 			}
@@ -662,6 +662,14 @@ func TestCopyModeBindings(t *testing.T) {
 	for k, cmd := range map[string]string{
 		"/": `command-prompt -P -T search '-p(search down)' "send -X search-forward -- '%%'"`,
 		"?": `command-prompt -P -T search '-p(search up)' "send -X search-backward -- '%%'"`,
+		"f": `command-prompt -1P '-p(jump forward)' "send -X jump-forward -- '%%'"`,
+		"F": `command-prompt -1P '-p(jump backward)' "send -X jump-backward -- '%%'"`,
+		"t": `command-prompt -1P '-p(jump to forward)' "send -X jump-to-forward -- '%%'"`,
+		"T": `command-prompt -1P '-p(jump to backward)' "send -X jump-to-backward -- '%%'"`,
+		":": `command-prompt -P '-p(goto line)' "send -X goto-line -- '%%'"`,
+		"5": `command-prompt -NP -I 5 -p(repeat) "send -N '%%'"`,
+		"*": "send-keys -FX search-forward -- '#{copy_cursor_word}'",
+		"#": "send-keys -FX search-backward -- '#{copy_cursor_word}'",
 	} {
 		keysSeen[k] = true
 		if got := vi.Lookup(k); got == nil || got.Cmds.String() != cmd {
@@ -681,6 +689,9 @@ func TestCopyModeBindings(t *testing.T) {
 		if got := vi.Lookup(k); got == nil || got.Cmds.String() != cmd {
 			t.Errorf("%s: bound to %+v", k, got)
 		}
+	}
+	for d := range 10 { // 5 was looked at
+		keysSeen[strconv.Itoa(d)] = true
 	}
 	if n := len(vi.List()); n != len(keysSeen) {
 		t.Errorf("%d bindings, %d distinct keys", n, len(keysSeen))

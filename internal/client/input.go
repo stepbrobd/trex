@@ -12,6 +12,7 @@ import (
 	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/input"
 	"github.com/RESPRiT/trex/internal/keys"
+	"github.com/RESPRiT/trex/internal/layout"
 )
 
 // rawInput is what readInput read from the terminal: bytes, or the end
@@ -259,36 +260,43 @@ func (c *Client) takeInput(ev uv.Event) {
 	}
 }
 
-// sendPaste sends text to block as Rex paste events: one, or for a paste
+// sendPaste pastes text typed into block, and into the panes that get the
+// same (synced).
+func (c *Client) sendPaste(block, text string) {
+	c.paste(text, append([]string{block}, c.synced(block)...)...)
+}
+
+// paste sends text to blocks as Rex paste events: one, or for a paste
 // too large for one request several, in order (block.event calls run in
 // order on a connection), each request at most the connection's
 // MaxMessageBytes as sent: the server closes the connection on a larger
 // one (at least 64 KiB on every server; the welcome may say more).
-func (c *Client) sendPaste(block, text string) {
-	budget := c.link.MaxMessageBytes() - pasteOverhead(c.session, block)
+func (c *Client) paste(text string, blocks ...string) {
+	budget := c.link.MaxMessageBytes() - pasteOverhead(c.session, blocks[0])
 	if budget <= 0 {
 		log.Printf("paste of %d bytes not sent: the session and block IDs leave no room for it", len(text))
 		return
 	}
 	c.assertWin() // typing makes trex's window the session's
 	parts := pasteParts(text, budget)
-	for _, b := range append([]string{block}, c.synced(block)...) {
+	for _, b := range blocks {
 		for _, part := range parts {
 			c.link.Go("block.event", pastePayload(c.session, b, part))
 		}
 	}
-	c.forwarded(block)
+	c.forwarded(blocks[0])
 }
 
 // synced are the panes that also get what is typed or pasted to block: with
 // synchronize-panes, the window's others that show and aren't in a mode, as
 // in tmux.
 func (c *Client) synced(block string) []string {
-	if c.lay == nil || !c.winOpt().Flag("synchronize-panes") {
+	w := c.windowOf(block)
+	if w == nil || !c.windowOpt(w.WindowID).Flag("synchronize-panes") {
 		return nil
 	}
 	var ids []string
-	for _, p := range c.lay.Panes {
+	for _, p := range layout.ComputeWindow(w, c.windowArea(w)).Panes {
 		if p.BlockID != block && c.paneModes[p.BlockID] == nil {
 			ids = append(ids, p.BlockID)
 		}
@@ -489,6 +497,7 @@ func (c *Client) runBinding(src Source, b *command.Binding, k uv.Key) {
 	}
 }
 
+// sendKey types k into the focused pane, through Rex's own bindings.
 func (c *Client) sendKey(k uv.Key) {
 	ev, ok := keys.Translate(k, "press")
 	if !ok {
@@ -504,9 +513,26 @@ func (c *Client) sendKey(k uv.Key) {
 	c.assertWin()
 	c.link.Go("client.key", map[string]any{"session_id": c.session, "key": c.forKitty(block, k, ev)})
 	for _, b := range c.synced(block) {
-		c.link.Go("block.event", inputEvent(c.session, b, "key", c.forKitty(b, k, ev)))
+		c.sendKeyEvent(b, k, ev)
 	}
 	// TODO: with no focused block this opens a window for block "",
 	// which no output matches: harmless, but it drops the echoes owed.
 	c.forwarded(block)
+}
+
+// typeKey types k into block, past Rex's bindings.
+func (c *Client) typeKey(block string, k uv.Key) {
+	ev, ok := keys.Translate(k, "press")
+	if !ok {
+		log.Printf("untranslatable key %q", k.String())
+		return
+	}
+	for _, b := range append([]string{block}, c.synced(block)...) {
+		c.sendKeyEvent(b, k, ev)
+	}
+	c.forwarded(block)
+}
+
+func (c *Client) sendKeyEvent(block string, k uv.Key, ev keys.Event) {
+	c.link.Go("block.event", inputEvent(c.session, block, "key", c.forKitty(block, k, ev)))
 }

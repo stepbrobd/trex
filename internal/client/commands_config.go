@@ -15,6 +15,7 @@ import (
 func init() {
 	commands.Register(command.Spec{Name: "source-file", Alias: "source", Flags: "Fnqvt:", MinArgs: 1, MaxArgs: -1,
 		Usage: "[-Fnqv] [-t target-pane] path ...", Config: true}, cmdSourceFile)
+	bindDefault("prefix", "~", "show-messages", "Show messages")
 	commands.Register(command.Spec{Name: "show-messages", Alias: "showmsgs", Flags: "JTt:", TakesInput: true,
 		Usage: "[-JT] [-t target-client]"}, cmdShowMessages)
 	commands.Register(command.Spec{Name: "show-options", Alias: "show", Flags: "AgHpqst:vw", MaxArgs: 1, TakesInput: true,

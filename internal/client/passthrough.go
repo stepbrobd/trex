@@ -551,6 +551,7 @@ func (c *Client) queueClipboard(block string, data []byte) {
 	if seq == nil {
 		return
 	}
+	c.buffer = string(data)
 	o := &c.oob
 	o.put(outClipboard, seq, o.sent[outClipboard].Add(clipboardInterval))
 	c.dirty = true

@@ -76,6 +76,8 @@ type optState struct {
 	// are prefix's.
 	prefix2     uv.Key
 	prefix2Name string
+	// buffer is tmux's newest paste buffer: what was copied last.
+	buffer string
 	// rep is bind-key -r's repeat (repeat.go).
 	rep repeatState
 	// confMsgs is the config files' errors and skips (config.go), and

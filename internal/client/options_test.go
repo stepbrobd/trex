@@ -388,7 +388,7 @@ func TestSetClipboardOption(t *testing.T) {
 		}
 		s := c.r.(*fakeScreen)
 		mustRun(t, c, "copy-mode")
-		press(c, "k", "V", "y")
+		press(c, "k", "V", "Enter")
 		copied := slices.ContainsFunc(s.sent, func(b []byte) bool { return strings.Contains(string(b), "\x1b]52;") })
 		if copied != tc.copied || c.paneModes["b0"] != nil {
 			t.Errorf("%s: copy mode's copy sent %v (sent %q), mode %v", tc.mode, copied, s.sent, c.paneModes["b0"])

@@ -164,19 +164,18 @@ func TestPrefix2NonLatin(t *testing.T) {
 func TestBindChecks(t *testing.T) {
 	c, _ := testClient(t, "")
 	for line, want := range map[string]string{
-		"bind C-l send-keys C-l":                  "send-keys: only -X and -M are supported",
 		"bind y send -X":                          "send-keys: no command given",
 		"bind y send -X no-such-motion":           "send-keys: unknown copy-mode command: no-such-motion",
 		"bind y send -X -N 0 cursor-up":           "send-keys: repeat count too small",
 		"bind y command-prompt -T nope":           "unknown type: nope",
 		`bind y if -F 1 "if -F 1 'if true next'"`: "if-shell without -F runs a shell command: not supported in trex",
-		`bind y if -F 1 "send-keys x"`:            "if-shell: send-keys: only -X and -M are supported",
+		`bind y if -F 1 "send-keys -X x"`:         "if-shell: send-keys: unknown copy-mode command: x",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)
 		}
 	}
-	if c.binding("prefix", "y") != nil || c.binding("prefix", "C-l") != nil {
+	if c.binding("prefix", "y") != nil {
 		t.Error("a refused bind bound")
 	}
 	// What can work is bound: a template whose command is the answer, a
@@ -190,8 +189,8 @@ func TestBindChecks(t *testing.T) {
 	// The same answer at run time: a list built without Resolve still
 	// meets the check.
 	l, _ := commands.Parse("send-keys -X cursor-up")
-	l[0].Args, _ = l[0].Spec.Parse([]string{"C-l"})
-	if err := c.runList(c.newCtx(SrcKey), l); err == nil || err.Error() != "send-keys: only -X and -M are supported" {
+	l[0].Args, _ = l[0].Spec.Parse([]string{"-X", "x"})
+	if err := c.runList(c.newCtx(SrcKey), l); err == nil || err.Error() != "send-keys: unknown copy-mode command: x" {
 		t.Errorf("run time: %v", err)
 	}
 }

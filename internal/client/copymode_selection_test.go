@@ -30,8 +30,8 @@ func osc52(text string) string {
 	return string(seq)
 }
 
-// The keys select and copy: v and $ select a line's text, y copies it with
-// OSC 52 and leaves; V selects the line with its newline; Enter, C-j and
+// The keys select and copy: Space and $ select a line's text, Enter copies
+// it with OSC 52 and leaves; V selects the line with its newline; C-j and
 // A copy too; Escape clears a selection and stays.
 func TestCopyModeCopyKeys(t *testing.T) {
 	for _, tc := range []struct {
@@ -39,17 +39,17 @@ func TestCopyModeCopyKeys(t *testing.T) {
 		want []string
 		exit bool
 	}{
-		{[]string{"k", "0", "v", "$", "y"}, []string{osc52("line 029")}, true},
+		{[]string{"k", "0", "Space", "$", "Enter"}, []string{osc52("line 029")}, true},
 		{[]string{"k", "V", "Enter"}, []string{osc52("line 029\n")}, true},
 		{[]string{"k", "k", "0", "Space", "j", "l", "C-j"}, []string{osc52("line 028\nli")}, true},
-		{[]string{"k", "0", "v", "l", "A"}, []string{osc52("li")}, true},
+		{[]string{"k", "0", "Space", "l", "A"}, []string{osc52("li")}, true},
 		{[]string{"k", "0", "l", "D"}, []string{osc52("ine 029")}, true},
-		{[]string{"k", "0", "v", "l", "Escape"}, nil, false},
-		{[]string{"k", "0", "v", "l", "M-Escape"}, nil, false}, // two quick Escapes, legacy terminal
+		{[]string{"k", "0", "Space", "l", "Escape"}, nil, false},
+		{[]string{"k", "0", "Space", "l", "M-Escape"}, nil, false}, // two quick Escapes, legacy terminal
 		// A rectangle ending past its last row's end keeps the newline.
-		{[]string{"k", "0", "v", "C-v", "j", "l", "y"}, []string{osc52("li\n$\n")}, true},
+		{[]string{"k", "0", "Space", "C-v", "j", "l", "Enter"}, []string{osc52("li\n$\n")}, true},
 		{[]string{"k", "Enter"}, nil, true}, // no selection, no search: just leaves
-		{[]string{"k", "y"}, nil, true},
+		{[]string{"k", "0", "f", "0", "Space", "t", "9", "Enter"}, []string{osc52("02")}, true},
 	} {
 		c, _ := copyClient(t)
 		press(c, "ctrl+b", "[")
@@ -185,7 +185,7 @@ func TestSetClipboard(t *testing.T) {
 func TestCopyModeCopyRefused(t *testing.T) {
 	old := maxOSCPayload
 	defer func() { maxOSCPayload = old }()
-	for _, k := range []string{"y", "Enter", "C-j", "A", "D", "send-keys -X copy-selection", "send-keys -X copy-line"} {
+	for _, k := range []string{"Enter", "C-j", "A", "D", "send-keys -X copy-selection", "send-keys -X copy-line"} {
 		for _, fail := range []string{"too large", "write"} {
 			maxOSCPayload = old
 			c, _ := copyClient(t)
@@ -194,7 +194,7 @@ func TestCopyModeCopyRefused(t *testing.T) {
 			} else {
 				c.r.(*fakeScreen).sendErr = errors.New("broken pipe")
 			}
-			press(c, "ctrl+b", "[", "k", "k", "0", "v", "j", "$")
+			press(c, "ctrl+b", "[", "k", "k", "0", "Space", "j", "$")
 			m := copyModeOf(t, c, "b0")
 			before, sel, top := m.v.Cursor(), m.v.SelectionPoints(), m.v.Top()
 			want := "clipboard text too large: "
@@ -275,7 +275,7 @@ func TestCopyModeSelectionDrawn(t *testing.T) {
 	// From "line 028"'s 'n' to "line 029"'s 'l', with the match 029 not
 	// selected and the cursor's cell selected.
 	press(c, "P") // the position is drawn in the same style
-	press(c, "k", "0", "l", "l", "v", "j", "0")
+	press(c, "k", "0", "l", "l", "Space", "j", "0")
 	got := strings.Join(selectedCells(t, c), " ")
 	r := c.lay.Panes[0].Rect
 	if r.W < m.grid.sx || r.H < m.grid.sy || m.scratch != nil {
@@ -460,7 +460,7 @@ func TestCopyModeSelectionReflowHighlight(t *testing.T) {
 // refresh-now clears the selection.
 func TestCopyModeSelectionRefresh(t *testing.T) {
 	c, _ := copyClient(t)
-	press(c, "ctrl+b", "[", "k", "v", "k", "r")
+	press(c, "ctrl+b", "[", "k", "Space", "k", "r")
 	if copyModeOf(t, c, "b0").v.HasSelection() {
 		t.Error("refresh-now kept the selection")
 	}
@@ -618,7 +618,7 @@ func TestCopyModeRectangleResize(t *testing.T) {
 		kept       bool
 	}{{12, 5, false}, {20, 4, true}} {
 		c, _ := copyClient(t)
-		press(c, "ctrl+b", "[", "k", "k", "0", "v", "C-v", "j", "l")
+		press(c, "ctrl+b", "[", "k", "k", "0", "Space", "C-v", "j", "l")
 		m := copyModeOf(t, c, "b0")
 		resizePane(t, c, tc.cols, tc.rows)
 		if m.v.HasSelection() != tc.kept {
@@ -656,12 +656,12 @@ func TestCopyModeCopyWideWrap(t *testing.T) {
 // write: nothing panics and the selection stays.
 func TestCopyModeCopyTerminalGone(t *testing.T) {
 	c, _ := copyClient(t)
-	press(c, "ctrl+b", "[", "k", "0", "v", "$")
+	press(c, "ctrl+b", "[", "k", "0", "Space", "$")
 	scr := &failScreen{}
 	c.r = scr
 	m := copyModeOf(t, c, "b0")
 	sel := fmt.Sprint(m.v.SelectionPoints())
-	press(c, "y")
+	press(c, "Enter")
 	if scr.sends != 1 || c.paneModes["b0"] != m || fmt.Sprint(m.v.SelectionPoints()) != sel {
 		t.Errorf("%d sends, mode %v, selection %v (was %s)", scr.sends, c.paneModes["b0"] == m, m.v.SelectionPoints(), sel)
 	}
@@ -676,7 +676,7 @@ func TestCopyModeCopyTerminalGone(t *testing.T) {
 // terminal's restore.
 func TestCopyModeNoCopyAfterCleanup(t *testing.T) {
 	c, _ := copyClient(t)
-	press(c, "ctrl+b", "[", "k", "0", "v", "$")
+	press(c, "ctrl+b", "[", "k", "0", "Space", "$")
 	m := copyModeOf(t, c, "b0")
 	// A list suspended on a prompt, with a copy after it.
 	if err := run(t, c, `command-prompt "send -X cursor-up" ; send-keys -X copy-selection`); err != nil {

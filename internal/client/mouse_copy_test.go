@@ -162,7 +162,7 @@ func TestWheelInKeyboardCopyMode(t *testing.T) {
 
 	wheel(c, 5, 2, true)
 	wheel(c, 5, 2, true)
-	press(c, "k", "C-y", "v")
+	press(c, "k", "C-y", "Space")
 	for range 3 {
 		wheel(c, 5, 2, false)
 	}

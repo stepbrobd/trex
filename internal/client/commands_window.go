@@ -13,8 +13,8 @@ import (
 func init() {
 	commands.Register(command.Spec{Name: "new-window", Alias: "neww", Flags: "c:", MaxArgs: -1, Usage: "[-c start-directory]",
 		ViewChanging: true, Check: checkNoShellCommand("new-window")}, cmdNewWindow)
-	commands.Register(command.Spec{Name: "next-window", Alias: "next", ViewChanging: true}, cmdNextWindow)
-	commands.Register(command.Spec{Name: "previous-window", Alias: "prev", ViewChanging: true}, cmdPreviousWindow)
+	commands.Register(command.Spec{Name: "next-window", Alias: "next", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdNextWindow)
+	commands.Register(command.Spec{Name: "previous-window", Alias: "prev", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdPreviousWindow)
 	commands.Register(command.Spec{Name: "select-window", Alias: "selectw", Flags: "lTt:", Usage: "[-lT] [-t target-window]", ViewChanging: true}, cmdSelectWindow)
 	commands.Register(command.Spec{Name: "last-window", Alias: "last", Flags: "t:", Usage: "[-t target-session]", ViewChanging: true}, cmdLastWindow)
 	commands.Register(command.Spec{Name: "rename-window", Alias: "renamew", Flags: "t:", MinArgs: 1, MaxArgs: 1,
@@ -28,6 +28,9 @@ func init() {
 	bindDefault("prefix", "c", "new-window", "Create a new window")
 	bindDefault("prefix", "n", "next-window", "Select the next window")
 	bindDefault("prefix", "p", "previous-window", "Select the previous window")
+	bindDefault("prefix", "M-n", "next-window -a", "Select the next window with an alert")
+	bindDefault("prefix", "M-p", "previous-window -a", "Select the previous window with an alert")
+	bindDefault("prefix", "'", `command-prompt -p index "select-window -t ':%%'"`, "Prompt for window index to select")
 	bindDefault("prefix", "l", "last-window", "Select the previously current window")
 	for i := range 10 {
 		n := strconv.Itoa(i)
@@ -50,10 +53,39 @@ func cmdNewWindow(x *Ctx, a *command.Args) error {
 }
 
 // cmdNextWindow and cmdPreviousWindow step through the window order from
-// trex's window, wrapping around, as tmux does (selectWindow).
-func cmdNextWindow(x *Ctx, _ *command.Args) error { return x.stepWindow(1) }
+// trex's window, wrapping around, as tmux does (selectWindow); with -a to
+// the first one with a bell.
+func cmdNextWindow(x *Ctx, a *command.Args) error {
+	if a.Has('a') && !x.stepAlert(1) {
+		return errors.New("no next window")
+	} else if a.Has('a') {
+		return nil
+	}
+	return x.stepWindow(1)
+}
 
-func cmdPreviousWindow(x *Ctx, _ *command.Args) error { return x.stepWindow(-1) }
+func cmdPreviousWindow(x *Ctx, a *command.Args) error {
+	if a.Has('a') && !x.stepAlert(-1) {
+		return errors.New("no previous window")
+	} else if a.Has('a') {
+		return nil
+	}
+	return x.stepWindow(-1)
+}
+
+// stepAlert selects the first window with a bell going by step from
+// trex's, and reports whether there is one.
+func (x *Ctx) stepAlert(step int) bool {
+	ws := x.c.view.Windows
+	i := windowIndex(ws, x.c.win)
+	for n := 1; n < len(ws); n++ {
+		if id := ws[wrap(i, n*step, len(ws))].WindowID; x.c.bells[id] {
+			x.selectWindow(id)
+			return true
+		}
+	}
+	return false
+}
 
 // cmdSelectWindow switches to the window -t names. As in tmux, -l
 // switches to the last window instead (-t, if given, must still name a

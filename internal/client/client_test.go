@@ -469,8 +469,10 @@ func TestDefaultBindings(t *testing.T) {
 		"M-1": "select-layout even-horizontal", "M-2": "select-layout even-vertical", "M-3": "select-layout main-horizontal",
 		"M-4": "select-layout main-vertical", "M-5": "select-layout tiled", "M-6": "select-layout main-horizontal-mirrored",
 		"M-7": "select-layout main-vertical-mirrored",
-		"x":   `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`,
-		"&":   `confirm-before -p 'kill-window #W? (y/n)' kill-window`,
+		"M-n": "next-window -a", "M-p": "previous-window -a", "]": "paste-buffer -p", "i": "display-message", "~": "show-messages",
+		"'": `command-prompt -p index "select-window -t ':%%'"`, "T": `command-prompt -I '#T' "select-pane -T '%%'"`,
+		"x": `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`,
+		"&": `confirm-before -p 'kill-window #W? (y/n)' kill-window`,
 	}
 	for i := range 10 {
 		want[strconv.Itoa(i)] = "select-window -t :=" + strconv.Itoa(i)

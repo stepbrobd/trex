@@ -734,7 +734,6 @@ bind g command-prompt 'display ${HOME}/%%'
 	want := []string{
 		"~/.tmux.conf:1: new-window: trex runs no command given to it",
 		"~/.tmux.conf:2: split-window: trex runs no command given to it",
-		"~/.tmux.conf:3: send-keys: only -X and -M are supported",
 		"~/.tmux.conf:4: send-keys -X pipe: not supported in trex",
 		"~/.tmux.conf:6: source-file -F: not supported in trex",
 		"~/.tmux.conf:7: resize-pane -T: not supported in trex",
@@ -790,8 +789,7 @@ func TestAssignmentsRunTime(t *testing.T) {
 }
 
 // Small things: /dev/null reads as empty; a missing file from the prompt is
-// recorded; a long message keeps the notice; send-keys with keys is a skip,
-// worded the same in a file and in a binding; a quoted CR LF is LF.
+// recorded; a long message keeps the notice; a quoted CR LF is LF.
 func TestConfigSmallThings(t *testing.T) {
 	c, _ := testClient(t, "")
 	cfg, err := LoadConfig([]ConfigPath{{Path: os.DevNull, Required: true}})
@@ -810,7 +808,7 @@ func TestConfigSmallThings(t *testing.T) {
 
 	home := configHome(t, map[string]string{
 		"e.conf":     "nosuchcommand\n",
-		".tmux.conf": "send-keys q\nbind x send-keys q\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
+		".tmux.conf": "bind y if -F 1 { split-window q }\nbind x split-window q\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
 	})
 	t.Chdir(home)
 	long := strings.Repeat("r", 600)
@@ -822,8 +820,8 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 	c2, _ := configClient(t, Options{}, defaultPaths(home)...)
 	if got := msgTexts(c2, true); !slices.Equal(got, []string{
-		"~/.tmux.conf:1: send-keys: only -X and -M are supported",
-		"~/.tmux.conf:2: send-keys: only -X and -M are supported",
+		"~/.tmux.conf:1: if-shell: split-window: trex runs no command given to it",
+		"~/.tmux.conf:2: split-window: trex runs no command given to it",
 	}) {
 		t.Errorf("skips %q", got)
 	}

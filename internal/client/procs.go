@@ -82,11 +82,30 @@ func (c *Client) windowLabel(w *rex.Window) string {
 }
 
 // focusedBlock returns w's focused block, or nil.
-func focusedBlock(w *rex.Window) *rex.Block {
+func focusedBlock(w *rex.Window) *rex.Block { return findBlock(w, w.FocusedBlockID) }
+
+// blockOf is the block with id in the view, or nil.
+func (c *Client) blockOf(id string) *rex.Block {
+	if w := c.windowOf(id); w != nil {
+		return findBlock(w, id)
+	}
+	return nil
+}
+
+// isDefaultBlockLabel reports whether nobody named b: its label is its
+// flavor's last part, as a new block's, or "Block " and the end of its ID,
+// as one reset.
+func isDefaultBlockLabel(b *rex.Block) bool {
+	id := b.BlockID
+	return b.Label == "" || b.Label == b.Flavor[strings.LastIndexByte(b.Flavor, '.')+1:] ||
+		b.Label == "Block "+id[max(len(id)-8, 0):]
+}
+
+func findBlock(w *rex.Window, id string) *rex.Block {
 	for li := range w.Layers {
 		bs := w.Layers[li].Blocks
 		for bi := range bs {
-			if bs[bi].BlockID == w.FocusedBlockID {
+			if bs[bi].BlockID == id {
 				return &bs[bi]
 			}
 		}

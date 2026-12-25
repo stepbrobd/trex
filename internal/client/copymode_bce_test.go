@@ -65,12 +65,12 @@ func TestCopyModeBackgroundOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.found = m.v.Cursor().X
-		press(c, "Escape", "g", "0", "v", "j", "j", "$")
+		press(c, "Escape", "g", "0", "Space", "j", "j", "$")
 		res.rows, _ = paneRows(t, c)
 		if res.copy, err = c.frame(); err != nil {
 			t.Fatal(err)
 		}
-		press(c, "y")
+		press(c, "Enter")
 		res.sent = sent(c)
 		return res
 	}

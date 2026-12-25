@@ -821,6 +821,9 @@ func (f format) paneVar(name string) (string, bool) {
 		}
 		return "", true
 	case "pane_title":
+		if b := c.blockOf(block); b != nil && !isDefaultBlockLabel(b) {
+			return c.shownName(b.Label), true
+		}
 		if p != nil {
 			if t, err := p.Term.Title(); err == nil {
 				return c.shownName(render.TitleText(t)), true
@@ -834,6 +837,11 @@ func (f format) paneVar(name string) (string, bool) {
 			return "", true
 		}
 		return boolString(c.paneModes[block] != nil), true
+	case "copy_cursor_word":
+		if m, ok := c.paneModes[block].(*copyMode); ok && !m.closed {
+			return m.v.WordAtCursor(), true
+		}
+		return "", true
 	case "pane_floating_flag":
 		if block == "" {
 			return "", true

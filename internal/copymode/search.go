@@ -488,7 +488,8 @@ func (s *Search) Clear() { s.Marking = false }
 var clears = map[string]bool{
 	"back-to-indentation": true, "cancel": true, "clear-selection": true, "scroll-middle": true,
 	"page-down-and-cancel": true, "halfpage-down-and-cancel": true, "scroll-down-and-cancel": true,
-	"begin-selection": true, "select-line": true, "rectangle-on": true, "rectangle-off": true, "rectangle-toggle": true,
+	"begin-selection": true, "select-line": true, "select-word": true, "rectangle-on": true, "rectangle-off": true, "rectangle-toggle": true,
+	"next-matching-bracket": true, "previous-matching-bracket": true,
 	"copy-selection": true, "copy-selection-and-cancel": true, "copy-pipe": true, "copy-pipe-and-cancel": true,
 	"append-selection": true, "append-selection-and-cancel": true,
 	"copy-line": true, "copy-line-and-cancel": true, "copy-pipe-line": true, "copy-pipe-line-and-cancel": true,
