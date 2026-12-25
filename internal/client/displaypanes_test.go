@@ -31,11 +31,11 @@ func dpRows(t *testing.T, c *Client) []string {
 		for x := range f.W {
 			cell := f.At(x, y)
 			switch {
-			case cell.Style.Bg == displayPanesActive:
+			case cell.Style.Bg == theme("red"):
 				b.WriteByte('@')
-			case cell.Style.Bg == displayPanesOther:
+			case cell.Style.Bg == theme("blue"):
 				b.WriteByte('#')
-			case (cell.Style.Fg == displayPanesActive || cell.Style.Fg == displayPanesOther) && cell.Text != "":
+			case (cell.Style.Fg == theme("red") || cell.Style.Fg == theme("blue")) && cell.Text != "":
 				b.WriteString(cell.Text)
 			default:
 				b.WriteByte(' ')
@@ -153,13 +153,13 @@ func TestDisplayPanesLetters(t *testing.T) {
 		{BlockID: "x", Rect: layout.Rect{X: 0, Y: 0, W: 20, H: 8}},
 		{BlockID: "y", Rect: layout.Rect{X: 0, Y: 9, W: 10, H: 7}},
 	}}
-	drawPaneNumber(f, lay, 0, 10, displayPanesOther)
-	drawPaneNumber(f, lay, 1, 35, displayPanesOther)
+	drawPaneNumber(f, lay, 0, 10, theme("blue"))
+	drawPaneNumber(f, lay, 1, 35, theme("blue"))
 	var rows []string
 	for y := range f.H {
 		var b strings.Builder
 		for x := range f.W {
-			if cell := f.At(x, y); cell.Style.Bg == displayPanesOther {
+			if cell := f.At(x, y); cell.Style.Bg == theme("blue") {
 				b.WriteByte('#')
 			} else {
 				b.WriteString(cell.Text)
@@ -211,8 +211,8 @@ func TestDisplayPanesFloating(t *testing.T) {
 	for y := range f.H {
 		for x := range f.W {
 			cell := f.At(x, y)
-			if cell.Style.Bg != displayPanesActive && cell.Style.Bg != displayPanesOther &&
-				cell.Style.Fg != displayPanesActive && cell.Style.Fg != displayPanesOther {
+			if cell.Style.Bg != theme("red") && cell.Style.Bg != theme("blue") &&
+				cell.Style.Fg != theme("red") && cell.Style.Fg != theme("blue") {
 				continue
 			}
 			top := c.lay.Top(x, y)

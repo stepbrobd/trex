@@ -128,7 +128,13 @@ func barRow(f *render.Frame, y int) []string {
 	var out []string
 	for x := range f.W {
 		if c := f.At(x, y); c.Width != 0 {
-			out = append(out, barCell(c.Text, styleName(c.Style)))
+			st := c.Style
+			for _, col := range []*render.Color{&st.Fg, &st.Bg} {
+				if col.Kind == render.ColorTheme {
+					*col = f.Theme[col.V]
+				}
+			}
+			out = append(out, barCell(c.Text, styleName(st)))
 		}
 	}
 	return out

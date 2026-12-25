@@ -1,6 +1,7 @@
 package client
 
 import (
+	"image/color"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,7 +16,8 @@ import (
 func pal(n uint32) render.Color { return render.Color{Kind: render.ColorPalette, V: n} }
 
 func theme(name string) render.Color {
-	return render.Color{Kind: render.ColorRGB, V: themeColours["theme"+name]}
+	col, _ := render.ParseColor("theme" + name)
+	return col
 }
 
 // status-bg and status-fg, unless default, win over status-style's
@@ -49,6 +51,28 @@ func TestStatusStyleInterplay(t *testing.T) {
 	if c.statusStyle() != statusDefault {
 		t.Errorf("all unset: %+v", c.statusStyle())
 	}
+}
+
+// The theme's colours are the dark-theme-* options', or light-theme-*'s on a
+// terminal that says it is light, or the terminal's own.
+func TestTheme(t *testing.T) {
+	c, _ := testClient(t, "")
+	rgb := func(v uint32) render.Color { return render.Color{Kind: render.ColorRGB, V: v} }
+	check := func(what string, black, green render.Color) {
+		t.Helper()
+		if c.theme[0] != black || c.theme[4] != green {
+			t.Errorf("%s: %+v", what, c.theme)
+		}
+	}
+	check("default", rgb(0x0d0d0d), rgb(0x9acd32))
+	mustRun(t, c, "set -s dark-theme-black '#2e3440'")
+	check("dark-theme-black", rgb(0x2e3440), rgb(0x9acd32))
+	c.handleInput(uv.BackgroundColorEvent{Color: color.White})
+	check("a light background", rgb(0x1a1a1a), rgb(0x2e8b57))
+	mustRun(t, c, "set -s theme dark")
+	check("theme dark", rgb(0x2e3440), rgb(0x9acd32))
+	mustRun(t, c, "set -s theme terminal")
+	check("theme terminal", pal(0), pal(2))
 }
 
 // status off gives the panes the status row; a message and the prompt
@@ -154,9 +178,7 @@ func TestStatusRowMouse(t *testing.T) {
 // line from a config file.
 func TestStatusOptionsSkipped(t *testing.T) {
 	want := map[string]string{
-		"set -g status-bg SlateBlue":           "status-bg: unknown colour SlateBlue",
-		"set -g status-style bg=orange,fg=red": "status-style: unknown colour orange",
-		"set -g status 2":                      "status 2: only one status line",
+		"set -g status 2": "status 2: only one status line",
 	}
 	c, _ := testClient(t, "")
 	for line, msg := range want {
@@ -187,7 +209,7 @@ func TestParseStyle(t *testing.T) {
 			t.Errorf("%q: %+v, %v; want %+v", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"bg=red,align=left", "bg=red,#{session_name}", "bg=#fff", "fg=colour256", "bg=orange,bold", "bg=bright-red"} {
+	for _, in := range []string{"bg=red,align=left", "bg=red,#{session_name}", "bg=#fff", "fg=colour256", "bg=notacolour,bold", "bg=bright-red"} {
 		if got, ok := parseStyle(in); ok {
 			t.Errorf("%q: %+v", in, got)
 		}

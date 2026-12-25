@@ -746,6 +746,11 @@ func (f format) sessionVar(name string) (string, bool) {
 	switch name {
 	case "client_tty":
 		return c.opts.tty, true
+	case "client_colours":
+		if c.opts.Truecolor {
+			return "16777216", true
+		}
+		return "256", true
 	case "client_width":
 		return strconv.Itoa(c.w), true
 	case "client_height":

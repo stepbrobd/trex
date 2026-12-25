@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"log"
+	"strings"
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -232,6 +233,10 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		// TODO: tiled panes' status lines (floatctl.go).
 		if v := c.winOpt().String(name); v == "top" || v == "bottom" {
 			c.skip(x, "pane-border-status "+v+": floating panes only")
+		}
+	default:
+		if name == "theme" || strings.Contains(name, "-theme-") {
+			c.setTheme()
 		}
 	}
 }

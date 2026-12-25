@@ -10,12 +10,13 @@ const (
 	ColorDefault ColorKind = iota
 	ColorPalette
 	ColorRGB
+	ColorTheme // drawn as the frame's Theme has it
 )
 
 // Color is a cell color.
 type Color struct {
 	Kind ColorKind
-	V    uint32 // palette index, or 0xRRGGBB
+	V    uint32 // palette index, 0xRRGGBB, or index in ThemeColors
 }
 
 // Attr is a set of text attributes.
@@ -87,6 +88,7 @@ type Frame struct {
 	W, H   int
 	Cells  []Cell
 	Cursor Cursor
+	Theme  Theme
 }
 
 // Clear makes every cell of f blank and hides its cursor, as NewFrame

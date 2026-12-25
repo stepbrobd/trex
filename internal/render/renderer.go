@@ -46,6 +46,7 @@ type Renderer struct {
 	curX, curY int
 	style      Style
 	styleKnown bool
+	theme      Theme // the frame's
 	link       *Link
 	shown      bool
 	shownKnown bool
@@ -73,8 +74,9 @@ func (r *Renderer) Enter() error {
 	// kitty keyboard (disambiguate escape codes, 1, and report alternate
 	// keys, 4: a shifted key under ctrl or alt comes with the character
 	// shift types, so keys.Translate can send it as a legacy terminal
-	// would), clear
-	_, err := io.WriteString(r.out, "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[>5u\x1b[H\x1b[2J")
+	// would), clear, then what tells light from dark: the background, and
+	// the colour scheme now and as it changes, whose answer comes last
+	_, err := io.WriteString(r.out, "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[>5u\x1b[H\x1b[2J\x1b]11;?\x1b\\\x1b[?2031h\x1b[?996n")
 	if r.Mouse && err == nil {
 		r.mouseEver = true
 		_, err = io.WriteString(r.out, mouseOn)
@@ -135,7 +137,7 @@ func (r *Renderer) Leave() error {
 	if r.Mouse || r.mouseEver {
 		seq += mouseOff
 	}
-	_, err := io.WriteString(r.out, seq+"\x1b[<u\x1b[?1004l\x1b[?2004l\x1b[?7h\x1b[0m\x1b[0 q\x1b[?25h\x1b[?1049l")
+	_, err := io.WriteString(r.out, seq+"\x1b[?2031l\x1b[<u\x1b[?1004l\x1b[?2004l\x1b[?7h\x1b[0m\x1b[0 q\x1b[?25h\x1b[?1049l")
 	return err
 }
 
@@ -235,7 +237,8 @@ func OSC52(sel string, data []byte) ([]byte, error) {
 func (r *Renderer) Draw(f *Frame) error {
 	b := &r.buf
 	b.Reset()
-	full := r.prev == nil || r.prev.W != f.W || r.prev.H != f.H
+	full := r.prev == nil || r.prev.W != f.W || r.prev.H != f.H || r.prev.Theme != f.Theme
+	r.theme = f.Theme
 	if full {
 		b.WriteString(linkClose + "\x1b[0m\x1b[H\x1b[2J")
 		r.styleKnown = true
@@ -760,6 +763,9 @@ func (r *Renderer) setStyle(s Style) {
 
 func (r *Renderer) writeColor(c Color, base, bright int, ext string) {
 	b := &r.buf
+	if c.Kind == ColorTheme {
+		c = r.theme[c.V]
+	}
 	switch c.Kind {
 	case ColorPalette:
 		switch {

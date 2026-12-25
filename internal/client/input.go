@@ -206,6 +206,9 @@ func (c *Client) takeInput(ev uv.Event) {
 		c.quit = errDetached
 		return
 	}
+	if c.themeEvent(ev) {
+		return
+	}
 	if me, ok := ev.(uv.MouseEvent); ok {
 		// With the mouse off, a report still on its way (sent before the
 		// terminal took the change) is dropped: never typed, never a key.

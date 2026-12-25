@@ -63,9 +63,6 @@ func cmdSetOption(x *Ctx, a *command.Args) error {
 			x.reportSkip(r.Def.Name + ": no effect in Trex")
 		}
 	case r.Changed && r.Def.Class == options.Supported:
-		if col := undrawable(r.Def.Type, value); col != "" {
-			x.c.skip(x, r.Def.Name+": unknown colour "+col)
-		}
 		x.c.optionChanged(x, r.Def.Name)
 	case r.Changed && r.Def.Class == options.User:
 		x.c.dirty = true // a style's format may read it (liveStatusStyle)
@@ -109,7 +106,7 @@ func checkSetOption(a *command.Args) error {
 		return err
 	}
 	if d, err := options.Lookup(name); err == nil && d.Type == options.Style && !strings.Contains(value, "#{") {
-		if _, ok := parseStyle(value); !ok && undrawable(d.Type, value) == "" {
+		if _, ok := parseStyle(value); !ok {
 			return fmt.Errorf("invalid style: %s", value)
 		}
 	}

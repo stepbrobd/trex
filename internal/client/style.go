@@ -1,10 +1,10 @@
 package client
 
 import (
-	"strconv"
 	"strings"
 
-	"ysun.co/trex/internal/options"
+	uv "github.com/charmbracelet/ultraviolet"
+
 	"ysun.co/trex/internal/render"
 )
 
@@ -30,29 +30,82 @@ func (s cellStyle) over(st render.Style) render.Style {
 	return st
 }
 
-// style is a style option as drawn now, its formats expanded for the
-// focused pane; the terminal's colours if it makes no style. Only a value
-// with a #{ has formats, as in tmux (bg=#D70000 stays a colour).
+// style is a style option as drawn now, the terminal's colours if it makes
+// no style.
 //
 // TODO: tmux expands pane-border-style for each pane.
 func (c *Client) style(name string) cellStyle {
+	s, _ := parseStyle(c.expanded(name))
+	return s
+}
+
+// colour is a colour option as drawn now, the terminal's if it makes none.
+func (c *Client) colour(name string) render.Color {
+	col, _ := render.ParseColor(c.expanded(name))
+	return col
+}
+
+// expanded is an option's value with its formats expanded for the focused
+// pane. Only a value with a #{ has formats, as in tmux (bg=#D70000 stays a
+// colour).
+func (c *Client) expanded(name string) string {
 	v := c.winOpt().String(name)
 	if strings.Contains(v, "#{") {
 		v = c.newFormat(c.focused()).expand(v)
 	}
-	s, _ := parseStyle(v)
-	return s
+	return v
+}
+
+// setTheme sets the colours the theme's names are drawn in: the terminal's
+// own with the theme option at terminal, else what the dark-theme-* options
+// say, or light-theme-* on a light one.
+func (c *Client) setTheme() {
+	mode := c.opt.String("theme")
+	prefix := "dark-theme-"
+	if mode == "light" || mode == "detect" && c.light {
+		prefix = "light-theme-"
+	}
+	c.theme = render.Theme{}
+	for i, col := range render.ThemeColors {
+		if mode == "terminal" {
+			c.theme[i] = render.Color{Kind: render.ColorPalette, V: col.Palette}
+		} else if v := c.colour(prefix + col.Name); v.Kind != render.ColorTheme {
+			c.theme[i] = v
+		}
+	}
+	c.dirty = true
+}
+
+// themeEvent takes the outer terminal's answers about its colours
+// (render.Renderer.Enter asks). A light background is one tmux calls light.
+func (c *Client) themeEvent(ev uv.Event) bool {
+	light := false
+	switch e := ev.(type) {
+	case uv.LightColorSchemeEvent:
+		light = true
+	case uv.DarkColorSchemeEvent:
+	case uv.BackgroundColorEvent:
+		r, g, b, _ := e.RGBA()
+		light = r>>8+g>>8+b>>8 > 382
+	default:
+		return false
+	}
+	if light != c.light {
+		c.light = light
+		c.setTheme()
+	}
+	return true
 }
 
 // parseStyle reads a tmux style: fg=, bg= and attributes, separated by
 // commas or spaces, with "default" for the terminal's colours; ok is false,
-// and the style the default one, for one with a word tmux doesn't have or a
-// colour trex can't draw.
+// and the style the default one, for one with a word or a colour tmux
+// doesn't have.
 func parseStyle(v string) (s cellStyle, ok bool) {
 	for tok := range strings.FieldsFuncSeq(v, func(r rune) bool { return r == ',' || r == ' ' }) {
 		tok = strings.ToLower(tok)
 		if fill, isFill := strings.CutPrefix(tok, "fill="); isFill {
-			col, ok := parseColour(fill)
+			col, ok := render.ParseColor(fill)
 			if !ok {
 				return cellStyle{}, false
 			}
@@ -74,7 +127,7 @@ func parseStyle(v string) (s cellStyle, ok bool) {
 func styleWord(st *render.Style, word string) bool {
 	k, v, isKV := strings.Cut(word, "=")
 	if k == "fg" || k == "bg" {
-		col, ok := parseColour(v)
+		col, ok := render.ParseColor(v)
 		if ok && k == "fg" {
 			st.Fg = col
 		} else if ok {
@@ -112,59 +165,4 @@ var styleAttrs = map[string]render.Attr{
 	"italics": render.AttrItalic, "underscore": render.AttrUnderline, "blink": render.AttrBlink,
 	"reverse": render.AttrInverse, "hidden": render.AttrInvisible, "strikethrough": render.AttrStrike,
 	"overline": render.AttrOverline,
-}
-
-// paletteColours are tmux's colour names, by palette entry.
-var paletteColours = map[string]uint32{
-	"black": 0, "red": 1, "green": 2, "yellow": 3, "blue": 4, "magenta": 5, "cyan": 6, "white": 7,
-	"brightblack": 8, "brightred": 9, "brightgreen": 10, "brightyellow": 11,
-	"brightblue": 12, "brightmagenta": 13, "brightcyan": 14, "brightwhite": 15,
-}
-
-// themeColours are what tmux draws its theme's names in by default, on a
-// terminal that isn't light (measured).
-var themeColours = map[string]uint32{
-	"themeblack": 0x0d0d0d, "themered": 0xcd5c5c, "themegreen": 0x9acd32, "themeyellow": 0xb8860b, "themeblue": 0x6ca6cd,
-	"thememagenta": 0x9370db, "themecyan": 0x5f9ea0, "themewhite": 0xe5e5e5, "themelightgrey": 0xb3b3b3, "themedarkgrey": 0x262626,
-}
-
-// parseColour reads a colour as tmux's styles name them: default (and
-// terminal), paletteColours, themeColours, colour0 to colour255, or #rrggbb. Other names
-// (X11's) trex can't draw: ok is false.
-func parseColour(s string) (col render.Color, ok bool) {
-	s = strings.ToLower(s)
-	if n, ok := paletteColours[s]; ok {
-		return render.Color{Kind: render.ColorPalette, V: n}, true
-	}
-	if v, ok := themeColours[s]; ok {
-		return render.Color{Kind: render.ColorRGB, V: v}, true
-	}
-	if hex, ok := strings.CutPrefix(s, "#"); ok {
-		v, err := strconv.ParseUint(hex, 16, 24)
-		return render.Color{Kind: render.ColorRGB, V: uint32(v)}, err == nil && len(hex) == 6
-	}
-	if n, ok := strings.CutPrefix(strings.Replace(s, "color", "colour", 1), "colour"); ok {
-		v, err := strconv.ParseUint(n, 10, 8)
-		return render.Color{Kind: render.ColorPalette, V: uint32(v)}, err == nil
-	}
-	return render.Color{}, s == "default" || s == "terminal"
-}
-
-// undrawable is the colour in an option's value that tmux may know and trex
-// doesn't (parseColour), "" for none.
-func undrawable(t options.Type, value string) string {
-	switch t {
-	case options.Colour:
-		value = "fg=" + value
-	case options.Style:
-	default:
-		return ""
-	}
-	for w := range strings.FieldsFuncSeq(value, func(r rune) bool { return r == ',' || r == ' ' }) {
-		k, v, _ := strings.Cut(w, "=")
-		if _, ok := parseColour(v); !ok && (k == "fg" || k == "bg" || k == "fill") && options.IsColour(v) {
-			return v
-		}
-	}
-	return ""
 }

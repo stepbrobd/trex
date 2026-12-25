@@ -365,24 +365,18 @@ func TestArrayElements(t *testing.T) {
 }
 
 func TestColours(t *testing.T) {
-	// The man page's forms, and names of letters, digits and spaces,
-	// which aren't verified.
-	for _, s := range []string{"#ff0000", "#FF0000", "colour255", "Colour1", "red", "RED", "brightRed",
-		"default", "terminal", "orange", "light grey", "aliceblue", "notacolour"} {
-		if !IsColour(s) {
-			t.Errorf("%q isn't a colour", s)
-		}
-	}
-	for _, s := range []string{"#fff", "#ff00001", "bright-red", "-1", "x!", ""} {
-		if IsColour(s) {
-			t.Errorf("%q is a colour", s)
-		}
-	}
 	v := New()
 	if _, err := v.Set("display-panes-colour", "bright-red", true, Flags{}); err == nil || err.Error() != "invalid colour: bright-red" {
 		t.Errorf("display-panes-colour bright-red: %v", err)
 	}
+	if _, err := v.Set("display-panes-colour", "notacolour", true, Flags{}); err == nil {
+		t.Error("display-panes-colour notacolour: taken")
+	}
 	mustSet(t, v, "display-panes-colour", "", Flags{})
+	mustSet(t, v, "display-panes-color", "SlateBlue", Flags{})
+	if s := v.String("display-panes-colour"); s != "SlateBlue" {
+		t.Errorf("display-panes-color: %q", s)
+	}
 	mustSet(t, v, "display-panes-colour", "#{?client_colours,red,blue}", Flags{})
 	if _, err := v.Set("pane-colours[0]", "", true, Flags{}); err == nil || err.Error() != "bad colour: " {
 		t.Errorf("pane-colours[0] '': %v", err)

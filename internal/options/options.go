@@ -15,13 +15,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/render"
 )
 
 // Type is an option's type, which says what values it takes.
@@ -33,7 +33,7 @@ const (
 	Number             // a decimal number between Min and Max
 	Choice             // one of Choices; no value toggles the first two
 	Key                // a key name, or None
-	Colour             // a colour (IsColour, or a format for most); no effect
+	Colour             // a colour (render.ParseColor), or a format for most
 	Style              // a style: trex takes any value (no effect)
 )
 
@@ -100,6 +100,7 @@ func init() {
 		}
 		defs = append(defs, &d)
 		byName[d.Name] = &d
+		byName[strings.Replace(d.Name, "colour", "color", 1)] = &d // as tmux does
 	}
 	slices.SortFunc(defs, func(a, b *Def) int { return strings.Compare(a.Name, b.Name) })
 	for name := range trexOptions {
@@ -468,7 +469,7 @@ func check(d *Def, value string) (string, error) {
 		// A format is judged when used, as tmux does (measured), but for
 		// the options tmux words "bad colour" (status-bg, status-fg,
 		// pane-colours), which refuse one (tmux 3.8, measured).
-		if value == "" && d.EmptyOK || IsColour(value) || strings.Contains(value, "#{") && d.ColourMsg != "bad colour" {
+		if value == "" && d.EmptyOK || isColour(value) || strings.Contains(value, "#{") && d.ColourMsg != "bad colour" {
 			return value, nil
 		}
 		return "", fmt.Errorf("%s: %s", d.ColourMsg, value)
@@ -565,24 +566,9 @@ func (v *Values) IsSet(name string) bool {
 	return scalar || array
 }
 
-// colourForm is the colours tmux's man page documents (tmux(1), STYLES,
-// fg=colour): black, red, green, yellow, blue, magenta, cyan, white;
-// their bright variants (brightred...); colour0 to colour255; default;
-// terminal; or a hexadecimal RGB string such as #ffffff.
-var colourForm = regexp.MustCompile(`^(?i:default|terminal|(bright)?(black|red|green|yellow|blue|magenta|cyan|white)|colour([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])|#[0-9a-f]{6})$`)
-
-// colourName is what an X11-style colour name is made of.
-var colourName = regexp.MustCompile(`^[A-Za-z0-9 ]+$`)
-
-// IsColour reports whether trex takes s as a colour: a form tmux's man
-// page documents (colourForm), or anything else made only of letters,
-// digits and spaces, as an X11 colour name is (orange, light grey).
-// Named colours are not verified: tmux takes many more names than its
-// man page lists, trex has no list of them it may use, and no colour
-// option does anything in trex, so a misspelt name is kept rather than
-// refused. Punctuation (bright-red, #fff) is refused, as tmux does.
-func IsColour(s string) bool {
-	return colourForm.MatchString(s) || colourName.MatchString(s)
+func isColour(s string) bool {
+	_, ok := render.ParseColor(s)
+	return ok
 }
 
 // Elem is an array option's element.

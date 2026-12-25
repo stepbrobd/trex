@@ -90,10 +90,10 @@ func (x *Ctx) takes() bool {
 // status-fg, unless default, over it, whichever was set last (measured).
 func (c *Client) statusStyle() render.Style {
 	st := c.style("status-style").Style
-	if col, ok := parseColour(c.opt.String("status-bg")); ok && col.Kind != render.ColorDefault {
+	if col := c.colour("status-bg"); col.Kind != render.ColorDefault {
 		st.Bg = col
 	}
-	if col, ok := parseColour(c.opt.String("status-fg")); ok && col.Kind != render.ColorDefault {
+	if col := c.colour("status-fg"); col.Kind != render.ColorDefault {
 		st.Fg = col
 	}
 	return st

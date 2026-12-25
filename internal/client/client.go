@@ -334,6 +334,8 @@ type Client struct {
 	chunkCh  chan chunk
 	inputCh  chan uv.Event
 	input    inputState // parses inputCh's raw bytes (input.go)
+	light    bool       // the outer terminal said it is light (themeEvent)
+	theme    render.Theme
 	mouse    mouseState // the mouse's gesture, and the status line's last frame (mouse.go)
 	clicks   clickCount // the presses of a double or triple click so far (click.go)
 	// holding is the list, and its command, that the call whose then is
@@ -414,6 +416,7 @@ func newClient(opts Options) (*Client, error) {
 	}
 	c.opt, c.windowOpts = options.New(), map[string]*options.Values{}
 	c.loadPrefixes()
+	c.setTheme()
 	c.runStartupConfig(opts.Config)
 	c.mouseReporting = c.opt.Flag("mouse")
 	c.input.p.Mouse = c.mouseReporting

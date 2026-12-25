@@ -18,6 +18,7 @@ tmux (ISC License)
     internal/copymode/selection.go
     internal/layout/arrange.go
     internal/lineedit/lineedit.go
+    internal/render/colour.go
   The tables in internal/command/tmux_commands.go and
   internal/options/tmux_options.go are data read from a running tmux's
   own output and its manual, not from its source.

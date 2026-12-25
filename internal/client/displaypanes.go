@@ -77,13 +77,6 @@ var digitGlyphs = [10][5]string{
 	{"#####", "#   #", "#####", "    #", "#####"},
 }
 
-// Display-panes' default colours (tmux's themered and themeblue), for a
-// colour option trex can't draw.
-var (
-	displayPanesActive = render.Color{Kind: render.ColorRGB, V: themeColours["themered"]}
-	displayPanesOther  = render.Color{Kind: render.ColorRGB, V: themeColours["themeblue"]}
-)
-
 // maxDisplayPanesDelay is the largest -d tmux 3.8 takes, as far as
 // measured: a larger one is "delay too large".
 const maxDisplayPanesDelay = 2147483647
@@ -284,8 +277,8 @@ func (o *DisplayPanes) Draw(c *Client, f *render.Frame) error {
 	// TODO: tmux 3.8 also draws every pane of a zoomed window.
 	order := paneOrder(win)
 	nums := c.paneNumbers()
-	active := optColour(c, "display-panes-active-colour", displayPanesActive)
-	other := optColour(c, "display-panes-colour", displayPanesOther)
+	active := c.colour("display-panes-active-colour")
+	other := c.colour("display-panes-colour")
 	for i := range c.lay.Panes {
 		lp := &c.lay.Panes[i]
 		pos := slices.Index(order, lp.BlockID)
@@ -299,15 +292,6 @@ func (o *DisplayPanes) Draw(c *Client, f *render.Frame) error {
 		drawPaneNumber(f, c.lay, i, nums.shown(pos), col)
 	}
 	return nil
-}
-
-// optColour is a colour option's colour, or dflt for one trex can't draw
-// (a format, an X11 name, empty).
-func optColour(c *Client, name string, dflt render.Color) render.Color {
-	if col, ok := parseColour(c.opt.String(name)); ok {
-		return col
-	}
-	return dflt
 }
 
 // drawPaneNumber draws pane i of lay's number n and size in col (see

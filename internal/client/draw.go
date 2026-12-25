@@ -73,6 +73,7 @@ func (c *Client) frame() (*render.Frame, error) {
 	} else {
 		f = render.NewFrame(c.w, c.h)
 	}
+	f.Theme = c.theme
 	win := c.activeWindow()
 	var cursor render.Cursor
 	c.focusWarn = focusShown
