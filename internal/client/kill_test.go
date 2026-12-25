@@ -354,7 +354,7 @@ func TestPrefixXFloating(t *testing.T) {
 			}
 		}
 	}, "")
-	n := c.expandFormats("#P", blkA)
+	n := c.expandText("#P", blkA)
 	if n == "" || n == "0" {
 		t.Fatalf("#P of the float: %q", n)
 	}

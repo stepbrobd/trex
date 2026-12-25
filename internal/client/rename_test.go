@@ -118,9 +118,9 @@ func TestRenameWindowNoWindow(t *testing.T) {
 	}
 }
 
-// expandFormats expands #S, #W, #I, #P and ## for a pane, in one pass,
-// and leaves any other # sequence; for a pane not in the view only #S.
-func TestExpandFormats(t *testing.T) {
+// expandText expands formats for a pane, its window or, for a pane not in
+// the view, the current one.
+func TestExpandText(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	for _, tc := range []struct{ s, block, want string }{
 		{"#S:#I:#W.#P", "b0", "work:0:one.0"},
@@ -129,26 +129,26 @@ func TestExpandFormats(t *testing.T) {
 		{"##", "b0", "#"},
 		{"###W", "b0", "#one"},
 		{"##W", "b0", "#W"},
-		{"#{window_name} #x #w #", "b0", "#{window_name} #x #w #"},
-		{"%% %1 #W%%", "b0", "%% %1 one%%"},
+		{"#{window_name} #x #w #", "b0", "one #x #w #"},
+		{"%% %1 #W%%", "b0", "% %1 one%"},
 		{"no formats", "b0", "no formats"},
-		{"#S|#W|#I|#P|##", "gone", "work||||#"},
-		{"#S|#W|#I|#P", "", "work|||"},
+		{"#S|#W|#I|#P|##", "gone", "work|one|0||#"},
+		{"#S|#W|#I|#P", "", "work|one|0|"},
 	} {
-		if got := c.expandFormats(tc.s, tc.block); got != tc.want {
-			t.Errorf("expandFormats(%q, %s) = %q, want %q", tc.s, tc.block, got, tc.want)
+		if got := c.expandText(tc.s, tc.block); got != tc.want {
+			t.Errorf("expandText(%q, %s) = %q, want %q", tc.s, tc.block, got, tc.want)
 		}
 	}
 	// A block in a window's blocks that its layout doesn't place has no
 	// pane index.
 	c.view.Windows[0].Layers[0].Blocks = append(c.view.Windows[0].Layers[0].Blocks, rex.Block{BlockID: "b9"})
-	if got := c.expandFormats("#I.#P", "b9"); got != "0." {
+	if got := c.expandText("#I.#P", "b9"); got != "0." {
 		t.Errorf("unplaced block: %q", got)
 	}
 	// What a format puts in is never read again.
 	c.view.Windows[0].Label = "#S ##W #{x}"
 	c.view.Label = "#W"
-	if got := c.expandFormats("#W|#S", "b0"); got != "#S ##W #{x}|#W" {
+	if got := c.expandText("#W|#S", "b0"); got != "#S ##W #{x}|#W" {
 		t.Errorf("one pass: %q", got)
 	}
 }
@@ -296,7 +296,7 @@ func TestCommandPromptTypes(t *testing.T) {
 func TestCommandPromptFormats(t *testing.T) {
 	c := promptClient(t)
 	c.view.Windows[0].Label = "a,b"
-	p := openPrompt(t, c, `command-prompt -p "#S:#I.#P,##W" -I "#W,#{x}" "test-prompt-record '#W' %1 '%2'"`)
+	p := openPrompt(t, c, `command-prompt -p "#S:#I.#P,##W" -I "#W,##{x}" "test-prompt-record '#W' %1 '%2'"`)
 	if p.opts.Fields[0] != (PromptField{Label: "work:0.0 ", Input: "a,b"}) || p.opts.Fields[1] != (PromptField{Label: "#W ", Input: "#{x}"}) {
 		t.Errorf("fields %+v", p.opts.Fields)
 	}
@@ -445,7 +445,7 @@ func TestRenameRefused(t *testing.T) {
 		{"rename-window " + long + "x", "one-10", "rename-window: name must be at most 128 characters"},
 		{`rename-window "a\ab"`, "one-10", "rename-window: name contains control character U+0007"},
 		{`rename-window "a\u0085b"`, "one-10", "rename-window: name contains control character U+0085"},
-		{`rename-window "a‮b​"`, "a\u202eb\u200b", ""},
+		{"rename-window \"a\u202eb\u200b\"", "a\u202eb\u200b", ""},
 		{"rename-session " + long + "x", "one-10", "rename-session: name must be at most 128 characters"},
 		{`rename-session "a\ab"`, "one-10", "rename-session: name contains control character U+0007"},
 		{"rename-window -t 1 x", "one-10", "can't find window"},

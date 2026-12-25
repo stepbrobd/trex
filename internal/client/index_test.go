@@ -20,10 +20,10 @@ func TestBaseIndexes(t *testing.T) {
 		if got, want := c.titleString(), "work:"+n(0)+":one"; got != want {
 			t.Errorf("base %d: title %q, want %q", base, got, want)
 		}
-		if got, want := c.expandFormats("#I.#P #I", "b2"), n(0)+"."+n(1)+" "+n(0); got != want {
+		if got, want := c.expandText("#I.#P #I", "b2"), n(0)+"."+n(1)+" "+n(0); got != want {
 			t.Errorf("base %d: #I.#P %q, want %q", base, got, want)
 		}
-		if got, want := c.expandFormats("#I.#P", "b1"), n(1)+"."+n(0); got != want {
+		if got, want := c.expandText("#I.#P", "b1"), n(1)+"."+n(0); got != want {
 			t.Errorf("base %d: b1's #I.#P %q, want %q", base, got, want)
 		}
 
@@ -103,12 +103,12 @@ func TestBaseIndexRenumbers(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	c.dirty = false
 	mustRun(t, c, "set -g base-index 3")
-	if !c.dirty || c.statusModel().Base != 3 || c.titleString() != "work:3:one" || c.expandFormats("#I", "b1") != "4" {
-		t.Errorf("after 3: dirty %v, base %d, title %q, #I %q", c.dirty, c.statusModel().Base, c.titleString(), c.expandFormats("#I", "b1"))
+	if !c.dirty || c.statusModel().Base != 3 || c.titleString() != "work:3:one" || c.expandText("#I", "b1") != "4" {
+		t.Errorf("after 3: dirty %v, base %d, title %q, #I %q", c.dirty, c.statusModel().Base, c.titleString(), c.expandText("#I", "b1"))
 	}
 	mustRun(t, c, "set -gu base-index", "setw -g pane-base-index 2")
-	if c.statusModel().Base != 0 || c.expandFormats("#P", "b2") != "3" {
-		t.Errorf("after -u: base %d, #P %q", c.statusModel().Base, c.expandFormats("#P", "b2"))
+	if c.statusModel().Base != 0 || c.expandText("#P", "b2") != "3" {
+		t.Errorf("after -u: base %d, #P %q", c.statusModel().Base, c.expandText("#P", "b2"))
 	}
 	if got := runCmd(c, SrcPrompt, "select-pane -t .0"); got == nil || got.Error() != "can't find pane: 0" {
 		t.Errorf("select-pane -t .0 with pane-base-index 2: %v", got)

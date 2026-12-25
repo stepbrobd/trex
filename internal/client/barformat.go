@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"path"
 	"slices"
@@ -88,6 +89,20 @@ func (c *Client) expandShown(s string, m *status.Model, win, block string, note 
 	}
 	run.text = text
 	return run
+}
+
+// expandText is s expanded for block's pane and window, trex's own for one
+// not in the view, without styles: a message, or a prompt's words.
+func (c *Client) expandText(s, block string) string {
+	if !strings.ContainsAny(s, "#%") {
+		return s
+	}
+	win := c.win
+	if w := c.windowOf(block); w != nil {
+		win = w.WindowID
+	}
+	m := c.windowsModel()
+	return status.Plain(c.expandShown(s, &m, win, block, func(s string) { log.Printf("format: %s", s) }).text)
 }
 
 // noteBar says msg, what trex leaves out of the status line, in

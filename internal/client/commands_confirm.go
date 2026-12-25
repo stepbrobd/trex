@@ -63,7 +63,7 @@ func parseConfirmed(src string) (command.List, error) {
 // is the confirm key, y or -c's (exactly: Y doesn't confirm, as in tmux
 // 3.4), or, with -y, Enter. Any other key cancels, silently. The prompt
 // is -p's, its short formats expanded for the pane as command-prompt's
-// fields are (expandFormats), or "Confirm 'NAME'? (y/n)", NAME the
+// fields are (expandText), or "Confirm 'NAME'? (y/n)", NAME the
 // first command's full name (the confirm key in place of y).
 //
 // The command runs as a command-prompt's template does (promptRun):
@@ -96,7 +96,7 @@ func cmdConfirmBefore(x *Ctx, a *command.Args) error {
 	}
 	label := fmt.Sprintf("Confirm '%s'? (%c/n) ", l[0].Spec.Name, key)
 	if p, ok := a.Get('p'); ok {
-		label = c.expandFormats(p, target) + " "
+		label = c.expandText(p, target) + " "
 	}
 	yes := a.Has('y')
 	pr := x.promptRun(target, a.Has('b'))

@@ -47,10 +47,8 @@ func init() {
 // is the command line.
 //
 // Each -p and -I field, once split at commas (so a window named a,b is
-// one input, as in tmux), has its short formats expanded for the
-// prompt's pane when the prompt opens (expandFormats: #S, #W, #I, #P and
-// ##); any other format, #{...} included, is taken literally. The
-// template and the answers never are: an answer goes into the template
+// one input, as in tmux), has its formats expanded for the prompt's pane
+// when the prompt opens (expandText). The template and the answers never are: an answer goes into the template
 // as typed, quoted for where it lands, when it is accepted, so a name
 // shown as the input and accepted can't add commands to it (prefix ,
 // and prefix $ put -- before it, so it can't be taken for a flag
@@ -93,7 +91,7 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	switch p, ok := a.Get('p'); {
 	case ok:
 		for _, l := range strings.Split(p, ",") {
-			o.Fields = append(o.Fields, PromptField{Label: c.expandFormats(l, target) + " "})
+			o.Fields = append(o.Fields, PromptField{Label: c.expandText(l, target) + " "})
 		}
 	case len(a.Positional) > 0:
 		word, _, _ := strings.Cut(template, " ")
@@ -105,7 +103,7 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	if in, ok := a.Get('I'); ok {
 		for i, s := range strings.Split(in, ",") {
 			if i < len(o.Fields) {
-				o.Fields[i].Input = c.expandFormats(s, target)
+				o.Fields[i].Input = c.expandText(s, target)
 			}
 		}
 	}

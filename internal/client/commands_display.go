@@ -2,13 +2,11 @@ package client
 
 import (
 	"fmt"
-	"log"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/RESPRiT/trex/internal/command"
-	"github.com/RESPRiT/trex/internal/status"
 )
 
 func init() {
@@ -39,19 +37,14 @@ func cmdDisplayMessage(x *Ctx, a *command.Args) error {
 		msg = f
 	}
 	if !a.Has('l') && strings.ContainsAny(msg, "#%") {
-		c, block := x.c, ""
+		block := ""
 		if strings.Contains(msg, "#") {
 			var err error
 			if block, err = x.Pane(a); err != nil {
 				return err
 			}
 		}
-		win := c.win
-		if w := c.windowOf(block); w != nil {
-			win = w.WindowID
-		}
-		m := c.windowsModel()
-		msg = status.Plain(c.expandShown(msg, &m, win, block, func(s string) { log.Printf("display-message: %s", s) }).text)
+		msg = x.c.expandText(msg, block)
 	}
 	if msg == "" {
 		return nil

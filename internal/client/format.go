@@ -3,8 +3,6 @@ package client
 import (
 	"fmt"
 	"os"
-	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -14,7 +12,6 @@ import (
 	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/hosts"
 	"github.com/RESPRiT/trex/internal/keys"
-	"github.com/RESPRiT/trex/internal/rex"
 )
 
 // condFormat expands s, a tmux format, for if-shell -F's condition about
@@ -60,58 +57,6 @@ func (c *Client) condFormat(s, block string) (string, error) {
 func (c *Client) condTrue(s, block string) (bool, error) {
 	v, err := c.condFormat(s, block)
 	return v != "" && v[0] != '0', err
-}
-
-// expandFormats expands tmux's short formats in s for block's pane: #S
-// the session's name, #W its window's name as the status line shows it
-// (windowLabel, automatic names included), #I that window's number
-// (from base-index), #P the pane's number in its window (paneOrder, from
-// pane-base-index), and ## a single #. Any
-// other # sequence, #{...} included, is left as it is. It makes one
-// pass, so text it puts in is never read again. For a block not in the
-// view, #W, #I and #P expand to "", and #P too for one its window's
-// layout doesn't place (the view's blocks and its layout tree are
-// separate lists, which trex doesn't check against each other).
-func (c *Client) expandFormats(s, block string) string {
-	if !strings.Contains(s, "#") {
-		return s
-	}
-	var w *rex.Window
-	if block != "" {
-		w = c.windowOf(block)
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] != '#' || i+1 == len(s) {
-			b.WriteByte(s[i])
-			continue
-		}
-		switch s[i+1] {
-		case 'S':
-			b.WriteString(c.view.Label)
-		case 'W':
-			if w != nil {
-				b.WriteString(c.windowLabel(w))
-			}
-		case 'I':
-			if w != nil {
-				b.WriteString(strconv.Itoa(c.windowNumbers().shown(windowIndex(c.view.Windows, w.WindowID))))
-			}
-		case 'P':
-			if w != nil {
-				if i := slices.Index(paneOrder(w), block); i >= 0 {
-					b.WriteString(strconv.Itoa(c.paneNumbers().shown(i)))
-				}
-			}
-		case '#':
-			b.WriteByte('#')
-		default:
-			b.WriteByte('#')
-			continue
-		}
-		i++
-	}
-	return b.String()
 }
 
 // maxCondDepth is how deep #{...} may nest in a condition.

@@ -403,7 +403,7 @@ func TestStableFloatOrder(t *testing.T) {
 		checkCalls(t, fmt.Sprintf(".2 with the stack %v", stack), rec.calls, focusCall("F2"))
 		c.view.Windows[0].FocusedBlockID = "F2"
 		c.applyView()
-		if got := c.expandFormats("#P", "F2"); got != "2" {
+		if got := c.expandText("#P", "F2"); got != "2" {
 			t.Errorf("#P of F2 with the stack %v: %q", stack, got)
 		}
 	}
