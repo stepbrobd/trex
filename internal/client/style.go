@@ -114,23 +114,30 @@ var styleAttrs = map[string]render.Attr{
 	"overline": render.AttrOverline,
 }
 
-// paletteColours are tmux's colour names, by palette entry: the eight, and
-// its theme's, which are the terminal's without a theme (measured).
+// paletteColours are tmux's colour names, by palette entry.
 var paletteColours = map[string]uint32{
 	"black": 0, "red": 1, "green": 2, "yellow": 3, "blue": 4, "magenta": 5, "cyan": 6, "white": 7,
 	"brightblack": 8, "brightred": 9, "brightgreen": 10, "brightyellow": 11,
 	"brightblue": 12, "brightmagenta": 13, "brightcyan": 14, "brightwhite": 15,
-	"themeblack": 0, "themered": 1, "themegreen": 2, "themeyellow": 3, "themeblue": 4,
-	"thememagenta": 5, "themecyan": 6, "themewhite": 7, "themelightgrey": 7, "themedarkgrey": 0,
+}
+
+// themeColours are what tmux draws its theme's names in by default, on a
+// terminal that isn't light (measured).
+var themeColours = map[string]uint32{
+	"themeblack": 0x0d0d0d, "themered": 0xcd5c5c, "themegreen": 0x9acd32, "themeyellow": 0xb8860b, "themeblue": 0x6ca6cd,
+	"thememagenta": 0x9370db, "themecyan": 0x5f9ea0, "themewhite": 0xe5e5e5, "themelightgrey": 0xb3b3b3, "themedarkgrey": 0x262626,
 }
 
 // parseColour reads a colour as tmux's styles name them: default (and
-// terminal), paletteColours, colour0 to colour255, or #rrggbb. Other names
+// terminal), paletteColours, themeColours, colour0 to colour255, or #rrggbb. Other names
 // (X11's) trex can't draw: ok is false.
 func parseColour(s string) (col render.Color, ok bool) {
 	s = strings.ToLower(s)
 	if n, ok := paletteColours[s]; ok {
 		return render.Color{Kind: render.ColorPalette, V: n}, true
+	}
+	if v, ok := themeColours[s]; ok {
+		return render.Color{Kind: render.ColorRGB, V: v}, true
 	}
 	if hex, ok := strings.CutPrefix(s, "#"); ok {
 		v, err := strconv.ParseUint(hex, 16, 24)

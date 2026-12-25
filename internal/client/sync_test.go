@@ -31,7 +31,7 @@ func TestSynchronizePanes(t *testing.T) {
 	}
 	typed("off")
 	press(c, "C-b", "s")
-	if c.message != "sync on" || border() != pal(1) {
+	if c.message != "sync on" || border() != theme("red") {
 		t.Errorf("on: message %q, border %+v", c.message, border())
 	}
 	typed("on", "b2")

@@ -164,7 +164,7 @@ func record(home string, id int, c *testCase) error {
 	do := func(t tmux, args ...string) error { _, err := t.run(args...); return err }
 
 	conf := filepath.Join(home, fmt.Sprintf("conf%d", id))
-	text := "set -g theme terminal\nset -g automatic-rename off\nset -g default-terminal tmux-256color\nset -ga terminal-features ',*:RGB'\n"
+	text := "set -g automatic-rename off\nset -g default-terminal tmux-256color\nset -ga terminal-features ',*:RGB'\n"
 	if err := os.WriteFile(conf, []byte(text+strings.Join(c.Config, "\n")+"\n"), 0o600); err != nil {
 		return err
 	}

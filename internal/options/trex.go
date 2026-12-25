@@ -100,4 +100,5 @@ var trexOptions = map[string]struct {
 	"display-panes-time":          {},
 	"display-panes-colour":        {},
 	"display-panes-active-colour": {},
+	"display-panes-border-style":  {},
 }

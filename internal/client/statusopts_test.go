@@ -14,6 +14,10 @@ import (
 
 func pal(n uint32) render.Color { return render.Color{Kind: render.ColorPalette, V: n} }
 
+func theme(name string) render.Color {
+	return render.Color{Kind: render.ColorRGB, V: themeColours["theme"+name]}
+}
+
 // status-bg and status-fg, unless default, win over status-style's
 // colours whichever was set last (tmux 3.8, measured); none set is nil.
 func TestStatusStyleInterplay(t *testing.T) {
@@ -25,7 +29,7 @@ func TestStatusStyleInterplay(t *testing.T) {
 		line string
 		want render.Style
 	}{
-		{"set -g status-bg red", render.Style{Fg: pal(0), Bg: pal(1)}},
+		{"set -g status-bg red", render.Style{Fg: theme("black"), Bg: pal(1)}},
 		{"set -g status-style bg=yellow", render.Style{Bg: pal(1)}},
 		{"set -g status-bg default", render.Style{Bg: pal(3)}},
 		{"set -g status-fg colour33", render.Style{Fg: pal(33), Bg: pal(3)}},
@@ -173,7 +177,7 @@ func TestParseStyle(t *testing.T) {
 	for in, want := range map[string]cellStyle{
 		"bg=red,fg=colour33":          {Style: render.Style{Fg: pal(33), Bg: pal(1)}},
 		"fg=#ff8000 bg=brightblue":    {Style: render.Style{Fg: render.Color{Kind: render.ColorRGB, V: 0xff8000}, Bg: pal(12)}},
-		"bg=themelightgrey":           {Style: render.Style{Bg: pal(7)}},
+		"bg=themelightgrey":           {Style: render.Style{Bg: theme("lightgrey")}},
 		"bg=red,bold,reverse,nobold":  {Style: render.Style{Bg: pal(1), Attrs: render.AttrInverse}},
 		"fg=red,default":              {},
 		"curly-underscore,acs":        {Style: render.Style{Attrs: render.AttrUnderline}},

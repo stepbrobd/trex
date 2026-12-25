@@ -80,8 +80,8 @@ var digitGlyphs = [10][5]string{
 // Display-panes' default colours (tmux's themered and themeblue), for a
 // colour option trex can't draw.
 var (
-	displayPanesActive = render.Color{Kind: render.ColorPalette, V: 1}
-	displayPanesOther  = render.Color{Kind: render.ColorPalette, V: 4}
+	displayPanesActive = render.Color{Kind: render.ColorRGB, V: themeColours["themered"]}
+	displayPanesOther  = render.Color{Kind: render.ColorRGB, V: themeColours["themeblue"]}
 )
 
 // maxDisplayPanesDelay is the largest -d tmux 3.8 takes, as far as
@@ -281,8 +281,7 @@ func (o *DisplayPanes) Draw(c *Client, f *render.Frame) error {
 	if c.lay == nil || c.layWin != win.WindowID {
 		return nil
 	}
-	// TODO: tmux 3.8 also draws the borders in
-	// display-panes-border-style, and every pane of a zoomed window.
+	// TODO: tmux 3.8 also draws every pane of a zoomed window.
 	order := paneOrder(win)
 	nums := c.paneNumbers()
 	active := optColour(c, "display-panes-active-colour", displayPanesActive)
