@@ -80,6 +80,8 @@ var trexOptions = map[string]struct {
 	// (internal/client/floatctl.go).
 	// TODO: top and bottom don't give tiled panes theirs.
 	"pane-border-status": {},
+	// Typing goes to all of a window's panes (internal/client/input.go).
+	"synchronize-panes": {},
 	// Whose size panes take (internal/client's claimMode): latest, or
 	// manual, where trex takes no panes; not largest or smallest.
 	// TODO: a value tmux doesn't have gets the same refusal, where tmux

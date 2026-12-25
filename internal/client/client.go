@@ -403,7 +403,7 @@ func newClient(opts Options) (*Client, error) {
 		inputCh:     make(chan uv.Event, 256),
 		attemptCh:   make(chan attempt),
 	}
-	c.opt = options.New()
+	c.opt, c.windowOpts = options.New(), map[string]*options.Values{}
 	c.loadPrefixes()
 	c.runStartupConfig(opts.Config)
 	c.mouseReporting = c.opt.Flag("mouse")
@@ -2021,7 +2021,7 @@ type pendingTake struct {
 // "request" asks only for panes nobody owns, and isn't pending, since
 // nothing sends it again.
 func (c *Client) claim(why claimReason, owners map[string]string, lay *layout.Result) {
-	mode := claimMode(why, c.opt.String("window-size"))
+	mode := claimMode(why, c.winOpt().String("window-size"))
 	if mode == "" {
 		return
 	}

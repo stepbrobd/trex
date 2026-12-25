@@ -4,9 +4,8 @@
 // with each (trex.go); the values set; and set-option's rules and error
 // messages, as tmux words them.
 //
-// trex keeps one value per option, whatever its scope: it has one client
-// and one session. The scope flags (-g, -s, -w, -p) are accepted and
-// don't matter, as tmux too accepts an option with the "wrong" scope flag.
+// A Values may be another's child (a window's, say) and then reads as it
+// where it has no value of its own.
 //
 // A Values is not safe for concurrent use: the client's loop owns it. A
 // nil *Values reads every option at its default.
@@ -144,12 +143,8 @@ func Lookup(name string) (*Def, error) {
 type Values struct {
 	vals   map[string]string // set scalar options and user options
 	arrays map[string]*array // set array options
-	rev    uint64            // counts the calls that may have changed a value
+	parent *Values           // has what isn't set here, nil for the defaults
 }
-
-// Rev changes whenever a value may have: what is made from the options
-// holds while it stays the same.
-func (v *Values) Rev() uint64 { return v.rev }
 
 // array is a set array option's elements, by index: sparse, so an
 // index costs nothing in proportion to its size, and an element is set
@@ -160,8 +155,12 @@ type array struct {
 }
 
 // New returns every option at its default.
-func New() *Values {
-	return &Values{vals: map[string]string{}, arrays: map[string]*array{}}
+func New() *Values { return (*Values)(nil).Child() }
+
+// Child returns values that read as v's until they are set: a window's, over
+// the global ones.
+func (v *Values) Child() *Values {
+	return &Values{vals: map[string]string{}, arrays: map[string]*array{}, parent: v}
 }
 
 // Flags are set-option's flags that change how a value is set.
@@ -262,11 +261,9 @@ func appendValue(d *Def, cur, add string) string {
 // stays), and is "empty value" for the others. A name may end in [N] for
 // an array option's element N.
 //
-// -o fails only for an option that is set, not one at its default: trex keeps one scope, so a default isn't a value
-// someone set (tmux says "already set" for every option but a user
-// option).
+// -o fails only for an option that is set here, not one at its default
+// (tmux says "already set" for every option but a user option).
 func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error) {
-	v.rev++
 	t, ignored, err := resolve(name, f.Quiet)
 	if ignored {
 		return Result{Ignored: true}, nil
@@ -285,15 +282,11 @@ func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error)
 	if d.Array {
 		return v.setArray(t, r, value, hasValue, f)
 	}
-	cur, set := v.vals[d.Name]
-	if !set {
-		cur = d.Default
-	}
+	_, set := v.vals[d.Name]
+	cur := v.value(d)
 	if f.Unset {
-		if set {
-			delete(v.vals, d.Name)
-			r.Changed = cur != d.Default || d.Class == User
-		}
+		delete(v.vals, d.Name)
+		r.Changed = cur != v.value(d) || d.Class == User && set
 		return r, nil
 	}
 	if !hasValue {
@@ -407,15 +400,12 @@ func (v *Values) setArray(t target, r Result, value string, hasValue bool, f Fla
 	return r, nil
 }
 
-// mutable returns d's set array, made from its default the first time.
+// mutable returns d's set array, made from what it reads as the first time.
 func (v *Values) mutable(d *Def) *array {
 	if a, ok := v.arrays[d.Name]; ok {
 		return a
 	}
-	a := &array{elems: make(map[uint64]string, len(d.Defaults))}
-	for i, s := range d.Defaults {
-		a.elems[uint64(i)] = s
-	}
+	a := &array{elems: maps.Clone(v.elems(d))}
 	v.arrays[d.Name] = a
 	return a
 }
@@ -423,7 +413,7 @@ func (v *Values) mutable(d *Def) *array {
 // elems returns an array option's elements by index, not to be changed:
 // as set, or its default's.
 func (v *Values) elems(d *Def) map[uint64]string {
-	if v != nil {
+	for ; v != nil; v = v.parent {
 		if a, ok := v.arrays[d.Name]; ok {
 			return a.elems
 		}
@@ -532,8 +522,13 @@ func (v *Values) String(name string) string {
 	if d.Array {
 		return strings.Join(v.Array(name), "\n")
 	}
-	if v != nil {
-		if s, ok := v.vals[name]; ok {
+	return v.value(d)
+}
+
+// value is a scalar option's value.
+func (v *Values) value(d *Def) string {
+	for ; v != nil; v = v.parent {
+		if s, ok := v.vals[d.Name]; ok {
 			return s
 		}
 	}

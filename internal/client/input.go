@@ -271,10 +271,29 @@ func (c *Client) sendPaste(block, text string) {
 		return
 	}
 	c.assertWin() // typing makes trex's window the session's
-	for _, part := range pasteParts(text, budget) {
-		c.link.Go("block.event", pastePayload(c.session, block, part))
+	parts := pasteParts(text, budget)
+	for _, b := range append([]string{block}, c.synced(block)...) {
+		for _, part := range parts {
+			c.link.Go("block.event", pastePayload(c.session, b, part))
+		}
 	}
 	c.forwarded(block)
+}
+
+// synced are the panes that also get what is typed or pasted to block: with
+// synchronize-panes, the window's others that show and aren't in a mode, as
+// in tmux.
+func (c *Client) synced(block string) []string {
+	if c.lay == nil || !c.winOpt().Flag("synchronize-panes") {
+		return nil
+	}
+	var ids []string
+	for _, p := range c.lay.Panes {
+		if p.BlockID != block && c.paneModes[p.BlockID] == nil {
+			ids = append(ids, p.BlockID)
+		}
+	}
+	return ids
 }
 
 // sendFocus tells the focused pane that the terminal gained or lost the
@@ -282,20 +301,21 @@ func (c *Client) sendPaste(block, text string) {
 // the program asked (mode 1004), as it does a change of pane.
 func (c *Client) sendFocus(action string) {
 	if block := c.focused(); block != "" && c.online() && c.owns(block) {
-		c.link.Go("block.event", map[string]any{
-			"session_id": c.session,
-			"block_id":   block,
-			"event":      map[string]any{"type": "focus", "payload": map[string]string{"action": action}},
-		})
+		c.link.Go("block.event", inputEvent(c.session, block, "focus", map[string]string{"action": action}))
+	}
+}
+
+// inputEvent is a block.event call's payload.
+func inputEvent(session, block, typ string, payload any) map[string]any {
+	return map[string]any{
+		"session_id": session,
+		"block_id":   block,
+		"event":      map[string]any{"type": typ, "payload": payload},
 	}
 }
 
 func pastePayload(session, block, text string) map[string]any {
-	return map[string]any{
-		"session_id": session,
-		"block_id":   block,
-		"event":      map[string]any{"type": "paste", "payload": map[string]string{"text": text}},
-	}
+	return inputEvent(session, block, "paste", map[string]string{"text": text})
 }
 
 // pasteOverhead is the bytes of a paste request but its text: the
@@ -392,8 +412,7 @@ func (c *Client) boundNow(name string) bool {
 }
 
 // isPrefix reports whether k is the prefix key, or prefix2, by either of
-// its names (keys.Name or keys.OwnName): with -prefix C-и or -prefix C-b,
-// ctrl+и on a Russian layout is the prefix, before any table.
+// its names (keys.Name or keys.OwnName): with C-и or C-b for one, ctrl+и on a Russian layout is the prefix, before any table.
 func (c *Client) isPrefix(k uv.Key) bool { return keyIs(k, c.prefixName) || keyIs(k, c.prefix2Name) }
 
 // handleKey dispatches a key like tmux's server_client_key_callback. A
@@ -476,15 +495,18 @@ func (c *Client) sendKey(k uv.Key) {
 		log.Printf("untranslatable key %q", k.String())
 		return
 	}
-	ev = c.forKitty(c.focused(), k, ev)
+	block := c.focused()
 	// client.key goes to the session's focused block.
 	// TODO: a Lua function the key reaches in the user's Rex config that
 	// switches the session's window doesn't move trex's (the call says only
 	// whether a function took the key): repro: an init.lua binding ctrl+t
 	// to a function calling rex.session focus_window, typed in trex.
 	c.assertWin()
-	c.link.Go("client.key", map[string]any{"session_id": c.session, "key": ev})
+	c.link.Go("client.key", map[string]any{"session_id": c.session, "key": c.forKitty(block, k, ev)})
+	for _, b := range c.synced(block) {
+		c.link.Go("block.event", inputEvent(c.session, b, "key", c.forKitty(b, k, ev)))
+	}
 	// TODO: with no focused block this opens a window for block "",
 	// which no output matches: harmless, but it drops the echoes owed.
-	c.forwarded(c.focused())
+	c.forwarded(block)
 }

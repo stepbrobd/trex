@@ -33,7 +33,7 @@ type borderStyles struct {
 // TODO: pane-border-indicators arrows and both draw arrows on the
 // active pane's borders in tmux; trex takes only their colouring.
 func (c *Client) frameBorders() borderStyles {
-	ind := c.opt.String("pane-border-indicators")
+	ind := c.winOpt().String("pane-border-indicators")
 	return borderStyles{c.style("pane-border-style").Style, c.style("pane-active-border-style").Style, ind == "colour" || ind == "both", c.boxStatus()}
 }
 

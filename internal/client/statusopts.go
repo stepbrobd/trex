@@ -83,7 +83,7 @@ func (x *Ctx) commandArea(win *rex.Window) layout.Rect {
 // is use (a key's or the prompt's, goView) under a window-size whose use
 // takes (claimMode), on a live connection.
 func (x *Ctx) takes() bool {
-	return x.Src.isUse() && x.c.online() && claimMode(claimUse, x.c.opt.String("window-size")) == "take"
+	return x.Src.isUse() && x.c.online() && claimMode(claimUse, x.c.winOpt().String("window-size")) == "take"
 }
 
 // statusStyle is the status line's style: status-style with status-bg and

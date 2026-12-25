@@ -18,15 +18,13 @@ func init() {
 
 // cmdSetOption is set-option and set-window-option: it sets an option
 // (internal/options has the rules and tmux's error messages), and applies
-// a supported option's new value (optionChanged). trex keeps one value
-// per option, so the scope flags and -t don't matter. A value trex
+// a supported option's new value (optionChanged). A window option without
+// -g is set for the target window; every other option has one value, as
+// trex has one client, so the other scope flags don't matter. A value trex
 // refuses (mode-keys emacs, say), and an option that has no effect in
 // trex, are logged. -F expands the value's formats for the target.
 //
-// TODO: with one value per option, set -p or setw (without -g) on
-// pane-border-style, pane-active-border-style, pane-border-indicators or
-// pane-border-status changes every border (every floating pane's status
-// line), where tmux changes only that pane's or window's.
+// TODO: set -p sets a pane option for the whole window.
 func cmdSetOption(x *Ctx, a *command.Args) error {
 	name, value, hasValue, f := setArgs(a)
 	if a.Has('F') {
@@ -36,7 +34,17 @@ func cmdSetOption(x *Ctx, a *command.Args) error {
 		}
 		value = x.c.newFormat(block).expand(value)
 	}
-	r, err := x.c.opt.Set(name, value, hasValue, f)
+	vals := x.c.opt
+	if d, err := options.Lookup(name); err == nil && d.Scope == options.Window && d.Class == options.Supported && !a.Has('g') {
+		w, err := x.Window(a)
+		if err != nil {
+			return err
+		}
+		if w != nil {
+			vals = x.c.ownWindowOpt(w.WindowID)
+		}
+	}
+	r, err := vals.Set(name, value, hasValue, f)
 	switch {
 	case err != nil:
 		return err

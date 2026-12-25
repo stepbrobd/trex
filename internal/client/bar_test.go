@@ -398,7 +398,7 @@ func expandText(c *Client, s string) string {
 		w := &c.view.Windows[i]
 		m.Windows = append(m.Windows, status.Window{Label: c.windowLabel(w), Active: w.WindowID == c.win, Last: i == 2})
 	}
-	f := c.newFormat(c.focusedBlock())
+	f := c.newFormat(c.focused())
 	f.run.model, f.timed = &m, true
 	return f.option(s)
 }

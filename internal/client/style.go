@@ -36,23 +36,12 @@ func (s cellStyle) over(st render.Style) render.Style {
 //
 // TODO: tmux expands pane-border-style for each pane.
 func (c *Client) style(name string) cellStyle {
-	v := c.opt.String(name)
+	v := c.winOpt().String(name)
 	if strings.Contains(v, "#{") {
-		v = c.newFormat(c.focusedBlock()).expand(v)
+		v = c.newFormat(c.focused()).expand(v)
 	}
 	s, _ := parseStyle(v)
 	return s
-}
-
-// focusedBlock is the focused pane of trex's window, "" for none.
-func (c *Client) focusedBlock() string {
-	if c.sessionState == nil {
-		return ""
-	}
-	if w := c.activeWindow(); w != nil {
-		return w.FocusedBlockID
-	}
-	return ""
 }
 
 // parseStyle reads a tmux style: fg=, bg= and attributes, separated by

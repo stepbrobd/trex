@@ -21,6 +21,9 @@ func (c *Client) binding(table, key string) *command.Binding {
 
 // focused returns the active window's focused block, or "".
 func (c *Client) focused() string {
+	if c.sessionState == nil {
+		return ""
+	}
 	if win := c.activeWindow(); win != nil {
 		return win.FocusedBlockID
 	}

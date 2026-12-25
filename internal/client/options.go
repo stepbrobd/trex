@@ -56,6 +56,8 @@ import (
 //     two panes (layout's ActiveBorder); arrows aren't drawn.
 //   - pane-border-status: floating panes' status lines and controls
 //     (floatctl.go); top and bottom draw no tiled pane's.
+//   - synchronize-panes: keys and pastes go to all of a window's panes
+//     (input.go, synced).
 //   - display-panes-time, display-panes-colour,
 //     display-panes-active-colour: display-panes (displaypanes.go); a
 //     colour trex can't draw (a format, an X11 name) is the default's.
@@ -67,6 +69,8 @@ func init() { commands.UseTmuxNames() }
 // optState is the client's options and what is made from them.
 type optState struct {
 	opt *options.Values
+	// windowOpts are the options set for one window, by its ID, over opt.
+	windowOpts map[string]*options.Values
 	// prefix2 is parsed from the prefix2 option (Key zero for None), and
 	// prefix2Name its name ("" for None). Client.prefix and prefixName
 	// are prefix's.
@@ -78,6 +82,30 @@ type optState struct {
 	// confFlash a load's summary waiting to be shown (flashConfig).
 	confMsgs  []confMsg
 	confFlash string
+}
+
+// windowOpt is a window's options, to read.
+func (c *Client) windowOpt(id string) *options.Values {
+	if v := c.windowOpts[id]; v != nil {
+		return v
+	}
+	return c.opt
+}
+
+// ownWindowOpt is a window's own options, to set.
+func (c *Client) ownWindowOpt(id string) *options.Values {
+	if c.windowOpts[id] == nil {
+		c.windowOpts[id] = c.opt.Child()
+	}
+	return c.windowOpts[id]
+}
+
+// winOpt is the options of trex's window, the global ones without one.
+func (c *Client) winOpt() *options.Values {
+	if c.sessionState == nil {
+		return c.opt
+	}
+	return c.windowOpt(c.win)
 }
 
 // warnPrefix says, once, on the status line and in the log, that the
@@ -160,10 +188,6 @@ func (c *Client) clipboardMode() string { return c.opt.String("set-clipboard") }
 // titles reports whether trex sets the outer terminal's title (set-titles).
 func (c *Client) titles() bool { return c.opt.Flag("set-titles") }
 
-// autoRename reports whether unnamed windows are named after their
-// programs (automatic-rename).
-func (c *Client) autoRename() bool { return c.opt.Flag("automatic-rename") }
-
 // wordSeparators is copy mode's word separators (word-separators).
 func (c *Client) wordSeparators() string { return c.opt.String("word-separators") }
 
@@ -205,7 +229,7 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		// next scroll).
 	case "pane-border-status":
 		// TODO: tiled panes' status lines (floatctl.go).
-		if v := c.opt.String(name); v == "top" || v == "bottom" {
+		if v := c.winOpt().String(name); v == "top" || v == "bottom" {
 			c.skip(x, "pane-border-status "+v+": trex draws status lines on floating panes only")
 		}
 	}

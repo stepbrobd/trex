@@ -726,7 +726,7 @@ func (f format) variable(name string) string {
 	if v, ok := f.sessionVar(name); ok {
 		return v
 	}
-	if v, ok := c.optionVar(name); ok {
+	if v, ok := f.optionVar(name); ok {
 		return v
 	}
 	if !utf8.ValidString(name) || len(name) > maxShownFormat {
@@ -840,7 +840,7 @@ func (f format) paneVar(name string) (string, bool) {
 		}
 		return boolString(c.isFloating(block)), true
 	case "pane_synchronized":
-		return "0", true
+		return boolString(f.options().Flag("synchronize-panes")), true
 	case "alternate_on":
 		if p == nil {
 			return "", true
@@ -863,7 +863,8 @@ func (f format) paneVar(name string) (string, bool) {
 
 // optionVar is an option's value as a variable: a flag's as 1 or 0, an
 // array's elements with spaces between them, or one of them (name[0]).
-func (c *Client) optionVar(name string) (string, bool) {
+func (f format) optionVar(name string) (string, bool) {
+	opt := f.options()
 	name, index, indexed := strings.Cut(name, "[")
 	d, err := options.Lookup(name)
 	if err != nil || d.Name != name || indexed && !d.Array {
@@ -875,18 +876,26 @@ func (c *Client) optionVar(name string) (string, bool) {
 		if err != nil {
 			return "", false
 		}
-		for _, e := range c.opt.Elems(name) {
+		for _, e := range opt.Elems(name) {
 			if e.Index == n {
 				return e.Value, true
 			}
 		}
 		return "", true
 	case d.Array:
-		return strings.Join(c.opt.Array(name), " "), true
+		return strings.Join(opt.Array(name), " "), true
 	case d.Type == options.Flag:
-		return boolString(c.opt.Flag(name)), true
+		return boolString(opt.Flag(name)), true
 	}
-	return c.opt.String(name), true
+	return opt.String(name), true
+}
+
+// options are those of the format's window.
+func (f format) options() *options.Values {
+	if f.win < 0 {
+		return f.c.opt
+	}
+	return f.c.windowOpt(f.c.view.Windows[f.win].WindowID)
 }
 
 // unsupported is an error for usage tmux takes and trex refuses, which a

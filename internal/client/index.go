@@ -28,5 +28,5 @@ func (c *Client) windowNumbers() numbering {
 
 // paneNumbers is how panes are numbered (pane-base-index).
 func (c *Client) paneNumbers() numbering {
-	return numbering{base: int(c.opt.Number("pane-base-index"))}
+	return numbering{base: int(c.winOpt().Number("pane-base-index"))}
 }

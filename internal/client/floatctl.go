@@ -71,7 +71,7 @@ const (
 // boxStatus is where pane-border-status puts floating panes' status
 // lines.
 func (c *Client) boxStatus() int {
-	switch c.opt.String("pane-border-status") {
+	switch c.winOpt().String("pane-border-status") {
 	case "top", "top-floating":
 		return boxStatusTop
 	case "bottom", "bottom-floating":

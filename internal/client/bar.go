@@ -29,9 +29,9 @@ func (c *Client) now() time.Time {
 
 // barText is the status line's format expanded for m.
 func (c *Client) barText(m *status.Model) string {
-	f := c.newFormat(c.focusedBlock())
+	f := c.newFormat(c.focused())
 	f.run.model, f.timed = m, true
-	line, _ := c.optionVar("status-format[0]")
+	line, _ := f.optionVar("status-format[0]")
 	text := f.option(line)
 	c.bar.timed = f.run.clock
 	return text
