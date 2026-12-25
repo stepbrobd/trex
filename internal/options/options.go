@@ -318,6 +318,9 @@ func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error)
 	d := t.d
 	r := Result{Def: d}
 	if f.OnlyIfUnset && v.byUser[d.Name] {
+		if f.Quiet {
+			return r, nil
+		}
 		return Result{}, fmt.Errorf("already set: %s", d.Name)
 	}
 	if d.Array {

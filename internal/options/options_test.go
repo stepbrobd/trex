@@ -470,3 +470,13 @@ func TestEmptyAndCommaAppend(t *testing.T) {
 		t.Errorf("status-left %q", got)
 	}
 }
+
+// set -oq leaves an option already set, as set -o does, and says nothing.
+func TestOnlyIfUnsetQuiet(t *testing.T) {
+	v := New()
+	mustSet(t, v, "@flavor", "latte", Flags{})
+	r, err := v.Set("@flavor", "mocha", true, Flags{OnlyIfUnset: true, Quiet: true})
+	if err != nil || r.Changed || v.String("@flavor") != "latte" {
+		t.Errorf("%+v, %v, now %q", r, err, v.String("@flavor"))
+	}
+}
