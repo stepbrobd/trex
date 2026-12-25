@@ -385,6 +385,31 @@ func TestBarMessageStyle(t *testing.T) {
 	}
 }
 
+// mode-style goes over what a selected cell has: its attributes stay but
+// with noattr, and so does a colour it doesn't name (measured).
+func TestModeStyleOver(t *testing.T) {
+	c, _ := testClient(t, "")
+	pal := func(n uint32) render.Color { return render.Color{Kind: render.ColorPalette, V: n} }
+	cell := render.Style{Fg: pal(1), Attrs: render.AttrBold | render.AttrUnderline}
+	for _, tc := range []struct {
+		set  string
+		want render.Style
+	}{
+		{"", stylePosition},
+		{"fg=green,bg=blue", render.Style{Fg: pal(2), Bg: pal(4), Attrs: cell.Attrs}},
+		{"fg=green,bg=blue,italics", render.Style{Fg: pal(2), Bg: pal(4), Attrs: cell.Attrs | render.AttrItalic}},
+		{"bg=blue", render.Style{Fg: pal(1), Bg: pal(4), Attrs: cell.Attrs}},
+		{"noattr,bg=blue", render.Style{Fg: pal(1), Bg: pal(4)}},
+	} {
+		if tc.set != "" {
+			mustRun(t, c, "set -g mode-style "+tc.set)
+		}
+		if got := c.modeStyle().over(cell); got != tc.want {
+			t.Errorf("%q: %+v, want %+v", tc.set, got, tc.want)
+		}
+	}
+}
+
 // expandText is s expanded for c's window as the status line would.
 func expandText(c *Client, s string) string {
 	m := status.Model{Session: c.view.Label, Base: c.windowNumbers().shown(0)}

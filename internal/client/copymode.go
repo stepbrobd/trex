@@ -446,7 +446,7 @@ func (m *copyMode) Draw(d PaneDraw) (render.Cursor, error) {
 			return render.Cursor{}, err
 		}
 		m.drawOff, m.drawn = 0, true
-		m.paint(d.F, r.X, r.Y)
+		m.paint(d.F, r.X, r.Y, d.Style)
 	} else {
 		// The rect is smaller than the copy (another client has the
 		// size, or a resize hasn't arrived yet): draw the part of the
@@ -476,7 +476,7 @@ func (m *copyMode) Draw(d PaneDraw) (render.Cursor, error) {
 					d.F.Set(x0-1, r.Y, render.Cell{Text: " ", Width: 1, Style: c.Style, Link: c.Link})
 				}
 			}
-			d.F.Text(x0, r.Y, s, stylePosition)
+			d.F.Text(x0, r.Y, s, d.Style.over(render.Style{}))
 		}
 	}
 	// A cursor beyond the rect (or past the last column) is hidden rather
@@ -497,7 +497,7 @@ func (m *copyMode) drawWindow(d PaneDraw, off int) error {
 	if _, err := d.PD.Draw(tmp, m.rs, 0, 0, tmp.W, tmp.H, false, render.Links{Term: m.term, Scope: d.Block}); err != nil {
 		return err
 	}
-	m.paint(tmp, 0, 0)
+	m.paint(tmp, 0, 0, d.Style)
 	r := d.Rect
 	d.F.Fill(r.X, r.Y, r.W, r.H, render.Cell{Text: " ", Width: 1})
 	for y := 0; y < r.H && y+off < tmp.H; y++ {
@@ -1084,14 +1084,15 @@ func (m *copyMode) searchStatus() string {
 // paint restyles the cells drawn for the view, with its top left at (x0,
 // y0) of f: the search matches, then the selection over them, as tmux
 // applies the selection's style last.
-func (m *copyMode) paint(f *render.Frame, x0, y0 int) {
+func (m *copyMode) paint(f *render.Frame, x0, y0 int, sel modeStyle) {
 	m.paintMatches(f, x0, y0)
-	m.paintSelection(f, x0, y0)
+	m.paintSelection(f, x0, y0, sel)
 }
 
-// paintSelection restyles the selected cells in view
-// (copy-mode-selection-style). It is geometry only: it reads no rows.
-func (m *copyMode) paintSelection(f *render.Frame, x0, y0 int) {
+// paintSelection puts sel over the selected cells in view
+// (copy-mode-selection-style, whose default is mode-style). It is geometry
+// only: it reads no rows.
+func (m *copyMode) paintSelection(f *render.Frame, x0, y0 int, sel modeStyle) {
 	r, ok := m.v.Selection()
 	if !ok {
 		return
@@ -1102,7 +1103,8 @@ func (m *copyMode) paintSelection(f *render.Frame, x0, y0 int) {
 				continue
 			}
 			if fx, fy := x0+x, y0+y; fx >= 0 && fy >= 0 && fx < f.W && fy < f.H {
-				f.Cells[fy*f.W+fx].Style = styleSelection
+				c := &f.Cells[fy*f.W+fx]
+				c.Style = sel.over(c.Style)
 			}
 		}
 	}

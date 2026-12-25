@@ -434,7 +434,7 @@ func (c *Client) drawPane(f *render.Frame, lp *layout.Pane, win *rex.Window, cur
 	focused := lp.BlockID == win.FocusedBlockID
 	r := lp.Rect
 	if m := c.paneModes[lp.BlockID]; m != nil {
-		d := PaneDraw{F: f, Block: lp.BlockID, Rect: r, Pane: c.pane(lp.BlockID), PD: c.pd, Focused: focused}
+		d := PaneDraw{F: f, Block: lp.BlockID, Rect: r, Pane: c.pane(lp.BlockID), PD: c.pd, Focused: focused, Style: c.modeStyle()}
 		cur, err := m.Draw(d)
 		if err != nil {
 			return err

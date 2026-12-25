@@ -144,6 +144,38 @@ func cutFill(v string) (string, *render.Color) {
 	return strings.Join(rest, ","), fill
 }
 
+// modeStyle is mode-style, for what copy mode selects and its position.
+func (c *Client) modeStyle() modeStyle {
+	c.liveStyleOpt(&c.modeOpt)
+	if c.modeOpt.cur == nil {
+		return modeStyle{styleSelection, true}
+	}
+	v := c.opt.String("mode-style")
+	return modeStyle{*c.modeOpt.cur, strings.Contains(v, "noattr") || strings.Contains(v, "none")}
+}
+
+// modeStyle is a style put over cells that have their own: a colour it
+// doesn't name stays the cell's, and so do the cell's attributes unless
+// plain (measured: tmux's default mode-style has noattr).
+type modeStyle struct {
+	render.Style
+	plain bool
+}
+
+func (m modeStyle) over(st render.Style) render.Style {
+	if m.Fg.Kind != render.ColorDefault {
+		st.Fg = m.Fg
+	}
+	if m.Bg.Kind != render.ColorDefault {
+		st.Bg = m.Bg
+	}
+	if m.plain {
+		st.Attrs = 0
+	}
+	st.Attrs |= m.Attrs
+	return st
+}
+
 // barRange is where the pointer is on a status line drawn from a format:
 // the window whose range is under column x, or -1, and the key tables'
 // location there.

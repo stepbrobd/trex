@@ -112,6 +112,8 @@ func (c *Client) statusOptionChanged(name string, skip func(string), fromFile bo
 		// next scroll).
 	case "message-style":
 		c.setStyleOpt(&c.messageOpt, skip, fromFile)
+	case "mode-style":
+		c.setStyleOpt(&c.modeOpt, skip, fromFile)
 	case "status-style", "status-bg", "status-fg":
 		if name == "status-style" {
 			c.setStyleOpt(&c.statusOpt, skip, fromFile)
@@ -171,7 +173,7 @@ func (c *Client) statusColours(skip func(opt, msg string)) *render.Style {
 
 // styleOpt is what trex keeps of a style option it draws with
 // (status-style, pane-border-style, pane-active-border-style,
-// message-style), whose value may hold formats.
+// message-style, mode-style), whose value may hold formats.
 //
 // A value with a format is expanded again for each frame (liveStyleOpt),
 // as tmux draws it, so that what it depends on (a user option, the

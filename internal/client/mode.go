@@ -69,6 +69,7 @@ type PaneDraw struct {
 	Pane    *pane.Pane
 	PD      *render.PaneDrawer
 	Focused bool
+	Style   modeStyle // mode-style (bar.go)
 }
 
 // setOverlay makes o the overlay, closing the current one, and resets the

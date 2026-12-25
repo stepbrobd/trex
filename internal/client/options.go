@@ -63,7 +63,8 @@ import (
 //     window-status-* and the like: the status line as tmux draws it, once
 //     one of them is set (bar.go); status-interval: how often it is drawn
 //     again if it shows the time.
-//   - message-style: messages and prompts (bar.go).
+//   - message-style: messages and prompts; mode-style: copy mode's
+//     selection and position (bar.go).
 //   - pane-border-style, pane-active-border-style: the borders' styles
 //     (draw.go, frameBorders).
 //   - pane-border-indicators: colour and both split the line between
@@ -374,7 +375,7 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		}
 	case "status-interval":
 		c.barTimerChanged()
-	case "status", "status-position", "status-style", "status-bg", "status-fg", "message-style":
+	case "status", "status-position", "status-style", "status-bg", "status-fg", "message-style", "mode-style":
 		skip, fromFile := c.optionSkip(x)
 		c.statusOptionChanged(name, skip, fromFile)
 	case "pane-border-style":

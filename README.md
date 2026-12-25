@@ -219,7 +219,8 @@ it leaves in tmux do: `tmux show-options -g` and `show-options -gw` print
 them, for `trex.conf`.
 
 Messages and prompts follow `message-style`: when it is set they cover
-only their own text, or the row with `fill=`, as in tmux.
+only their own text, or the row with `fill=`, as in tmux. Copy mode's
+selection and position follow `mode-style`.
 
 The borders between panes follow `pane-border-style`, and where they
 are the focused pane's `pane-active-border-style`, by tmux's rules for
@@ -576,7 +577,7 @@ copy-mode drag stops where it was; `-mouse=false` keeps it off whatever
 config files say, and `set -gu mouse` goes back to that), and the
 status line's `status`, `status-position`, `status-style`, `status-bg`,
 `status-fg` and what its line shows (`status-format`, `status-left` and
-the others above), `status-interval`, `message-style`, and
+the others above), `status-interval`, `message-style`, `mode-style`, and
 the borders' `pane-border-style`, `pane-active-border-style` and
 `pane-border-indicators` (below). `mode-keys` takes only `vi` and
 `renumber-windows` only `on`; another value is logged and ignored. A
@@ -687,7 +688,7 @@ to `new-window` or `split-window` (`trex runs no command given to it`),
 refuses, a `%if` it can't judge, and every command not in the list
 above. trex doesn't judge what it doesn't run: a bad flag on a command
 not run from a file (`new-window -Q`, `run-shell -Q x`) is skipped too,
-and a style trex doesn't use (`set -g mode-style bogus`) is taken
+and a style trex doesn't use (`set -g menu-style bogus`) is taken
 unchecked. Unlike tmux, trex accepts a byte order mark (tmux refuses
 one), CR LF line ends everywhere (tmux takes them on ordinary lines but
 not after a `%if`, `%else` or `%endif`), a CR LF inside quotes as LF, and

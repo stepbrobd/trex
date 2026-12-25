@@ -70,8 +70,9 @@ var trexOptions = map[string]struct {
 	"window-status-last-style":     {},
 	"window-status-bell-style":     {},
 	"window-status-activity-style": {},
-	// Messages and prompts.
+	// Messages and prompts, and copy mode's selection and position.
 	"message-style": {},
+	"mode-style":    {},
 	// The borders' styles (internal/client/draw.go, frameBorders).
 	"pane-border-style":        {},
 	"pane-active-border-style": {},
