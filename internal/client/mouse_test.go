@@ -471,7 +471,8 @@ func TestGestureAbandoned(t *testing.T) {
 		mouseCall(t, "b2", "mouse", mpress(5, 4, "left", leftHeld)),
 		mouseCall(t, "b2", "mouse", mpress(5, 4, "right", map[string]bool{"left": true, "right": true})),
 		mouseCall(t, "b2", "mouse", r),
-		mouseCall(t, "b2", "mouse", mrelease(5, 4, "right")))
+		mouseCall(t, "b2", "mouse", mrelease(5, 4, "right")),
+		mouseCall(t, "b2", "focus", map[string]any{"action": "out"}))
 	if c.mouse.held != 0 || c.mouse.owner != "" {
 		t.Errorf("after focus out: %+v", c.mouse)
 	}
@@ -999,7 +1000,7 @@ func TestRandomGestures(t *testing.T) {
 		check := func(step string) {
 			t.Helper()
 			for _, cl := range rec.calls {
-				if cl.Method != "block.event" {
+				if cl.Method != "block.event" || strings.Contains(cl.Payload, `"type":"focus"`) {
 					continue
 				}
 				var p struct {

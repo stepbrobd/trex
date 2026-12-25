@@ -185,6 +185,12 @@ func (c *Client) handleInputNow(ev uv.Event) {
 	if _, blur := ev.(uv.BlurEvent); blur && c.mouseReporting {
 		c.endStaleGesture(ev) // focus out ends a gesture (mouseState)
 	}
+	switch ev.(type) {
+	case uv.FocusEvent:
+		c.sendFocus("in")
+	case uv.BlurEvent:
+		c.sendFocus("out")
+	}
 	if isKey && !modifierOnly(uv.Key(k)) && c.gestureHolds() {
 		// A key during a gesture that holds the window's size or the
 		// panes' sizes is taken as its release lost: the gesture ends
@@ -241,6 +247,19 @@ func (c *Client) sendPaste(block, text string) {
 		c.link.Go("block.event", pastePayload(c.session, block, part))
 	}
 	c.forwarded(block)
+}
+
+// sendFocus tells the focused pane that the terminal gained or lost the
+// focus, if the pane is trex's: it isn't use. The server sends it on if
+// the program asked (mode 1004), as it does a change of pane.
+func (c *Client) sendFocus(action string) {
+	if block := c.focused(); block != "" && c.online() && c.owns(block) {
+		c.link.Go("block.event", map[string]any{
+			"session_id": c.session,
+			"block_id":   block,
+			"event":      map[string]any{"type": "focus", "payload": map[string]string{"action": action}},
+		})
+	}
 }
 
 func pastePayload(session, block, text string) map[string]any {

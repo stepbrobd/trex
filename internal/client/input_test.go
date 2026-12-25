@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -700,4 +701,31 @@ func withoutHover(calls []call) []call {
 		out = append(out, c)
 	}
 	return out
+}
+
+// The terminal's focus goes to the focused pane while it is trex's, and
+// takes no pane.
+func TestTerminalFocus(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := ownClient(t)
+		settle(time.Second)
+		l.sent()
+		c.inputCh <- uv.BlurEvent{}
+		c.inputCh <- uv.FocusEvent{}
+		settle(time.Second)
+		focus := func(action string) call {
+			return call{"block.event", `{"block_id":"b0","event":{"payload":{"action":"` + action + `"},"type":"focus"},"session_id":"sess"}`}
+		}
+		if got := l.sent(); !slices.Equal(got, []call{focus("out"), focus("in")}) {
+			t.Errorf("sent %v", got)
+		}
+		f.setOwner("b0", "other")
+		settle(time.Second)
+		l.sent()
+		c.inputCh <- uv.FocusEvent{}
+		settle(time.Second)
+		if got := l.sent(); len(got) != 0 {
+			t.Errorf("another client's pane: sent %v", got)
+		}
+	})
 }
