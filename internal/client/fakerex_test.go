@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -1726,8 +1727,8 @@ func (f *fakeRex) setOwnerLocked(block, owner string) {
 func (f *fakeRex) next(block, gone string) string {
 	for _, take := range []bool{true, false} {
 		ln := f.line[block]
-		for i := len(ln) - 1; i >= 0; i-- {
-			e := ln[i]
+		for _, e := range slices.Backward(ln) {
+
 			if _, away := f.lostAt[e.client]; e.take == take && e.client != gone && !away {
 				return e.client
 			}
@@ -2090,9 +2091,7 @@ func (f *fakeRex) state() (dials []time.Time, opens map[string]int, links []*fak
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	opens = map[string]int{}
-	for b, n := range f.opens {
-		opens[b] = n
-	}
+	maps.Copy(opens, f.opens)
 	return append([]time.Time(nil), f.dials...), opens, append([]*fakeLink(nil), f.links...)
 }
 

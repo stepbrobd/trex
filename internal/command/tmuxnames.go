@@ -50,7 +50,7 @@ func TmuxCopyModeCommand(name string) bool { return tmuxCopyModeCommands[name] }
 // ("not supported in trex: NAME"), and what other refusals of things
 // only trex can't do match (errors.Is): a config counts them as skipped,
 // not as errors.
-var ErrUnsupported = errors.New("not supported in trex")
+var ErrUnsupported = errors.New("not supported in Trex")
 
 // UseTmuxNames makes Lookup judge names against tmux's commands as well
 // as the registry's, so a tmux command trex lacks is never taken for

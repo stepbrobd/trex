@@ -141,8 +141,7 @@ func readConfigFile(path string) (string, error) {
 // pathless is err without the path an *os.PathError names, keeping
 // os.ErrNotExist matchable.
 func pathless(err error) error {
-	var pe *os.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*os.PathError](err); ok {
 		return pe.Err
 	}
 	return err
@@ -161,8 +160,7 @@ func (c *Client) parseConfig(src string, r *confReport) ([]command.ConfCmd, erro
 	})
 	if err != nil {
 		line := 0
-		var se *command.SyntaxError
-		if errors.As(err, &se) {
+		if se, ok := errors.AsType[*command.SyntaxError](err); ok {
 			line = se.Line
 		}
 		r.add(line, err.Error()+": nothing in the file run", msgError)

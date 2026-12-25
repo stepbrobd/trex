@@ -489,8 +489,7 @@ func TestCallerCancelDuringHelloRetryWait(t *testing.T) {
 			t.Fatalf("got %v; want DeadlineExceeded", err)
 		}
 		_, err = e.s.Read(context.Background())
-		var rs *RestartError
-		if !errors.As(err, &rs) {
+		if _, ok := errors.AsType[*RestartError](err); !ok {
 			t.Fatalf("next Read: %v; want a RestartError", err)
 		}
 	})
@@ -537,8 +536,7 @@ func TestShortReadsStillReconnect(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3700*time.Microsecond)
 			_, err := e.s.Read(ctx)
 			cancel()
-			var rs *RestartError
-			if errors.As(err, &rs) {
+			if _, ok := errors.AsType[*RestartError](err); ok {
 				return
 			}
 			if !errors.Is(err, context.DeadlineExceeded) {

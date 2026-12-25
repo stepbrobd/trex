@@ -624,7 +624,7 @@ func TestCutText(t *testing.T) {
 func BenchmarkLayoutEqual(b *testing.B) {
 	v := floatViewB(b)
 	w := &v.Windows[0]
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		l := w.Layers[1]
 		l.LayerID += fmt.Sprint(i)
 		l.Bounds[0] += 0.05 * float64(i)

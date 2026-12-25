@@ -173,7 +173,7 @@ func rowOf(t *testing.T, term *libghostty.Terminal, y uint32) (string, bool) {
 	t.Helper()
 	cols, _ := term.Cols()
 	var b strings.Builder
-	for x := uint16(0); x < cols; x++ {
+	for x := range cols {
 		ref, err := term.GridRef(libghostty.Point{Tag: libghostty.PointTagScreen, X: x, Y: y})
 		if err != nil {
 			t.Fatalf("row %d: %v", y, err)

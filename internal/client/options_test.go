@@ -144,18 +144,18 @@ func TestRefusedBind(t *testing.T) {
 	c, _ := testClient(t, "")
 	for line, want := range map[string]string{
 		"bind c nosuchcmd":                                           "unknown command: nosuchcmd",
-		"bind c new -s x":                                            "not supported in trex: new-session",
-		"bind c choose-buffer":                                       "not supported in trex: choose-buffer",
+		"bind c new -s x":                                            "not supported in Trex: new-session",
+		"bind c choose-buffer":                                       "not supported in Trex: choose-buffer",
 		"bind c split-window -f":                                     "command split-window: unknown flag -f (usage: split-window [-bdhv] [-c start-directory] [-l size] [-t target-pane] [shell-command [argument ...]])",
 		"bind c display a b":                                         "command display-message: too many arguments (need at most 1) (usage: display-message [-aCIjlNpv] [-c target-client] [-d delay] [-F format] [-t target-pane] [message])",
-		`bind c if-shell "test -n x" "select-pane -L"`:               "if-shell without -F runs a shell command: not supported in trex",
-		`bind c if -F 1 "if 'true' next" prev`:                       "if-shell without -F runs a shell command: not supported in trex",
+		`bind c if-shell "test -n x" "select-pane -L"`:               "if-shell without -F runs a shell command: not supported in Trex",
+		`bind c if -F 1 "if 'true' next" prev`:                       "if-shell without -F runs a shell command: not supported in Trex",
 		`bind c if -F 1 "nosuch" prev`:                               "if-shell: unknown command: nosuch",
 		"bind Nope test-next-window":                                 "unknown key: Nope",
 		"bind None test-next-window":                                 "unknown key: None",
-		`bind c "test-next-window ; new"`:                            "not supported in trex: new-session",
-		"bind c test-next-window \\; run-shell 'echo hi'":            "not supported in trex: run-shell",
-		"bind -n C-h if-shell '$is_vim' 'send C-h' 'select-pane -L'": "if-shell without -F runs a shell command: not supported in trex",
+		`bind c "test-next-window ; new"`:                            "not supported in Trex: new-session",
+		"bind c test-next-window \\; run-shell 'echo hi'":            "not supported in Trex: run-shell",
+		"bind -n C-h if-shell '$is_vim' 'send C-h' 'select-pane -L'": "if-shell without -F runs a shell command: not supported in Trex",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)
@@ -225,12 +225,12 @@ func TestBind(t *testing.T) {
 // different trex command.
 func TestTmuxAliases(t *testing.T) {
 	for line, want := range map[string]string{
-		"new":        "not supported in trex: new-session",
-		"new -s x":   "not supported in trex: new-session",
-		"clock":      "not supported in trex: clock-mode",
-		"run 'ls'":   "not supported in trex: run-shell",
-		"run 'x'":    "not supported in trex: run-shell",
-		"set-hook x": "not supported in trex: set-hook",
+		"new":        "not supported in Trex: new-session",
+		"new -s x":   "not supported in Trex: new-session",
+		"clock":      "not supported in Trex: clock-mode",
+		"run 'ls'":   "not supported in Trex: run-shell",
+		"run 'x'":    "not supported in Trex: run-shell",
+		"set-hook x": "not supported in Trex: set-hook",
 		"sel":        "ambiguous command: sel, could be: select-layout, select-pane, select-window",
 	} {
 		c, rec := testClient(t, "")

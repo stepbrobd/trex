@@ -194,7 +194,7 @@ func TestBellLoop(t *testing.T) {
 		settle(time.Second)
 		onLoop(t, c, func() {
 			if len(c.bells) != 0 {
-				t.Errorf("switched in trex: bells %v", c.bells)
+				t.Errorf("switched in Trex: bells %v", c.bells)
 			}
 		})
 	})

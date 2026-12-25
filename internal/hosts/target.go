@@ -15,8 +15,8 @@ import "strings"
 // JoinTarget are the only places that know the syntax.
 func SplitTarget(s string) (session, host string, ok bool) {
 	head := s
-	if i := strings.Index(s, "://"); i >= 0 {
-		head = s[:i]
+	if before, _, ok := strings.Cut(s, "://"); ok {
+		head = before
 	}
 	i := strings.LastIndex(head, "@")
 	if i < 0 || i == len(s)-1 {

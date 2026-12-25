@@ -37,7 +37,7 @@ func TestIfShell(t *testing.T) {
 		{`if -F 1 "test-next-window; test-fail; new-window"; test-previous-window`, []call{nextW}, "shown: failed"},
 		{`if -F 1 "test-next-window; no-such-command"; test-previous-window`, nil, "if-shell: unknown command: no-such-command"},
 		// Refused before anything runs (checkIfShell).
-		{`test-next-window; if-shell 1 new-window; test-previous-window`, nil, "if-shell without -F runs a shell command: not supported in trex"},
+		{`test-next-window; if-shell 1 new-window; test-previous-window`, nil, "if-shell without -F runs a shell command: not supported in Trex"},
 		{`if -F 1`, nil, "command if-shell: too few arguments"},
 		{`if -F -t = 1 test-next-window`, nil, "if-shell: no mouse target"},
 	} {

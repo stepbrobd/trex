@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"ysun.co/trex/internal/render"
@@ -601,21 +602,22 @@ type titleState struct {
 // pane's own title (OSC 0 or 2), left out while it has none or the pane
 // isn't ready. A session with no active window is its name alone.
 func (c *Client) titleString() string {
-	t := c.view.Label
+	var t strings.Builder
+	t.WriteString(c.view.Label)
 	for i := range c.view.Windows {
 		w := &c.view.Windows[i]
 		if w.WindowID != c.win {
 			continue
 		}
-		t += fmt.Sprintf(":%d:%s", c.windowNumbers().shown(i), c.windowLabel(w))
+		t.WriteString(fmt.Sprintf(":%d:%s", c.windowNumbers().shown(i), c.windowLabel(w)))
 		if p := c.pane(w.FocusedBlockID); p != nil {
 			if pt, err := p.Term.Title(); err == nil && pt != "" {
-				t += ` - "` + pt + `"`
+				t.WriteString(` - "` + pt + `"`)
 			}
 		}
 		break
 	}
-	return t
+	return t.String()
 }
 
 // queueTitle queues the outer terminal's title (render.Title, which makes

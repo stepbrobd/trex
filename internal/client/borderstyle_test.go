@@ -22,10 +22,8 @@ func threePanes(t *testing.T, c *Client) {
 	t.Helper()
 	addDrawer(t, c)
 	c.view.Windows[0].FocusedBlockID = "b2"
-	setLayout(t, c, ptr(split("s0", "horizontal", 0.5, leaf("b0"), split("s1", "vertical", 0.5, leaf("b2"), leaf("b3")))), "b0", "b2", "b3")
+	setLayout(t, c, new(split("s0", "horizontal", 0.5, leaf("b0"), split("s1", "vertical", 0.5, leaf("b2"), leaf("b3")))), "b0", "b2", "b3")
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // checkBorders checks every tiled border cell of f: in active where it
 // is the focused pane's (layout's ActiveBorder, tmux's rule), else in

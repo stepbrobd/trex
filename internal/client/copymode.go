@@ -1197,7 +1197,7 @@ func copyArgs(block, cmd string, args []string, pipe bool) (noClip, noBuffer boo
 		return false, false, fmt.Errorf("send-keys: %s: too many arguments", cmd)
 	}
 	if pipe && len(args) > 0 && args[0] != "" {
-		log.Printf("copy-mode %s: %s: ignoring the command %q: trex copies to the clipboard only", block, cmd, args[0])
+		log.Printf("copy-mode %s: %s: ignoring the command %q: Trex copies to the clipboard only", block, cmd, args[0])
 	}
 	return noClip, noBuffer, nil
 }

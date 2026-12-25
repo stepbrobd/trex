@@ -634,7 +634,7 @@ func localFile(rest, local string) bool {
 	if host == "" {
 		return true
 	}
-	for _, label := range strings.Split(host, ".") {
+	for label := range strings.SplitSeq(host, ".") {
 		if label == "" {
 			return false
 		}

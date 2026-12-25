@@ -427,7 +427,7 @@ func TestBoxStatusCovered(t *testing.T) {
 		}
 		want := []rune(tc.line)
 		var gotLine, wantLine, gotHits strings.Builder
-		for x := 0; x < len(want); x++ {
+		for x := range want {
 			h := c.hit(x, y)
 			if c.boxCell(fa, x, y) {
 				w := want[x]

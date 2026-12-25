@@ -33,7 +33,7 @@ func runeWidth(r rune) int {
 // The grid has at least minRows rows, padded with blank ones.
 func newGrid(cols, minRows int, text string) *testGrid {
 	g := &testGrid{cols: cols}
-	for _, s := range strings.Split(text, "\n") {
+	for s := range strings.SplitSeq(text, "\n") {
 		var row []Cell
 		for _, r := range s {
 			w := runeWidth(r)

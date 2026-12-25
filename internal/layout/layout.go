@@ -518,13 +518,13 @@ func divide(n int, ratio float64) (before, after int, ok bool) {
 }
 
 func (res *Result) markRow(y, x, w int) {
-	for i := 0; i < w; i++ {
+	for i := range w {
 		res.set(x+i, y)
 	}
 }
 
 func (res *Result) markCol(x, y, h int) {
-	for i := 0; i < h; i++ {
+	for i := range h {
 		res.set(x, y+i)
 	}
 }
@@ -1030,8 +1030,8 @@ func (r *Result) PaneBorder(block string, d Dir) (b Border, sign int, ok bool) {
 	}
 	// path[0] is the root's split; walk from the pane up.
 	first := -1
-	for i := len(path) - 1; i >= 0; i-- {
-		col := path[i].s.Direction != "vertical"
+	for i, p := range slices.Backward(path) {
+		col := p.s.Direction != "vertical"
 		if first < 0 {
 			if col != vertical {
 				continue
@@ -1040,7 +1040,7 @@ func (r *Result) PaneBorder(block string, d Dir) (b Border, sign int, ok bool) {
 		} else if col != vertical {
 			break // the chain (a tmux row or column) ends
 		}
-		if path[i].before {
+		if p.before {
 			first = i
 			break
 		}

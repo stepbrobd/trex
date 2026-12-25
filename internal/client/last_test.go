@@ -300,8 +300,8 @@ func TestLastCommands(t *testing.T) {
 		{"select-pane -l -t :1", true, nil, "no last pane"},
 		{"select-pane -l -D", true, []string{"session.focus_block b2"}, ""}, // -l wins, as in tmux
 		{"select-pane -l -Z", true, []string{"session.focus_block b2"}, ""}, // not zoomed
-		{"select-pane -Z", true, nil, "select-pane -Z: not supported in trex"},
-		{"select-pane -Z -t .1", true, nil, "select-pane -Z: not supported in trex"},
+		{"select-pane -Z", true, nil, "select-pane -Z: not supported in Trex"},
+		{"select-pane -Z -t .1", true, nil, "select-pane -Z: not supported in Trex"},
 		{"select-pane -t !", true, []string{"session.focus_block b2"}, ""},
 		{"select-pane -t :.!", true, []string{"session.focus_block b2"}, ""},
 		{"select-pane -t {last}", true, []string{"session.focus_block b2"}, ""},

@@ -104,7 +104,7 @@ func init() {
 	slices.SortFunc(defs, func(a, b *Def) int { return strings.Compare(a.Name, b.Name) })
 	for name := range trexOptions {
 		if byName[name] == nil {
-			panic("options: trex supports " + name + ", which tmux doesn't have")
+			panic("options: Trex supports " + name + ", which tmux doesn't have")
 		}
 	}
 }
@@ -375,7 +375,7 @@ func (v *Values) setArray(t target, r Result, value string, hasValue bool, f Fla
 	case f.Append:
 		// tmux 3.8 (measured) appends each comma-separated part, the
 		// empty ones dropped: set -ga terminal-overrides ",x:Tc" adds x:Tc.
-		for _, part := range strings.Split(value, ",") {
+		for part := range strings.SplitSeq(value, ",") {
 			if part == "" {
 				continue
 			}

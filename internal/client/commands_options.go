@@ -58,13 +58,13 @@ func cmdSetOption(x *Ctx, a *command.Args) error {
 			x.reportSkip(r.Def.Name + ": " + r.Refused)
 		}
 	case r.Def.Class == options.Accepted:
-		log.Printf("set-option: %q has no effect in trex", r.Def.Name)
+		log.Printf("set-option: %q has no effect in Trex", r.Def.Name)
 		if x.Src == SrcFile {
-			x.reportSkip(r.Def.Name + ": no effect in trex")
+			x.reportSkip(r.Def.Name + ": no effect in Trex")
 		}
 	case r.Changed && r.Def.Class == options.Supported:
 		if col := undrawable(r.Def.Type, value); col != "" {
-			x.c.skip(x, r.Def.Name+": trex can't draw the colour "+col)
+			x.c.skip(x, r.Def.Name+": Trex can't draw the colour "+col)
 		}
 		x.c.optionChanged(x, r.Def.Name)
 	case r.Changed && r.Def.Class == options.User:

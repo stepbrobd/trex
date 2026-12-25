@@ -371,7 +371,7 @@ func TestEqual(t *testing.T) {
 // itself, and its fractions fit the window (x+w and y+h at most 1).
 func TestFractionsRoundTrip(t *testing.T) {
 	for _, n := range []int{1, 3, 7, 24, 29, 80, 99, 100, 211, 317} {
-		for at := 0; at < n; at++ {
+		for at := range n {
 			for size := 1; at+size <= n; size++ {
 				// The same numbers across and down: every value compared.
 				r := Rect{at, at, size, size}

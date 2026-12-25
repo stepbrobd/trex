@@ -471,9 +471,9 @@ func TestDisplayPanesArgs(t *testing.T) {
 		"display-panes -d abc":         "delay invalid",
 		"display-panes -d -5":          "delay too small",
 		"display-panes -d 99999999999": "delay too large",
-		"display-panes -t 1":           "display-panes -t: not supported in trex",
-		"display-panes -k":             "display-panes -k: not supported in trex",
-		"displayp 'select-pane -t %%'": "display-panes template: not supported in trex",
+		"display-panes -t 1":           "display-panes -t: not supported in Trex",
+		"display-panes -k":             "display-panes -k: not supported in Trex",
+		"displayp 'select-pane -t %%'": "display-panes template: not supported in Trex",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)

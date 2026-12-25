@@ -3,6 +3,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -263,12 +264,12 @@ func copyClientPrefix(t *testing.T, prefix string) *Client {
 // sentKey is the key event of the last client.key sent.
 func sentKey(t *testing.T, rec *fakeLink) keys.Event {
 	t.Helper()
-	for i := len(rec.calls) - 1; i >= 0; i-- {
-		if rec.calls[i].Method == "client.key" {
+	for _, v := range slices.Backward(rec.calls) {
+		if v.Method == "client.key" {
 			var p struct {
 				Key keys.Event `json:"key"`
 			}
-			json.Unmarshal([]byte(rec.calls[i].Payload), &p)
+			json.Unmarshal([]byte(v.Payload), &p)
 			return p.Key
 		}
 	}

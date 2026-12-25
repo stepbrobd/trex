@@ -504,7 +504,7 @@ func (w *logLines) matching(s string) []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var m []string
-	for _, l := range strings.Split(w.buf.String(), "\n") {
+	for l := range strings.SplitSeq(w.buf.String(), "\n") {
 		if strings.Contains(l, s) {
 			m = append(m, l)
 		}

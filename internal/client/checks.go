@@ -72,7 +72,7 @@ func checkSendKeys(a *command.Args) error {
 	}
 	if cmd := a.Positional[0]; !isCopyModeCommand(cmd) {
 		if command.TmuxCopyModeCommand(cmd) {
-			return unsupportedf("send-keys -X %s: not supported in trex", cmd)
+			return unsupportedf("send-keys -X %s: not supported in Trex", cmd)
 		}
 		return fmt.Errorf("send-keys: unknown copy-mode command: %s", cmd)
 	}

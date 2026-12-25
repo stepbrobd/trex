@@ -17,13 +17,13 @@ var trexOptions = map[string]struct {
 	"set-clipboard":       {},
 	"mode-keys": {dflt: "vi", refuse: func(v string) string {
 		if v != "vi" {
-			return "trex has vi keys only"
+			return "Trex has vi keys only"
 		}
 		return ""
 	}},
 	"renumber-windows": {dflt: "on", refuse: func(v string) string {
 		if v != "on" {
-			return "trex always numbers windows by position"
+			return "Trex always numbers windows by position"
 		}
 		return ""
 	}},
@@ -92,7 +92,7 @@ var trexOptions = map[string]struct {
 	// set -ga window-size manual, then show -g window-size (latestmanual).
 	"window-size": {refuse: func(v string) string {
 		if v != "latest" && v != "manual" {
-			return v + " is not supported in trex"
+			return v + " is not supported in Trex"
 		}
 		return ""
 	}},

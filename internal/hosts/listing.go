@@ -53,14 +53,12 @@ func ListAll(ctx context.Context, c Caller, version string) ([]Listing, error) {
 			skip[i] = true
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			out[i].Sessions, skip[i], out[i].Err = listHost(ctx, h, self, version)
 			if errors.Is(out[i].Err, context.DeadlineExceeded) {
 				out[i].Err = ErrTimedOut
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	var kept []Listing

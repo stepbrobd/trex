@@ -152,8 +152,7 @@ func (e *env) final(t *testing.T, within time.Duration) error {
 	for {
 		select {
 		case r := <-e.reads:
-			var rs *RestartError
-			if errors.As(r.err, &rs) {
+			if rs, ok := errors.AsType[*RestartError](r.err); ok {
 				t.Fatalf("restarted (%v); want a final error", rs)
 			}
 			if r.err != nil {

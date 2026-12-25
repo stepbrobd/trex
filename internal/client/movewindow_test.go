@@ -204,7 +204,7 @@ func TestMoveWindowCalls(t *testing.T) {
 		{0, "move-window -t @1", nil, "can't find window: @1"},
 		{0, "move-window -t =", nil, "move-window: no mouse target"},
 		{0, "move-window -s =", nil, "move-window: no mouse target"},
-		{0, "move-window -k -t 0", nil, "move-window -k: not supported in trex (the window takes the position and the others shift)"},
+		{0, "move-window -k -t 0", nil, "move-window -k: not supported in Trex (the window takes the position and the others shift)"},
 	} {
 		c, rec := fourWindowClient(t)
 		mustRun(t, c, "set -g base-index "+strconv.Itoa(tc.base))

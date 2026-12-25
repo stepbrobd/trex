@@ -154,9 +154,9 @@ func TestStatusRowMouse(t *testing.T) {
 // line from a config file.
 func TestStatusOptionsSkipped(t *testing.T) {
 	want := map[string]string{
-		"set -g status-bg SlateBlue":           "status-bg: trex can't draw the colour SlateBlue",
-		"set -g status-style bg=orange,fg=red": "status-style: trex can't draw the colour orange",
-		"set -g status 2":                      "status 2: trex shows one status line",
+		"set -g status-bg SlateBlue":           "status-bg: Trex can't draw the colour SlateBlue",
+		"set -g status-style bg=orange,fg=red": "status-style: Trex can't draw the colour orange",
+		"set -g status 2":                      "status 2: Trex shows one status line",
 	}
 	c, _ := testClient(t, "")
 	for line, msg := range want {
@@ -181,7 +181,7 @@ func TestParseStyle(t *testing.T) {
 		"bg=red,bold,reverse,nobold":  {Style: render.Style{Bg: pal(1), Attrs: render.AttrInverse}},
 		"fg=red,default":              {},
 		"curly-underscore,acs":        {Style: render.Style{Attrs: render.AttrUnderline}},
-		"noattr,fill=red,us=red,bold": {Style: render.Style{Attrs: render.AttrBold}, noattr: true, fill: ptr(pal(1))},
+		"noattr,fill=red,us=red,bold": {Style: render.Style{Attrs: render.AttrBold}, noattr: true, fill: new(pal(1))},
 	} {
 		if got, ok := parseStyle(in); !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: %+v, %v; want %+v", in, got, ok, want)

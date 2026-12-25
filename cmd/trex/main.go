@@ -117,7 +117,7 @@ func openTunnel(ctx context.Context, target tunnel.Target) (string, func(), erro
 		return "", nil, err
 	}
 	if t.Asked {
-		fmt.Fprintf(os.Stderr, "trex: ssh can't connect to %s without asking you, so trex can't reconnect if the connection drops\n", safeText(target.Host))
+		fmt.Fprintf(os.Stderr, "trex: ssh can't connect to %s without asking you, so Trex can't reconnect if the connection drops\n", safeText(target.Host))
 	}
 	return t.Socket, t.Close, nil
 }

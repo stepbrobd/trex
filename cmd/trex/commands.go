@@ -35,7 +35,7 @@ func newRoot() *cobra.Command {
 		Short: "A tmux-like terminal client for Rex",
 		Long: `A tmux-like terminal client for Rex.
 
-With no command, trex attaches to the first session, or creates one if there
+With no command, Trex attaches to the first session, or creates one if there
 are none. A command may be cut to any prefix that only it has, as in tmux.
 For windows, panes and scripts from a shell, use rex.`,
 		Version:          version,
@@ -52,7 +52,7 @@ For windows, panes and scripts from a shell, use rex.`,
 	}
 	cobra.EnablePrefixMatching = true
 	root.SetVersionTemplate("trex {{.Version}}\n")
-	root.Flags().BoolP("version", "V", false, "print trex's version")
+	root.Flags().BoolP("version", "V", false, "print Trex's version")
 	root.Flags().StringArrayVarP(&a.files, "file", "f", nil, "read this config `file` instead of tmux's own (repeatable)")
 	f := root.PersistentFlags()
 	f.StringVarP(&a.server, "server", "S", defaultServer(), "Rex `server`: a host's label (see rex hosts), a unix socket, ssh://[USER@]HOST[:PORT][/SOCKET], http[s]://HOST[:PORT], HOST:PORT or HOST")

@@ -404,7 +404,7 @@ func TestDrawWritesNothingDropped(t *testing.T) {
 					if rng.IntN(2) == 0 {
 						f.Text(rng.IntN(w), y, hostileText(rng, 1+rng.IntN(20)), Style{Attrs: AttrBold})
 					}
-					for x := 0; x < w; x++ {
+					for x := range w {
 						if rng.IntN(3) == 0 {
 							c := Cell{Text: hostileText(rng, rng.IntN(4)), Width: uint8(1 + rng.IntN(2))}
 							f.Set(x, y, c)
@@ -516,7 +516,7 @@ func TestOuterClusteringPairs(t *testing.T) {
 			}
 			o := outerShows(t, d, w, 1, out.Bytes())
 			var got strings.Builder
-			for x := 0; x < w; x++ {
+			for x := range w {
 				if c := o.At(x, 0); c.Width != 0 {
 					got.WriteString("[" + c.Text + "]")
 				}
@@ -666,7 +666,7 @@ func outerMatches(f, o *Frame) error {
 		}
 		if !ok {
 			var row strings.Builder
-			for x := 0; x < w; x++ {
+			for x := range w {
 				fmt.Fprintf(&row, "[%+q|%+q]", f.Cells[j/w*w+x].Text, o.Cells[j/w*w+x].Text)
 			}
 			return fmt.Errorf("cell %d,%d %+q shows %+q\nframe|outer: %s", x, j/w, c.Text, got, row.String())
@@ -767,7 +767,7 @@ func TestOuterScan(t *testing.T) {
 			o := drawPane(t, d, term, w, h, "outer")
 			term.Close()
 			for y, cp := range batch {
-				for x := 0; x < w; x++ {
+				for x := range w {
 					c := f.At(x, y)
 					if c.Text != "x" && c.Text != "y" || o.At(x, y).Text == c.Text {
 						continue
@@ -895,7 +895,7 @@ func TestOuterOneEdit(t *testing.T) {
 			for _, lead := range []string{"a", "|"} {
 				w := 2*n + 8
 				base := pane(w, lead+strings.Join(k.unit[:n], "")+"bc|")
-				for x := 0; x < w; x++ {
+				for x := range w {
 					c := base.Cells[x]
 					if c.Width == 0 {
 						continue

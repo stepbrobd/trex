@@ -168,7 +168,7 @@ func TestBindChecks(t *testing.T) {
 		"bind y send -X no-such-motion":           "send-keys: unknown copy-mode command: no-such-motion",
 		"bind y send -X -N 0 cursor-up":           "send-keys: repeat count too small",
 		"bind y command-prompt -T nope":           "unknown type: nope",
-		`bind y if -F 1 "if -F 1 'if true next'"`: "if-shell without -F runs a shell command: not supported in trex",
+		`bind y if -F 1 "if -F 1 'if true next'"`: "if-shell without -F runs a shell command: not supported in Trex",
 		`bind y if -F 1 "send-keys -X x"`:         "if-shell: send-keys: unknown copy-mode command: x",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
@@ -251,11 +251,11 @@ func TestEmptyBinds(t *testing.T) {
 func TestRefusedValueShown(t *testing.T) {
 	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g mode-keys emacs")
-	if c.message != "mode-keys: trex has vi keys only" {
+	if c.message != "mode-keys: Trex has vi keys only" {
 		t.Errorf("message %q", c.message)
 	}
 	mustRun(t, c, "set -g renumber-windows off")
-	if c.message != "renumber-windows: trex always numbers windows by position" {
+	if c.message != "renumber-windows: Trex always numbers windows by position" {
 		t.Errorf("message %q", c.message)
 	}
 	c.message = ""

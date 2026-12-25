@@ -1490,7 +1490,7 @@ func (c *Client) sessionEmptied() {
 			stay("the session has a window again")
 			return
 		case !r.othersLeaving(c.clientID):
-			stay("a client other than trex is attached")
+			stay("a client other than Trex is attached")
 			return
 		}
 		request(c, "session.list_blocks", map[string]any{"session_id": id}, func(r blockList, err error) {

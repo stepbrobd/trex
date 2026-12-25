@@ -62,18 +62,6 @@ func init() {
 	}
 }
 
-// checkAll runs each check, and fails with the first error.
-func checkAll(checks ...func(*command.Args) error) func(*command.Args) error {
-	return func(a *command.Args) error {
-		for _, ch := range checks {
-			if err := ch(a); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-}
-
 // checkSizes checks that each of flags given is a size: a number of
 // cells, or a percentage of the window (50%).
 func checkSizes(name, flags string) func(*command.Args) error {

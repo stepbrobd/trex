@@ -77,7 +77,7 @@ func mcExec(x *Ctx, a *command.Args, vc int, fail bool) error {
 				}
 			}
 		}
-		for K := 0; K < L; K++ {
+		for K := range L {
 			if !ml.template && !s.lists[K].template && !s.lists[K].refused && len(s.lists[K].ran) == 0 && !s.lists[K].excused {
 				s.v("list %d started before earlier list %d", L, K)
 			}
@@ -132,7 +132,7 @@ func TestListsModel(t *testing.T) {
 	old := listWait
 	listWait = 24 * time.Hour
 	defer func() { listWait = old }()
-	for seed := int64(0); seed < 300; seed++ {
+	for seed := range int64(300) {
 		synctest.Test(t, func(t *testing.T) {
 			rng := rand.New(rand.NewSource(seed))
 			c, f, l := loopClient(t, paneCalls, withWindow("w2", "b9", "me"))
@@ -151,7 +151,7 @@ func TestListsModel(t *testing.T) {
 					}
 				})
 			}
-			for op := 0; op < 30; op++ {
+			for op := range 30 {
 				switch k := rng.Intn(10); {
 				case k < 4:
 					L := len(s.lists)

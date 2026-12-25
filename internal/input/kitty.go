@@ -69,7 +69,7 @@ func kittyAlternates(f []byte, ev uv.Event) uv.Event {
 	// shift (or caps lock) and a printable key, and nothing more.
 	hasText := false // a text code point other than 0, as the decoder reads them
 	if len(params) > 2 {
-		for _, t := range bytes.Split(params[2], []byte(":")) {
+		for t := range bytes.SplitSeq(params[2], []byte(":")) {
 			if r, ok := codePoint(t); !ok || r != 0 {
 				hasText = true
 			}

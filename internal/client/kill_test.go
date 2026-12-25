@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -240,12 +241,7 @@ func TestKillSession(t *testing.T) {
 }
 
 func slicesHave(s []string, v string) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s, v)
 }
 
 // prefix x and prefix & ask first, with tmux's prompts; y kills the pane

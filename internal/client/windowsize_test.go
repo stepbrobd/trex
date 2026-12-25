@@ -119,7 +119,7 @@ func TestWindowSizeRefused(t *testing.T) {
 	mustRun(t, c, "set -g window-size manual")
 	for _, v := range []string{"smallest", "largest"} {
 		mustRun(t, c, "set -g window-size "+v)
-		if want := "window-size: " + v + " is not supported in trex"; c.message != want {
+		if want := "window-size: " + v + " is not supported in Trex"; c.message != want {
 			t.Errorf("message %q, want %q", c.message, want)
 		}
 		if got := c.opt.String("window-size"); got != "manual" {
@@ -132,7 +132,7 @@ func TestWindowSizeRefused(t *testing.T) {
 	if errs := msgTexts(c, false); len(errs) != 0 {
 		t.Errorf("errors %q", errs)
 	}
-	want := []string{"~/.tmux.conf:1: window-size: smallest is not supported in trex"}
+	want := []string{"~/.tmux.conf:1: window-size: smallest is not supported in Trex"}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("skips\n%s", strings.Join(got, "\n"))
 	}

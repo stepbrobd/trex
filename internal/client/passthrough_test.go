@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -965,9 +966,7 @@ func TestEventDroppedClipboard(t *testing.T) {
 	clip := func(over map[string]any) map[string]any {
 		p := map[string]any{"event_type": "block_event", "session_id": "sess", "block_id": "b2",
 			"creator_name": terminalCreator, "block_event_name": "clipboard_written", "size": 2000000}
-		for k, v := range over {
-			p[k] = v
-		}
+		maps.Copy(p, over)
 		return p
 	}
 	synctest.Test(t, func(t *testing.T) {

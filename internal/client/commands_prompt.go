@@ -90,7 +90,7 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	}
 	switch p, ok := a.Get('p'); {
 	case ok:
-		for _, l := range strings.Split(p, ",") {
+		for l := range strings.SplitSeq(p, ",") {
 			o.Fields = append(o.Fields, PromptField{Label: c.expandText(l, target) + " "})
 		}
 	case len(a.Positional) > 0:

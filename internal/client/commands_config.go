@@ -153,7 +153,7 @@ func showOptions(x *Ctx, a *command.Args, scope options.Scope) error {
 	var lines []helpLine
 	add := func(name, value string) {
 		if values {
-			for _, l := range strings.Split(value, "\n") {
+			for l := range strings.SplitSeq(value, "\n") {
 				lines = append(lines, helpLine{text: l})
 			}
 			return

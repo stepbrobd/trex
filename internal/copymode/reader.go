@@ -254,7 +254,7 @@ func (r *reader) backToIndentation() {
 	r.startOfLine(true)
 	for py := r.cy; py <= r.maxY(); py++ {
 		xx := r.v.lineLength(py)
-		for px := 0; px < xx; px++ {
+		for px := range xx {
 			if c := r.v.cell(px, py); !isBlank(c) && !isPadding(c) {
 				r.cx, r.cy = px, py
 				return

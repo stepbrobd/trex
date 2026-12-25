@@ -165,10 +165,10 @@ func TestSampleConfig(t *testing.T) {
 		t.Errorf("errors\n%s", strings.Join(got, "\n"))
 	}
 	wantSkips := []string{
-		"~/.tmux.conf:23: escape-time: no effect in trex",
-		"~/.tmux.conf:24: history-limit: no effect in trex",
-		"~/.tmux.conf:32: not supported in trex: run-shell",
-		"~/.tmux.conf:34: if-shell without -F runs a shell command: not supported in trex",
+		"~/.tmux.conf:23: escape-time: no effect in Trex",
+		"~/.tmux.conf:24: history-limit: no effect in Trex",
+		"~/.tmux.conf:32: not supported in Trex: run-shell",
+		"~/.tmux.conf:34: if-shell without -F runs a shell command: not supported in Trex",
 		"~/.tmux.conf:43: new-window: not run from a config file",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, wantSkips) {
@@ -709,7 +709,7 @@ func TestConfigMessageDetails(t *testing.T) {
 	log.SetOutput(&logged)
 	defer log.SetOutput(os.Stderr)
 	mustRun(t, c, `source "`+strings.ReplaceAll(name, "\n", `\n`)+`"`)
-	for _, l := range strings.Split(logged.String(), "\n") {
+	for l := range strings.SplitSeq(logged.String(), "\n") {
 		if strings.HasPrefix(l, "b.conf") {
 			t.Errorf("a log line split: %q", logged.String())
 		}
@@ -732,11 +732,11 @@ bind g command-prompt 'display ${HOME}/%%'
 		t.Errorf("errors %q", errs)
 	}
 	want := []string{
-		"~/.tmux.conf:1: new-window -k: not supported in trex",
-		"~/.tmux.conf:2: split-window -f: not supported in trex",
-		"~/.tmux.conf:4: send-keys -X pipe: not supported in trex",
-		"~/.tmux.conf:6: source-file -F: not supported in trex",
-		"~/.tmux.conf:7: resize-pane -T: not supported in trex",
+		"~/.tmux.conf:1: new-window -k: not supported in Trex",
+		"~/.tmux.conf:2: split-window -f: not supported in Trex",
+		"~/.tmux.conf:4: send-keys -X pipe: not supported in Trex",
+		"~/.tmux.conf:6: source-file -F: not supported in Trex",
+		"~/.tmux.conf:7: resize-pane -T: not supported in Trex",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("skips\n%s", strings.Join(got, "\n"))
@@ -820,8 +820,8 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 	c2, _ := configClient(t, Options{}, defaultPaths(home)...)
 	if got := msgTexts(c2, true); !slices.Equal(got, []string{
-		"~/.tmux.conf:1: split-window -f: not supported in trex",
-		"~/.tmux.conf:2: split-window -f: not supported in trex",
+		"~/.tmux.conf:1: split-window -f: not supported in Trex",
+		"~/.tmux.conf:2: split-window -f: not supported in Trex",
 	}) {
 		t.Errorf("skips %q", got)
 	}

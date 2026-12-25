@@ -973,8 +973,7 @@ func (s *Search) Do(v *View, text func(deadline time.Time) (*Text, error), cmd s
 			s.Query, s.shown, s.Marking = nil, nil, false
 			// The pattern as typed: the compiled one has (?i) or
 			// rewritten anchors.
-			var se *syntax.Error
-			if errors.As(err, &se) {
+			if se, ok := errors.AsType[*syntax.Error](err); ok {
 				return false, errors.New("invalid regex: " + string(se.Code) + ": `" + args[0] + "`")
 			}
 			return false, errors.New("invalid regex: `" + args[0] + "`")

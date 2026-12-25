@@ -501,15 +501,13 @@ func retryFresh(c *Conn, err error) bool {
 	if c.Err() != nil {
 		return false // the control connection is gone
 	}
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
 		// data.connect refused. "conflict": "The request can succeed once
 		// the state changes", such as a limit that was reached. Anything
 		// else, such as not_found for a closed block, won't change.
 		return apiErr.Code == "conflict"
 	}
-	var rej *RejectError
-	if errors.As(err, &rej) {
+	if rej, ok := errors.AsType[*RejectError](err); ok {
 		// "Treat a reason you don't know as a failure."
 		switch rej.Reason {
 		case 0x01, 0x02, 0x04, 0x06: // ticket, already connected, limit, server failure

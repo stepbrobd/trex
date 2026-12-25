@@ -268,9 +268,9 @@ func TestBarUnsupported(t *testing.T) {
 		}
 	}
 	want := []string{
-		"format: #(...) not run: trex runs no shell command",
-		"format: #{prefix_highlight} is empty: trex doesn't have it",
-		"format: #{N:...} is empty: trex doesn't have it",
+		"format: #(...) not run: Trex runs no shell command",
+		"format: #{prefix_highlight} is empty: Trex doesn't have it",
+		"format: #{N:...} is empty: Trex doesn't have it",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("said\n%s", strings.Join(got, "\n"))

@@ -23,17 +23,17 @@ func TestTmuxNames(t *testing.T) {
 	r := tmuxRegistry()
 	tests := []struct{ name, want, err string }{
 		{"neww", "new-window", ""},
-		{"new", "", "not supported in trex: new-session"}, // tmux's alias, not a prefix of new-window
-		{"new-session", "", "not supported in trex: new-session"},
-		{"rename", "", "not supported in trex: rename-session"},
+		{"new", "", "not supported in Trex: new-session"}, // tmux's alias, not a prefix of new-window
+		{"new-session", "", "not supported in Trex: new-session"},
+		{"rename", "", "not supported in Trex: rename-session"},
 		{"display", "display-message", ""},
-		{"displayp", "", "not supported in trex: display-panes"},
+		{"displayp", "", "not supported in Trex: display-panes"},
 		{"display-p", "", "ambiguous command: display-p, could be: display-panes, display-popup"},
 		{"split", "split-window", ""},
 		{"spl", "split-window", ""},
 		{"new-w", "new-window", ""},
 		{"sel", "", "ambiguous command: sel, could be: select-layout, select-pane, select-window"},
-		{"select-w", "", "not supported in trex: select-window"},
+		{"select-w", "", "not supported in Trex: select-window"},
 		{"trex-only", "trex-only-thing", ""},
 		{"trex-only-thing", "trex-only-thing", ""},
 		{"nope", "", "unknown command: nope"},
@@ -71,7 +71,7 @@ func TestParseWords(t *testing.T) {
 		{[]string{"split-window -h ; select-pane"}, "split-window -h ; select-pane", ""}, // one word: a command line
 		{[]string{"display", "x;y"}, "display x;y", ""},
 		{[]string{"display", "a", "b"}, "", "command display-message: too many arguments (need at most 1) (usage: display-message)"},
-		{[]string{"new", "-s", "x"}, "", "not supported in trex: new-session"},
+		{[]string{"new", "-s", "x"}, "", "not supported in Trex: new-session"},
 		{[]string{"split-window", "-l", "1"}, "", "command split-window: unknown flag -l (usage: split-window)"},
 		{nil, "", ""},
 	}

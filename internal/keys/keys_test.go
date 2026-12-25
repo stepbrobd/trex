@@ -297,7 +297,7 @@ func TestModifierSubsets(t *testing.T) {
 		return strings.Contains(e.Mods, "ctrl") && e.Text != "" && e.Text != "^" && e.Text != "_" && e.Text != "?"
 	}
 	n := 0
-	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
 		if strings.HasPrefix(line, "#") {
 			continue
 		}

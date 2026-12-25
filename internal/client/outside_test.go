@@ -819,7 +819,7 @@ func TestOutsideCommandCountsLatest(t *testing.T) {
 		pump(c)
 		b, ok := sentBounds(t, rec.sent(), "session.new_layer")
 		if got := layout.Cells(b, layout.Rect{W: 40, H: 11}); !ok || got != (layout.Rect{X: 10, Y: 0, W: 15, H: 3}) {
-			t.Errorf("new-pane: %v is %+v in trex's window, want 15x3 at 10,0", b, got)
+			t.Errorf("new-pane: %v is %+v in Trex's window, want 15x3 at 10,0", b, got)
 		}
 	})
 }

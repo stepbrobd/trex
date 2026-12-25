@@ -13,6 +13,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand"
 	"os"
 	"slices"
@@ -452,9 +453,7 @@ func (h *rvHarness) check() []string {
 			}
 		}
 		sizes = map[string]size{}
-		for k, v := range c.sizes {
-			sizes[k] = v
-		}
+		maps.Copy(sizes, c.sizes)
 		if c.lay == nil {
 			return
 		}
@@ -602,7 +601,7 @@ func TestSizeOthersLeaveWhileCallOut(t *testing.T) {
 		l.answerHeld()
 		settle(time.Second)
 		if got := f.sizeOf("b0"); got != want {
-			t.Errorf("b0's terminal is %v, trex draws and believes %v; resizes sent after the take: %v", got, want, paneResizes(t, l.sent(), "b0"))
+			t.Errorf("b0's terminal is %v, Trex draws and believes %v; resizes sent after the take: %v", got, want, paneResizes(t, l.sent(), "b0"))
 		}
 	})
 }

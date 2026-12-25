@@ -200,7 +200,7 @@ outer:
 		if i < 0 {
 			return uv.Key{}, fmt.Errorf("unknown key: %s", s)
 		}
-		for _, m := range strings.Split(rest[:i], "+") {
+		for m := range strings.SplitSeq(rest[:i], "+") {
 			lm, ok := legacyMods[strings.ToLower(m)]
 			if !ok {
 				return uv.Key{}, fmt.Errorf("unknown key: %s", s)

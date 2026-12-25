@@ -141,7 +141,7 @@ func TestMovePane(t *testing.T) {
 	floatCmd(t, nil, "move-pane -z 0", "", jcall(t, "session.raise_layer", map[string]any{"session_id": "sess", "layer_id": layA}))
 	floatCmd(t, nil, "move-pane -P backward-loop", "", jcall(t, "session.raise_layer", map[string]any{"session_id": "sess", "layer_id": layA}))
 	floatCmd(t, nil, "move-pane -t .0 -X 1", "pane is not floating")
-	floatCmd(t, nil, "move-pane", "move-pane without -X, -Y, -U, -D, -L, -R, -P or -z: not supported in trex")
+	floatCmd(t, nil, "move-pane", "move-pane without -X, -Y, -U, -D, -L, -R, -P or -z: not supported in Trex")
 	floatCmd(t, nil, "move-pane -P middle", "invalid position: middle")
 	floatCmd(t, nil, "move-pane -z front", "z-index invalid")
 	// Between three: forward puts it just above the one in front of it.
