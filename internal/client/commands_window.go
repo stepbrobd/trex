@@ -11,8 +11,8 @@ import (
 )
 
 func init() {
-	commands.Register(command.Spec{Name: "new-window", Alias: "neww", Flags: "c:", MaxArgs: -1, Usage: "[-c start-directory]",
-		ViewChanging: true, Check: checkNoShellCommand("new-window")}, cmdNewWindow)
+	commands.Register(command.Spec{Name: "new-window", Alias: "neww", Flags: "c:dn:", MaxArgs: -1,
+		Usage: "[-d] [-c start-directory] [-n window-name] [shell-command [argument ...]]", ViewChanging: true}, cmdNewWindow)
 	commands.Register(command.Spec{Name: "next-window", Alias: "next", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdNextWindow)
 	commands.Register(command.Spec{Name: "previous-window", Alias: "prev", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdPreviousWindow)
 	commands.Register(command.Spec{Name: "select-window", Alias: "selectw", Flags: "lTt:", Usage: "[-lT] [-t target-window]", ViewChanging: true}, cmdSelectWindow)
@@ -44,11 +44,20 @@ func init() {
 	bindDefault("root", "WheelDownStatus", "next-window", "Select the next window")
 }
 
-// cmdNewWindow makes a window. The server makes it the active one, so trex
-// says first which it shows: keys typed before the new view then go to the
-// new window, not to the one trex would assert for them.
+// cmdNewWindow makes a window. Without -d the server makes it the active
+// one, so trex says first which it shows: keys typed before the new view
+// then go to the new window, not to the one trex would assert for them.
 func cmdNewWindow(x *Ctx, a *command.Args) error {
-	x.goViewAsserted("session.new_window", map[string]any{"session_id": x.c.session, "layout": shellLayout(a)}, x.newWindowMade)
+	p := map[string]any{"session_id": x.c.session, "layout": shellLayout(a)}
+	if name, ok := a.Get('n'); ok {
+		p["window_label"] = name
+	}
+	if a.Has('d') {
+		p["focus"] = false
+		x.goView("session.new_window", p)
+		return nil
+	}
+	x.goViewAsserted("session.new_window", p, x.newWindowMade)
 	return nil
 }
 

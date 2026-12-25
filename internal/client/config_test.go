@@ -718,8 +718,8 @@ func TestConfigMessageDetails(t *testing.T) {
 
 // trex's own refusals of what tmux takes are skips, worded so.
 func TestConfigSkipWording(t *testing.T) {
-	home := configHome(t, map[string]string{".tmux.conf": `bind a new-window htop
-bind b split-window -h "htop"
+	home := configHome(t, map[string]string{".tmux.conf": `bind a new-window -k htop
+bind b split-window -fh "htop"
 bind c send-keys C-l
 bind d send -X pipe "cat"
 bind e if -F "#{nosuch}" "display x"
@@ -732,8 +732,8 @@ bind g command-prompt 'display ${HOME}/%%'
 		t.Errorf("errors %q", errs)
 	}
 	want := []string{
-		"~/.tmux.conf:1: new-window: trex runs no command given to it",
-		"~/.tmux.conf:2: split-window: trex runs no command given to it",
+		"~/.tmux.conf:1: new-window -k: not supported in trex",
+		"~/.tmux.conf:2: split-window -f: not supported in trex",
 		"~/.tmux.conf:4: send-keys -X pipe: not supported in trex",
 		"~/.tmux.conf:6: source-file -F: not supported in trex",
 		"~/.tmux.conf:7: resize-pane -T: not supported in trex",
@@ -808,7 +808,7 @@ func TestConfigSmallThings(t *testing.T) {
 
 	home := configHome(t, map[string]string{
 		"e.conf":     "nosuchcommand\n",
-		".tmux.conf": "bind y if -F 1 { split-window q }\nbind x split-window q\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
+		".tmux.conf": "bind y if -F 1 { split-window -f }\nbind x split-window -f\nset -g @m \"a\r\nb\"\nset -g @s 'c\r\nd'\n",
 	})
 	t.Chdir(home)
 	long := strings.Repeat("r", 600)
@@ -820,8 +820,8 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 	c2, _ := configClient(t, Options{}, defaultPaths(home)...)
 	if got := msgTexts(c2, true); !slices.Equal(got, []string{
-		"~/.tmux.conf:1: if-shell: split-window: trex runs no command given to it",
-		"~/.tmux.conf:2: split-window: trex runs no command given to it",
+		"~/.tmux.conf:1: split-window -f: not supported in trex",
+		"~/.tmux.conf:2: split-window -f: not supported in trex",
 	}) {
 		t.Errorf("skips %q", got)
 	}

@@ -146,7 +146,7 @@ func TestRefusedBind(t *testing.T) {
 		"bind c nosuchcmd":                                           "unknown command: nosuchcmd",
 		"bind c new -s x":                                            "not supported in trex: new-session",
 		"bind c choose-buffer":                                       "not supported in trex: choose-buffer",
-		"bind c split-window -l 1":                                   "command split-window: unknown flag -l (usage: split-window [-hv] [-c start-directory] [-t target-pane])",
+		"bind c split-window -f":                                     "command split-window: unknown flag -f (usage: split-window [-bdhv] [-c start-directory] [-l size] [-t target-pane] [shell-command [argument ...]])",
 		"bind c display a b":                                         "command display-message: too many arguments (need at most 1) (usage: display-message [-aCIjlNpv] [-c target-client] [-d delay] [-F format] [-t target-pane] [message])",
 		`bind c if-shell "test -n x" "select-pane -L"`:               "if-shell without -F runs a shell command: not supported in trex",
 		`bind c if -F 1 "if 'true' next" prev`:                       "if-shell without -F runs a shell command: not supported in trex",

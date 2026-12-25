@@ -41,12 +41,12 @@ func TestJoinPaneCalls(t *testing.T) {
 		{"join-pane -hb -s :1", move("b1", "b0", "horizontal", "before", ""), ""},
 		{"join-pane -h -v -s :1", move("b1", "b0", "horizontal", "after", ""), ""}, // -h wins, as in tmux
 		// The size is the moved pane's: after, the ratio is the rest.
-		{"join-pane -l 30% -s :1", move("b1", "b0", "vertical", "after", "0.7"), ""},
-		{"join-pane -p 30 -s :1", move("b1", "b0", "vertical", "after", "0.7"), ""},
-		{"join-pane -b -p 30 -s :1", move("b1", "b0", "vertical", "before", "0.3"), ""},
-		{"join-pane -h -b -l 25% -s :1", move("b1", "b0", "horizontal", "before", "0.25"), ""},
-		{"join-pane -l 1% -p 50 -s :1", move("b1", "b0", "vertical", "after", "0.99"), ""}, // -l wins
-		{"join-pane -l 99% -s :1", move("b1", "b0", "vertical", "after", "0.01"), ""},
+		{"join-pane -l 30% -s :1", move("b1", "b0", "vertical", "after", "0.75"), ""},
+		{"join-pane -p 30 -s :1", move("b1", "b0", "vertical", "after", "0.75"), ""},
+		{"join-pane -b -p 30 -s :1", move("b1", "b0", "vertical", "before", "0.25"), ""},
+		{"join-pane -h -b -l 25% -s :1", move("b1", "b0", "horizontal", "before", "0.2631578947368421"), ""},
+		{"join-pane -l 1% -p 50 -s :1", move("b1", "b0", "vertical", "after", "0.875"), ""}, // -l wins
+		{"join-pane -l 99% -s :1", move("b1", "b0", "vertical", "after", "0.125"), ""},
 		// No -s: the current pane; -t another window or pane.
 		{"join-pane -t :1", move("b0", "b1", "vertical", "after", ""), ""},
 		{"join-pane -h -t .1", move("b0", "b2", "horizontal", "after", ""), ""},
@@ -65,11 +65,11 @@ func TestJoinPaneCalls(t *testing.T) {
 		{"join-pane -l -5% -s :1", nil, "size too small"},
 		{"join-pane -l 150% -s :1", nil, "size too large"},
 		{"join-pane -p 99999999999999999999 -s :1", nil, "size too large"},
-		{"join-pane -l 30 -s :1", nil, "join-pane -l: a size in cells: not supported in trex (give a percentage, -l 30%)"},
-		{"join-pane -l 0% -s :1", nil, "join-pane: a size of 0%: not supported in trex (1% to 99%)"},
-		{"join-pane -p 100 -s :1", nil, "join-pane: a size of 100%: not supported in trex (1% to 99%)"},
-		{"join-pane -f -s :1", nil, "command join-pane: unknown flag -f (usage: join-pane [-bhv] [-l size%] [-p percentage] [-s src-pane] [-t dst-pane])"},
-		{"join-pane -d -s :1", nil, "command join-pane: unknown flag -d (usage: join-pane [-bhv] [-l size%] [-p percentage] [-s src-pane] [-t dst-pane])"},
+		{"join-pane -l 3 -s :1", move("b1", "b0", "vertical", "after", "0.625"), ""},
+		{"join-pane -l 0% -s :1", move("b1", "b0", "vertical", "after", "0.875"), ""}, // a row at least
+		{"join-pane -p 100 -s :1", move("b1", "b0", "vertical", "after", "0.125"), ""},
+		{"join-pane -f -s :1", nil, "command join-pane: unknown flag -f (usage: join-pane [-bhv] [-l size] [-p percentage] [-s src-pane] [-t dst-pane])"},
+		{"join-pane -d -s :1", nil, "command join-pane: unknown flag -d (usage: join-pane [-bhv] [-l size] [-p percentage] [-s src-pane] [-t dst-pane])"},
 	} {
 		c, rec := testClient(t, "ctrl+b")
 		err := runCmd(c, SrcPrompt, tt.cmd)
@@ -85,9 +85,6 @@ func TestJoinPaneCalls(t *testing.T) {
 // an error, as in tmux.
 func TestJoinPaneRefusals(t *testing.T) {
 	for line, unsup := range map[string]bool{
-		"join-pane -l 30":   true,
-		"join-pane -p 0":    true,
-		"join-pane -l 100%": true,
 		"join-pane -d":      true,
 		"join-pane -f":      true,
 		"move-pane -s :1":   true, // a later step
@@ -170,7 +167,7 @@ func TestJoinPaneServer(t *testing.T) {
 		// The source the only pane of its window: it closes, and the
 		// focus comes with the pane.
 		{"join-pane -s :1", nil, []string{"*w0 b1 h0.5(v0.5(b0,b1),b2)"}},
-		{"join-pane -h -b -p 30 -s :1", nil, []string{"*w0 b1 h0.5(h0.3(b1,b0),b2)"}},
+		{"join-pane -h -b -p 30 -s :1", nil, []string{"*w0 b1 h0.5(h0.3157894736842105(b1,b0),b2)"}},
 		// Within the window: the focused pane keeps the focus.
 		{"join-pane -s .1 -v -b", nil, []string{"*w0 b0 v0.5(b2,b0)", "w1 b1 zoom b1 b1"}},
 		{"join-pane -h -t .1", nil, []string{"*w0 b0 h0.5(b2,b0)", "w1 b1 zoom b1 b1"}},

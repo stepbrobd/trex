@@ -102,21 +102,17 @@ func (a *app) newCmd() *cobra.Command {
 	var s newSession
 	var detached, orAttach bool
 	cmd := &cobra.Command{
-		Use:     "new-session [-Ad] [-c start-directory] [-n window-name] [-s session-name]",
+		Use:     "new-session [-Ad] [-c start-directory] [-n window-name] [-s session-name] [shell-command [argument ...]]",
 		Aliases: []string{"new"},
 		Short:   "Create a session and attach to it",
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 { // tmux's shell command
-				return fmt.Errorf("new-session: trex runs no command given to it, use -s %s to name the session", args[0])
-			}
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s.command = args
 			return a.create(cmd.Context(), s, detached, orAttach)
 		},
 		ValidArgsFunction: cobra.NoFileCompletions,
 	}
 	f := cmd.Flags()
+	f.SetInterspersed(false) // what follows the command is its own
 	f.StringVarP(&s.name, "session", "s", "", "`name` the session")
 	f.StringVarP(&s.window, "window", "n", "", "`name` its first window")
 	f.StringVarP(&s.dir, "start-directory", "c", "", "start in `directory` (default: this one, if the server is this machine's)")
@@ -300,21 +296,20 @@ func (a *app) create(ctx context.Context, s newSession, detached, orAttach bool)
 	return nil
 }
 
-// newSession is a session to create: its name, its window's and the
-// directory it starts in, each empty for the default.
-type newSession struct{ name, window, dir string }
+// newSession is a session to create: its name, its window's, the directory
+// it starts in and what it runs, each empty for the default.
+type newSession struct {
+	name, window, dir string
+	command           []string
+}
 
-// newSession creates a session with one shell in it, as in tmux in the
-// directory trex runs in, if that is a directory of the server's.
+// newSession creates a session with one shell or command in it, as in tmux
+// in the directory trex runs in, if that is a directory of the server's.
 func (a *app) newSession(ctx context.Context, conn *rex.Conn, s newSession) (string, error) {
 	if s.dir == "" && conn.Addr == rex.DefaultSocket() {
 		s.dir, _ = os.Getwd()
 	}
-	block := map[string]any{"flavor": "com.superlogical.terminal.shell"}
-	if s.dir != "" {
-		block["options"] = map[string]any{"cwd": s.dir}
-	}
-	first := map[string]any{"layout": map[string]any{"block": block}}
+	first := map[string]any{"layout": map[string]any{"block": rex.ShellBlock(s.dir, s.command)}}
 	if s.window != "" {
 		first["window_label"] = s.window
 	}

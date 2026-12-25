@@ -106,3 +106,25 @@ func DefaultSocket() string {
 	}
 	return filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "rex", "server.sock")
 }
+
+// ShellBlock is a new terminal for the calls that make blocks. It starts in
+// dir, if any, and runs the user's shell, or command as tmux runs one: one
+// argument is a shell command, more are a program and its arguments.
+func ShellBlock(dir string, command []string) map[string]any {
+	options := map[string]any{}
+	if dir != "" {
+		options["cwd"] = dir
+	}
+	switch len(command) {
+	case 0:
+	case 1:
+		options["command"] = []string{"sh", "-c", command[0]}
+	default:
+		options["command"] = command
+	}
+	block := map[string]any{"flavor": "com.superlogical.terminal.shell"}
+	if len(options) > 0 {
+		block["options"] = options
+	}
+	return block
+}

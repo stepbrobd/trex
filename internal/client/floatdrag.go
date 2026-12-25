@@ -7,6 +7,7 @@ import (
 	"ysun.co/trex/internal/command"
 	"ysun.co/trex/internal/keys"
 	"ysun.co/trex/internal/layout"
+	"ysun.co/trex/internal/rex"
 )
 
 // Moving and resizing floating panes with the mouse, as tmux 3.8 binds
@@ -267,7 +268,7 @@ func newPaneMouse(x *Ctx, a *command.Args) error {
 	c.use() // as for a drag of a floating pane (startFloatDrag)
 	r := c.floatBox(fd, me.X, me.Y)
 	fd.want = r
-	block := map[string]any{"flavor": "com.superlogical.terminal.shell"}
+	block := rex.ShellBlock("", nil)
 	if t, ok := a.Get('T'); ok && t != "" {
 		block["label"] = t
 	}

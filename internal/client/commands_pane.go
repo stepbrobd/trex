@@ -16,8 +16,8 @@ import (
 )
 
 func init() {
-	commands.Register(command.Spec{Name: "split-window", Alias: "splitw", Flags: "c:hvt:", MaxArgs: -1,
-		Usage: "[-hv] [-c start-directory] [-t target-pane]", ViewChanging: true, Check: checkNoShellCommand("split-window")}, cmdSplitWindow)
+	commands.Register(command.Spec{Name: "split-window", Alias: "splitw", Flags: "bc:dhl:p:vt:", MaxArgs: -1,
+		Usage: "[-bdhv] [-c start-directory] [-l size] [-t target-pane] [shell-command [argument ...]]", ViewChanging: true, Check: checkSplitSize}, cmdSplitWindow)
 	commands.Register(command.Spec{Name: "select-pane", Alias: "selectp", Flags: "DLlRT:UZt:", Usage: "[-DLlRUZ] [-T title] [-t target-pane]", ViewChanging: true, Check: checkSelectPane}, cmdSelectPane)
 	commands.Register(command.Spec{Name: "last-pane", Alias: "lastp", Flags: "Zt:", Usage: "[-Z] [-t target-window]", ViewChanging: true}, cmdLastPane)
 	commands.Register(command.Spec{Name: "resize-pane", Alias: "resizep", Flags: "DLMRUZt:x:y:", MaxArgs: 1,
@@ -25,7 +25,7 @@ func init() {
 	commands.Register(command.Spec{Name: "swap-pane", Alias: "swapp", Flags: "dDs:t:UZ", Usage: "[-dDUZ] [-s src-pane] [-t dst-pane]", ViewChanging: true}, cmdSwapPane)
 	commands.Register(command.Spec{Name: "kill-pane", Alias: "killp", Flags: "t:", Usage: "[-t target-pane]", ViewChanging: true}, cmdKillPane)
 	commands.Register(command.Spec{Name: "join-pane", Alias: "joinp", Flags: "bhvl:p:s:t:",
-		Usage: "[-bhv] [-l size%] [-p percentage] [-s src-pane] [-t dst-pane]", ViewChanging: true, Check: checkJoinPane}, cmdJoinPane)
+		Usage: "[-bhv] [-l size] [-p percentage] [-s src-pane] [-t dst-pane]", ViewChanging: true, Check: checkSplitSize}, cmdJoinPane)
 	commands.Register(command.Spec{Name: "send-keys", Alias: "send", Flags: "FlMXN:t:", MaxArgs: -1,
 		Usage: "[-FlMX] [-N repeat-count] [-t target-pane] [key ...]", Check: checkSendKeys}, cmdSendKeys)
 	commands.Register(command.Spec{Name: "paste-buffer", Alias: "pasteb", Flags: "dpt:", Usage: "[-dp] [-t target-pane]"}, cmdPasteBuffer)
@@ -61,22 +61,61 @@ func init() {
 	bindDefault("root", "MouseDown1Border", "select-pane -t =", "Select the pane beside the border clicked")
 }
 
-// cmdSplitWindow splits the focused pane, or -t's. As in tmux, -h puts
-// the new pane to the right (Rex's "horizontal") and the default is below.
+// cmdSplitWindow splits the focused pane, or -t's, and focuses the new one
+// unless -d.
 func cmdSplitWindow(x *Ctx, a *command.Args) error {
 	block, err := x.Pane(a)
 	if err != nil || block == "" {
 		return err
 	}
-	dir := "vertical"
-	if a.Has('h') {
-		dir = "horizontal"
+	p := x.beside(a, block)
+	p["anchor_id"], p["layout"], p["focus"] = block, shellLayout(a), !a.Has('d')
+	var followed func(json.RawMessage, error)
+	if !a.Has('d') {
+		followed = x.follow(block) // focus makes its window the session's
 	}
-	followed := x.follow(block) // focus makes its window the session's
-	x.goViewThen("session.new_split", map[string]any{
-		"session_id": x.c.session, "anchor_id": block, "direction": dir, "side": "after", "layout": shellLayout(a), "focus": true,
-	}, followed)
+	x.goViewThen("session.new_split", p, followed)
 	return nil
+}
+
+// beside starts the payload of a call that puts a pane next to dst, where
+// a's flags say: -h to the right and else below, or with -b to the left or
+// above. -l and -p size it in dst's cells, as tmux does, with one left for
+// the border and one for dst.
+func (x *Ctx) beside(a *command.Args, dst string) map[string]any {
+	p := map[string]any{"session_id": x.c.session, "direction": "vertical", "side": "after"}
+	if a.Has('h') {
+		p["direction"] = "horizontal"
+	}
+	if a.Has('b') {
+		p["side"] = "before"
+	}
+	n, percent, _ := splitSize(a) // checkSplitSize has passed it
+	w := x.c.windowOf(dst)
+	if n < 0 || w == nil {
+		return p
+	}
+	panes := x.plainLayout(w).Panes
+	i := slices.IndexFunc(panes, func(p layout.Pane) bool { return p.BlockID == dst })
+	if i < 0 {
+		return p
+	}
+	cells := panes[i].Rect.H
+	if a.Has('h') {
+		cells = panes[i].Rect.W
+	}
+	if cells < 3 {
+		return p
+	}
+	if percent {
+		n = cells * n / 100
+	}
+	n = min(max(n, 1), cells-2)
+	if !a.Has('b') {
+		n = cells - 1 - n // the ratio is the before side's
+	}
+	p["ratio"] = float64(n) / float64(cells-1)
+	return p
 }
 
 var paneDirections = []struct {
@@ -574,24 +613,9 @@ var (
 )
 
 // joinTiled moves src next to dst, both in their windows' layouts.
-// -l N% or -p N gives the moved pane N percent of dst's space (-l wins,
-// as in tmux), the before part's fraction being the ratio the server
-// takes; without either the server halves it.
 func joinTiled(x *Ctx, a *command.Args, src, dst string) {
-	p := map[string]any{"session_id": x.c.session, "block_id": src, "anchor_block_id": dst,
-		"direction": "vertical", "side": "after"}
-	if a.Has('h') {
-		p["direction"] = "horizontal"
-	}
-	if a.Has('b') {
-		p["side"] = "before"
-	}
-	if pct, ok, _ := joinPercent(a); ok {
-		if !a.Has('b') {
-			pct = 100 - pct // the moved pane is the after part
-		}
-		p["ratio"] = float64(pct) / 100
-	}
+	p := x.beside(a, dst)
+	p["block_id"], p["anchor_block_id"] = src, dst
 	var then func(json.RawMessage, error)
 	if w := x.c.windowOf(src); w != nil && w.FocusedBlockID == src {
 		then = x.follow(dst) // the focus moves with it, making dst's window active
@@ -599,40 +623,29 @@ func joinTiled(x *Ctx, a *command.Args, src, dst string) {
 	x.goViewThen("session.move_block", p, then)
 }
 
-// joinPercent is the moved pane's share, in percent, that -l N% or -p N
-// asks for (ok false for neither), or why it can't be had: tmux's errors
-// for a size that isn't a number or is out of its range, and for one
-// only trex can't do, -l in cells (a ratio of the destination's space
-// gives a number of cells only by rounding) or 0% or 100% (the server
-// takes a ratio strictly between 0 and 1, where tmux shrinks a pane to
-// its least).
-func joinPercent(a *command.Args) (int, bool, error) {
+// splitSize is the size -l gives, in cells or with a % in percent, or -p in
+// percent, and -1 without either. The errors are tmux's.
+func splitSize(a *command.Args) (n int, percent bool, err error) {
 	s, ok := a.Get('l')
 	if ok {
-		var pct bool
-		if s, pct = strings.CutSuffix(s, "%"); !pct {
-			return 0, false, unsupportedf("join-pane -l: a size in cells: not supported in trex (give a percentage, -l 30%%)")
-		}
-	} else if s, ok = a.Get('p'); !ok {
-		return 0, false, nil
+		s, percent = strings.CutSuffix(s, "%")
+	} else if s, percent = a.Get('p'); !percent {
+		return -1, false, nil
 	}
-	n, err := strconv.Atoi(s)
+	n, err = strconv.Atoi(s)
 	switch {
 	case err != nil && !errors.Is(err, strconv.ErrRange):
-		return 0, false, errors.New("size invalid")
+		return -1, false, errors.New("size invalid")
 	case n < 0:
-		return 0, false, errors.New("size too small")
-	case err != nil || n > 100:
-		return 0, false, errors.New("size too large")
-	case n == 0 || n == 100:
-		return 0, false, unsupportedf("join-pane: a size of %d%%: not supported in trex (1%% to 99%%)", n)
+		return -1, false, errors.New("size too small")
+	case err != nil || percent && n > 100:
+		return -1, false, errors.New("size too large")
 	}
-	return n, true, nil
+	return n, percent, nil
 }
 
-// checkJoinPane: a size joinPercent takes.
-func checkJoinPane(a *command.Args) error {
-	_, _, err := joinPercent(a)
+func checkSplitSize(a *command.Args) error {
+	_, _, err := splitSize(a)
 	return err
 }
 

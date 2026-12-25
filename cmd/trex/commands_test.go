@@ -37,7 +37,7 @@ func TestSessionCommands(t *testing.T) {
 		{"new -ds work", "trex: duplicate session: work", nil},
 		{"new -Ads work", "", nil},
 		{"new -Ad -s wor", "", []string{`session.create {` + window + `}],"label":"wor"}`}},
-		{"new api", "trex: new-session: trex runs no command given to it, use -s api to name the session", nil},
+		{"new -d htop -d", "", []string{`session.create {"initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"command":["htop","-d"]}}}}]}`}},
 		{"rename-session -t website site", "", []string{`session.attach {"session_id":"session:2"}`, `session.set_label {"label":"site","session_id":"session:2"}`}},
 		{"rename site", `trex: required flag(s) "target" not set`, nil},
 		{"kill-session -t work", "", []string{`session.attach {"session_id":"session:1"}`, `session.destroy {"session_id":"session:1"}`}},
@@ -52,6 +52,9 @@ func TestSessionCommands(t *testing.T) {
 			f := sessionServer(t)
 			args := "-S " + f.socket + " " + tc.args
 			if after {
+				if strings.Contains(tc.args, "htop") {
+					continue // the rest is the command's
+				}
 				args = tc.args + " -S " + f.socket
 			}
 			// This machine's server is another one, which nothing may reach.

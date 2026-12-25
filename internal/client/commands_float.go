@@ -23,9 +23,9 @@ import (
 // or position that doesn't fit is refused, and a move by -U, -D, -L or
 // -R stops at the edge.
 func init() {
-	commands.Register(command.Spec{Name: "new-pane", Alias: "newp", Flags: "dMT:t:x:y:X:Y:", MaxArgs: -1,
-		Usage: "[-dM] [-T title] [-x width] [-y height] [-X x-position] [-Y y-position] [-t target-pane]", ViewChanging: true,
-		Check: checkAll(checkNoShellCommand("new-pane"), checkSizes("new-pane", "xyXY"))}, cmdNewPane)
+	commands.Register(command.Spec{Name: "new-pane", Alias: "newp", Flags: "c:dMT:t:x:y:X:Y:", MaxArgs: -1,
+		Usage: "[-dM] [-c start-directory] [-T title] [-x width] [-y height] [-X x-position] [-Y y-position] [-t target-pane] [shell-command [argument ...]]", ViewChanging: true,
+		Check: checkSizes("new-pane", "xyXY")}, cmdNewPane)
 	commands.Register(command.Spec{Name: "break-pane", Alias: "breakp", Flags: "dWs:x:y:X:Y:",
 		Usage: "[-dW] [-s src-pane] [-x width] [-y height] [-X x-position] [-Y y-position]", ViewChanging: true,
 		Check: checkSizes("break-pane", "xyXY")}, cmdBreakPane)
@@ -288,9 +288,9 @@ func cmdNewPane(x *Ctx, a *command.Args) error {
 	if err != nil {
 		return err
 	}
-	block := map[string]any{"flavor": "com.superlogical.terminal.shell"}
+	shell := shellLayout(a)
 	if t, ok := a.Get('T'); ok && t != "" {
-		block["label"] = t
+		shell["block"].(map[string]any)["label"] = t
 	}
 	var then func(json.RawMessage, error)
 	if !a.Has('d') {
@@ -298,7 +298,7 @@ func cmdNewPane(x *Ctx, a *command.Args) error {
 	}
 	x.goViewThen("session.new_layer", map[string]any{
 		"session_id": x.c.session, "window_id": w.WindowID, "bounds": x.c.bounds(r, x.floatArea()),
-		"layout": map[string]any{"block": block}, "focus": !a.Has('d'),
+		"layout": shell, "focus": !a.Has('d'),
 	}, then)
 	return nil
 }

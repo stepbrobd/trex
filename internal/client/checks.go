@@ -99,17 +99,6 @@ func isCopyModeCommand(cmd string) bool {
 	return cmd == "refresh-now" || copymode.IsSearchCommand(cmd) || slices.Contains(copymode.Commands(), cmd)
 }
 
-// checkNoShellCommand: new-window's and split-window's shell command,
-// which tmux runs in the new pane, trex refuses (Rex starts the pane).
-func checkNoShellCommand(name string) func(*command.Args) error {
-	return func(a *command.Args) error {
-		if len(a.Positional) > 0 {
-			return unsupportedf("%s: trex runs no command given to it", name)
-		}
-		return nil
-	}
-}
-
 // checkCommandPrompt: a prompt type trex has.
 func checkCommandPrompt(a *command.Args) error {
 	switch t, _ := a.Get('T'); t {

@@ -384,6 +384,8 @@ func TestCommandArgs(t *testing.T) {
 		{"splitw -hv", []call{{"session.new_split", `{"anchor_id":"b0","direction":"horizontal","focus":true,"layout":` + shellJSON + `,"session_id":"sess","side":"after"}`}}, ""},
 		{"split-window -c /srv", []call{{"session.new_split", `{"anchor_id":"b0","direction":"vertical","focus":true,"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"cwd":"/srv"}}},"session_id":"sess","side":"after"}`}}, ""},
 		{"new-window -c /srv", []call{{"session.new_window", `{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"cwd":"/srv"}}},"session_id":"sess"}`}}, ""},
+		{"split-window -dbh -l 5 htop", []call{{"session.new_split", `{"anchor_id":"b0","direction":"horizontal","focus":false,"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"command":["sh","-c","htop"]}}},"ratio":0.2631578947368421,"session_id":"sess","side":"before"}`}}, ""},
+		{"new-window -d -n top htop -d 5", []call{{"session.new_window", `{"focus":false,"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"command":["htop","-d","5"]}}},"session_id":"sess","window_label":"top"}`}}, ""},
 		{"new-window -c '#{pane_current_path}'", []call{{"session.new_window", `{"layout":` + shellJSON + `,"session_id":"sess"}`}}, ""},
 		{"select-pane", nil, ""},
 		{"select-pane -t 3", nil, "can't find pane: 3"},
@@ -404,7 +406,7 @@ func TestCommandArgs(t *testing.T) {
 			t.Errorf("%s: error %v, want %q", tt.cmd, err, tt.err)
 		}
 	}
-	for _, cmd := range []string{"split-window -l 1", "resize-pane -T", "kill-pane -a", "new-window x", "detach-client -a", "select-window 1"} {
+	for _, cmd := range []string{"split-window -f", "resize-pane -T", "kill-pane -a", "new-window -k", "detach-client -a", "select-window 1"} {
 		if _, err := commands.Parse(cmd); err == nil {
 			t.Errorf("Parse(%q) accepted an unsupported flag or argument", cmd)
 		}

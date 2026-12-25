@@ -78,7 +78,6 @@ func TestNewPane(t *testing.T) {
 	floatCmd(t, nil, "new-pane -x 30 -X 20", "new-pane: a 30x5 floating pane at 20,1 doesn't fit in the window (40x13)")
 	floatCmd(t, nil, "new-pane -x 2", "new-pane: a floating pane is at least 3x3 with its border, not 2x5")
 	floatCmd(t, nil, "new-pane -x 5x", "new-pane: -x invalid size: 5x")
-	floatCmd(t, nil, "new-pane top", "new-pane: trex runs no command given to it")
 }
 
 // break-pane -W floats a tiled pane and focuses it; plain break-pane
@@ -105,7 +104,7 @@ func TestJoinPane(t *testing.T) {
 	floatCmd(t, nil, "join-pane -t .3", "join-pane: a floating pane joins a tiled one, not another floating pane")
 	// -p is the split's share, as for tiled panes.
 	floatCmd(t, nil, "join-pane -p 30", "", jcall(t, "session.move_block", map[string]any{
-		"session_id": "sess", "block_id": blkA, "anchor_block_id": blkL, "direction": "vertical", "side": "after", "ratio": 0.7}))
+		"session_id": "sess", "block_id": blkA, "anchor_block_id": blkL, "direction": "vertical", "side": "after", "ratio": 0.75}))
 	// The last tiled pane focused is the anchor.
 	c, rec := floatClient(t, 40, 14, func(v *rex.View) { v.Windows[0].FocusedBlockID = blkR }, "")
 	c.view.Windows[0].FocusedBlockID = blkA

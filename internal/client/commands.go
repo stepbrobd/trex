@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"ysun.co/trex/internal/command"
+	"ysun.co/trex/internal/rex"
 )
 
 // commands holds every trex command. Each commands_*.go file registers its
@@ -30,13 +31,14 @@ func (c *Client) focused() string {
 	return ""
 }
 
-// shellLayout is a new shell, started in the directory a's -c names.
+// shellLayout is a new shell, or the command a's arguments give, started
+// in the directory a's -c names.
 // Without one, or for a format trex doesn't expand (which is mostly
 // #{pane_current_path}), Rex starts it where the focused pane is.
 func shellLayout(a *command.Args) map[string]any {
-	block := map[string]any{"flavor": "com.superlogical.terminal.shell"}
-	if dir, _ := a.Get('c'); dir != "" && !strings.Contains(dir, "#{") {
-		block["options"] = map[string]any{"cwd": dir}
+	dir, _ := a.Get('c')
+	if strings.Contains(dir, "#{") {
+		dir = ""
 	}
-	return map[string]any{"block": block}
+	return map[string]any{"block": rex.ShellBlock(dir, a.Positional)}
 }

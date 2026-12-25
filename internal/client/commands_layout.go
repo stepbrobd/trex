@@ -148,6 +148,11 @@ func samePanes(a, b []string) bool {
 // unzoomed ends w's zoom, if any, and is its tiled panes' layout then.
 func (x *Ctx) unzoomed(w *rex.Window) *layout.Result {
 	x.unzoom(w)
+	return x.plainLayout(w)
+}
+
+// plainLayout is w's tiled panes' layout without its zoom.
+func (x *Ctx) plainLayout(w *rex.Window) *layout.Result {
 	plain := *w
 	plain.TiledZoomedBlockID = ""
 	return layout.Compute(&plain, x.commandArea(w))
