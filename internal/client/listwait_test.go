@@ -171,7 +171,7 @@ func TestListCallRefused(t *testing.T) {
 			t.Errorf("sent %v", got)
 		}
 		onLoop(t, c, func() {
-			if c.message != "can't find pane" || len(c.lists) != 0 {
+			if c.message != "Can't find pane" || len(c.lists) != 0 {
 				t.Errorf("message %q, %d lists waiting", c.message, len(c.lists))
 			}
 		})
@@ -435,7 +435,7 @@ func TestListsInOrder(t *testing.T) {
 		})
 		send(t, c, "ctrl+b", "F1")
 		onLoop(t, c, func() {
-			if len(c.lists) != maxLists || c.message != errListsFull.Error() {
+			if len(c.lists) != maxLists || c.message != sentence(errListsFull.Error()) {
 				t.Errorf("past the bound: %d lists waiting, message %q", len(c.lists), c.message)
 			}
 		})
@@ -814,7 +814,7 @@ func TestPromptRestBounded(t *testing.T) {
 		send(t, c, "Escape")
 		settle(time.Second)
 		onLoop(t, c, func() {
-			if len(c.lists) != maxLists || c.message != errListsFull.Error() {
+			if len(c.lists) != maxLists || c.message != sentence(errListsFull.Error()) {
 				t.Errorf("%d lists, message %q", len(c.lists), c.message)
 			}
 		})
@@ -879,7 +879,7 @@ func TestPromptRestAfterTemplate(t *testing.T) {
 				t.Errorf("%s, %s: sent %v, want %v", tc.line, tc.answer, got, tc.want)
 			}
 			onLoop(t, c, func() {
-				if c.message != tc.msg || len(c.lists) != 0 {
+				if c.message != sentence(tc.msg) || len(c.lists) != 0 {
 					t.Errorf("%s, %s: message %q, %d lists", tc.line, tc.answer, c.message, len(c.lists))
 				}
 			})
@@ -1044,7 +1044,7 @@ func TestTakesInputWhileListsWait(t *testing.T) {
 					} else if k == ":" {
 						want++
 					}
-					if len(c.lists) != want || c.message != msg {
+					if len(c.lists) != want || c.message != sentence(msg) {
 						t.Errorf("%d lists, prefix %s: %d lists, message %q", n, k, len(c.lists), c.message)
 					}
 				})

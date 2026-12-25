@@ -133,7 +133,7 @@ func TestPrefixWarning(t *testing.T) {
 	} {
 		c, _ := testClient(t, "")
 		mustRun(t, c, line)
-		if c.message != want {
+		if c.message != sentence(want) {
 			t.Errorf("%s: message %q, want %q", line, c.message, want)
 		}
 	}

@@ -27,7 +27,7 @@ func TestStatusMessageTakesRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	y := c.h - 1
-	if got := rowText(f, y); got != "clipboard text too l" {
+	if got := rowText(f, y); got != "Clipboard text too l" {
 		t.Errorf("status row %q", got)
 	}
 	for x := 0; x < f.W; x++ {
@@ -46,7 +46,7 @@ func TestStatusMessageTakesRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := rowText(f, y); got != "clipboard text too l" || f.Cursor.Visible {
+	if got := rowText(f, y); got != "Clipboard text too l" || f.Cursor.Visible {
 		t.Errorf("status row over the prompt %q, cursor %+v", got, f.Cursor)
 	}
 	typeText(c, "x")
@@ -84,7 +84,7 @@ func TestStatusMessageBesidePanePrompt(t *testing.T) {
 	if got := promptRow(f, py, r.X, r.X+r.W); got != "(pane)" {
 		t.Errorf("pane row %q", got)
 	}
-	if got := strings.TrimRight(rowText(f, c.h-1), " "); got != "hello" {
+	if got := strings.TrimRight(rowText(f, c.h-1), " "); got != "Hello" {
 		t.Errorf("status row %q", got)
 	}
 	if f.Cursor != (render.Cursor{X: r.X + 7, Y: py, Visible: true}) {
@@ -110,7 +110,7 @@ func TestKeyClearsMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	press(c, "ctrl+b", "F12")
-	if c.message != "send-keys: not in a mode" {
+	if c.message != "Send-keys: not in a mode" {
 		t.Errorf("message %q, want the key's own", c.message)
 	}
 
@@ -143,11 +143,11 @@ func TestFlashLogsAndCaps(t *testing.T) {
 		{"a\xffb\r\n", "a\ufffdb^M^J"},
 	} {
 		c.flash(tc.msg)
-		if c.message != tc.want {
+		if c.message != sentence(tc.want) {
 			t.Errorf("flash(%.20q...): kept %d runes %.40q, want %d runes", tc.msg, utf8.RuneCountInString(c.message), c.message, utf8.RuneCountInString(tc.want))
 		}
 	}
-	if got := logs.matching("message: "); len(got) != 4 || got[3] != "message: \"a\ufffdb^M^J\"" || len(got[0]) > maxMessage+20 {
+	if got := logs.matching("message: "); len(got) != 4 || got[3] != "message: \"A\ufffdb^M^J\"" || len(got[0]) > maxMessage+20 {
 		t.Errorf("log lines %d, last %q", len(got), got[len(got)-1])
 	}
 }
@@ -174,7 +174,7 @@ func TestOldTimerKeepsNewMessage(t *testing.T) {
 		t.Error("the old message's timer still runs")
 	}
 	time.Sleep(20 * time.Millisecond) // past the old message's end
-	if m := c.statusModel().Message; m != "new" {
+	if m := c.statusModel().Message; m != "New" {
 		t.Errorf("message %q", m)
 	}
 }
@@ -198,7 +198,7 @@ func TestPaneErrorNoEscape(t *testing.T) {
 		for x := lp.Rect.X; x < lp.Rect.X+lp.Rect.W; x++ {
 			row.WriteString(f.At(x, lp.Rect.Y).Text)
 		}
-		if got := row.String(); !strings.HasPrefix(got, "error: x ]0;pwn  y") {
+		if got := row.String(); !strings.HasPrefix(got, "Error: x ]0;pwn  y") {
 			t.Errorf("pane row = %q", got)
 		}
 	}

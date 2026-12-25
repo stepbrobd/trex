@@ -117,7 +117,7 @@ func openTunnel(ctx context.Context, target tunnel.Target) (string, func(), erro
 		return "", nil, err
 	}
 	if t.Asked {
-		fmt.Fprintf(os.Stderr, "trex: ssh can't connect to %s without asking you, so Trex can't reconnect if the connection drops\n", safeText(target.Host))
+		fmt.Fprintf(os.Stderr, "trex: ssh to %s asks for input, no automatic reconnect\n", safeText(target.Host))
 	}
 	return t.Socket, t.Close, nil
 }
@@ -310,7 +310,7 @@ func (a *app) list(ctx context.Context, local bool) error {
 	return nil
 }
 
-var errNoSessions = errors.New("no sessions; create one with: trex new")
+var errNoSessions = errors.New("no sessions")
 
 // resolve finds a session by label, ID, or ID suffix. An empty target picks
 // the first session.

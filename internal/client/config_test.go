@@ -174,10 +174,10 @@ func TestSampleConfig(t *testing.T) {
 	if got := msgTexts(c, true); !slices.Equal(got, wantSkips) {
 		t.Errorf("skips\n%s", strings.Join(got, "\n"))
 	}
-	if c.confMsgs[0].text != "loaded ~/.tmux.conf: 2 errors, 5 skipped" || !c.confMsgs[0].head {
+	if c.confMsgs[0].text != "Loaded ~/.tmux.conf: 2 errors, 5 skipped" || !c.confMsgs[0].head {
 		t.Errorf("header %+v", c.confMsgs[0])
 	}
-	if c.message != "config: 2 errors (C-a : show-messages)" {
+	if c.message != "Config: 2 errors (C-a : show-messages)" {
 		t.Errorf("message %q", c.message)
 	}
 	checkCalls(t, "startup", rec.calls)
@@ -202,7 +202,7 @@ func TestSampleConfig(t *testing.T) {
 	if got := len(msgTexts(c, false)); got != 6 || heads != 3 {
 		t.Errorf("%d errors, %d headers after two reloads", got, heads)
 	}
-	if c.message != "config: 2 errors (C-a : show-messages); reloaded" {
+	if c.message != "Config: 2 errors (C-a : show-messages); reloaded" {
 		t.Errorf("message after reload %q", c.message)
 	}
 	checkCalls(t, "reload", rec.calls)
@@ -213,7 +213,7 @@ func TestSampleConfig(t *testing.T) {
 	if last := h.raw[len(h.raw)-1]; last.key != "error" || !strings.HasSuffix(last.text, "unknown command: nosuchcommand") {
 		t.Errorf("last line %+v", last)
 	}
-	if !slices.ContainsFunc(h.raw, func(l helpLine) bool { return l.heading && l.text == "loaded ~/.tmux.conf: 2 errors, 5 skipped" }) {
+	if !slices.ContainsFunc(h.raw, func(l helpLine) bool { return l.heading && l.text == "Loaded ~/.tmux.conf: 2 errors, 5 skipped" }) {
 		t.Errorf("no header in %+v", h.raw)
 	}
 }
@@ -447,7 +447,7 @@ func TestConfigFileProblems(t *testing.T) {
 	if badLines != 300 {
 		t.Errorf("%d lines for bad.conf", badLines)
 	}
-	if c.confMsgs[0].text != "loaded ~/big.conf, ~/bad.conf, ~/ok.conf: 301 errors, 0 skipped" {
+	if c.confMsgs[0].text != "Loaded ~/big.conf, ~/bad.conf, ~/ok.conf: 301 errors, 0 skipped" {
 		t.Errorf("header %q", c.confMsgs[0].text)
 	}
 }
@@ -517,7 +517,7 @@ set -g @never 1
 	if got := msgTexts(c, false); !slices.Equal(got, []string{"~/.tmux.conf:10: unknown command: %1"}) {
 		t.Errorf("errors %q", got)
 	}
-	if c.message != "config: 1 error (C-b : show-messages)" {
+	if c.message != "Config: 1 error (C-b : show-messages)" {
 		t.Errorf("message %q", c.message)
 	}
 	delete(vars, "TREXTEST_C")
@@ -802,7 +802,7 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 	c.confMsgs = nil
 	runCmd(c, SrcPrompt, "source /nosuch/file.conf")
-	if len(c.confMsgs) != 2 || c.confMsgs[0].text != "loaded /nosuch/file.conf: 1 error, 0 skipped" || c.confMsgs[1].text != "/nosuch/file.conf: No such file or directory" {
+	if len(c.confMsgs) != 2 || c.confMsgs[0].text != "Loaded /nosuch/file.conf: 1 error, 0 skipped" || c.confMsgs[1].text != "/nosuch/file.conf: No such file or directory" {
 		t.Errorf("missing: %+v", c.confMsgs)
 	}
 
@@ -815,7 +815,7 @@ func TestConfigSmallThings(t *testing.T) {
 	mustRun(t, c, `bind r source-file e.conf \; display `+long)
 	press(c, "C-b", "r")
 	pump(c)
-	if !strings.HasPrefix(c.message, "config: 1 error (C-b : show-messages); rrr") {
+	if !strings.HasPrefix(c.message, "Config: 1 error (C-b : show-messages); rrr") {
 		t.Errorf("message %q", c.message[:min(80, len(c.message))])
 	}
 	c2, _ := configClient(t, Options{}, defaultPaths(home)...)

@@ -64,7 +64,7 @@ func cmdSetOption(x *Ctx, a *command.Args) error {
 		}
 	case r.Changed && r.Def.Class == options.Supported:
 		if col := undrawable(r.Def.Type, value); col != "" {
-			x.c.skip(x, r.Def.Name+": Trex can't draw the colour "+col)
+			x.c.skip(x, r.Def.Name+": unknown colour "+col)
 		}
 		x.c.optionChanged(x, r.Def.Name)
 	case r.Changed && r.Def.Class == options.User:

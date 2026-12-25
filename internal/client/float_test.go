@@ -495,16 +495,16 @@ func TestFocusAlertOnStatusRow(t *testing.T) {
 	c, _ := floatClient(t, 40, 14, cover, "")
 	c.flash("no such pane")
 	f, _ := c.frame()
-	if got := rowText(f, 13); !strings.HasPrefix(got, "focus: hidden pane no such pane") {
+	if got := rowText(f, 13); !strings.HasPrefix(got, "Focus: hidden pane No such pane") {
 		t.Errorf("with a message: %q", got)
 	}
 	c, _ = floatClient(t, 20, 1, nil, "")
 	f, _ = c.frame()
-	if got := rowText(f, 0); got != " focus: hidden pane " || f.Cursor.Visible {
+	if got := rowText(f, 0); got != " Focus: hidden pane " || f.Cursor.Visible {
 		t.Errorf("one row: %q, cursor %+v", got, f.Cursor)
 	}
 	c, _ = floatClient(t, 12, 1, nil, "")
-	if f, _ = c.frame(); rowText(f, 0) != "[fl hidden! " {
+	if f, _ = c.frame(); rowText(f, 0) != "[fl Hidden! " {
 		t.Errorf("one row of 12: %q", rowText(f, 0))
 	}
 }
@@ -608,10 +608,10 @@ func TestCutText(t *testing.T) {
 		n    int
 		want string
 	}{
-		{"connecting…", 20, "connecting…"},
-		{"connecting…", 11, "connecting…"},
-		{"connecting…", 10, "connecting"},
-		{"connecting…", 0, ""},
+		{"Connecting…", 20, "Connecting…"},
+		{"Connecting…", 11, "Connecting…"},
+		{"Connecting…", 10, "Connecting"},
+		{"Connecting…", 0, ""},
 		{"éé…", 2, "éé"},
 	} {
 		if got := cutText(tc.s, tc.n); got != tc.want {

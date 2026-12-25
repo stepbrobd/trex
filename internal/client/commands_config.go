@@ -101,7 +101,7 @@ func exists(path string) bool {
 // TREX_LOG.
 func cmdShowMessages(x *Ctx, _ *command.Args) error {
 	c := x.c
-	c.openViewer("config messages", func(c *Client) []helpLine {
+	c.openViewer("Config messages", func(c *Client) []helpLine {
 		var ls []helpLine
 		for _, m := range c.confMsgs {
 			kind := "error"
@@ -115,7 +115,7 @@ func cmdShowMessages(x *Ctx, _ *command.Args) error {
 			ls = append(ls, helpLine{key: kind, text: m.text})
 		}
 		if len(ls) == 0 {
-			ls = append(ls, helpLine{text: "no config messages"})
+			ls = append(ls, helpLine{text: "No config messages"})
 		}
 		return ls
 	})
@@ -208,9 +208,9 @@ func showOptions(x *Ctx, a *command.Args, scope options.Scope) error {
 		}
 	}
 	if len(lines) == 0 {
-		lines = append(lines, helpLine{text: "no options set (show-options -g shows them all)"})
+		lines = append(lines, helpLine{text: "No options set"})
 	}
-	c.openViewer("options", func(*Client) []helpLine { return lines })
+	c.openViewer("Options", func(*Client) []helpLine { return lines })
 	return nil
 }
 

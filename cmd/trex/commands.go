@@ -31,13 +31,8 @@ type app struct {
 func newRoot() *cobra.Command {
 	a := &app{}
 	root := &cobra.Command{
-		Use:   "trex [flags] [command]",
-		Short: "A tmux-like terminal client for Rex",
-		Long: `A tmux-like terminal client for Rex.
-
-With no command, Trex attaches to the first session, or creates one if there
-are none. A command may be cut to any prefix that only it has, as in tmux.
-For windows, panes and scripts from a shell, use rex.`,
+		Use:              "trex",
+		Short:            "Terminal client for Rex",
 		Version:          version,
 		SilenceUsage:     true,
 		SilenceErrors:    true,
@@ -52,10 +47,11 @@ For windows, panes and scripts from a shell, use rex.`,
 	}
 	cobra.EnablePrefixMatching = true
 	root.SetVersionTemplate("trex {{.Version}}\n")
-	root.Flags().BoolP("version", "V", false, "print Trex's version")
-	root.Flags().StringArrayVarP(&a.files, "file", "f", nil, "read this config `file` instead of tmux's own (repeatable)")
+	root.Flags().BoolP("version", "V", false, "Print version")
+	root.Flags().StringArrayVarP(&a.files, "file", "f", nil, "Config `file` path")
 	f := root.PersistentFlags()
-	f.StringVarP(&a.server, "server", "S", defaultServer(), "Rex `server`: a host's label (see rex hosts), a unix socket, ssh://[USER@]HOST[:PORT][/SOCKET], http[s]://HOST[:PORT], HOST:PORT or HOST")
+	f.BoolP("help", "h", false, "Print help")
+	f.StringVarP(&a.server, "server", "S", defaultServer(), "Rex `server` socket, URL or host")
 	a.given = f.Changed
 	root.AddCommand(a.attachCmd(), a.newCmd(), a.lsCmd(), a.hasCmd(), a.killCmd(), a.renameCmd())
 	root.RegisterFlagCompletionFunc("server", completeHosts)
@@ -72,16 +68,16 @@ func defaultServer() string {
 
 // targetFlag adds tmux's -t, a session to complete.
 func (a *app) targetFlag(cmd *cobra.Command, p *string) {
-	cmd.Flags().StringVarP(p, "target", "t", "", "the `session`: a label, the start of one, an ID or its end, and @HOST for one on another host")
+	cmd.Flags().StringVarP(p, "target", "t", "", "Target `session` by label or ID")
 	cmd.RegisterFlagCompletionFunc("target", a.completeSessions)
 }
 
 func (a *app) attachCmd() *cobra.Command {
 	var target string
 	cmd := &cobra.Command{
-		Use:     "attach-session [-t] [SESSION][@HOST]",
+		Use:     "attach-session [session[@host]]",
 		Aliases: []string{"attach"},
-		Short:   "Attach to a session, the first one by default",
+		Short:   "Attach to a session",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -102,9 +98,9 @@ func (a *app) newCmd() *cobra.Command {
 	var s newSession
 	var detached, orAttach bool
 	cmd := &cobra.Command{
-		Use:     "new-session [-Ad] [-c start-directory] [-n window-name] [-s session-name] [shell-command [argument ...]]",
+		Use:     "new-session [flags] [command...]",
 		Aliases: []string{"new"},
-		Short:   "Create a session and attach to it",
+		Short:   "Create a session",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s.command = args
 			return a.create(cmd.Context(), s, detached, orAttach)
@@ -113,11 +109,11 @@ func (a *app) newCmd() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.SetInterspersed(false) // what follows the command is its own
-	f.StringVarP(&s.name, "session", "s", "", "`name` the session")
-	f.StringVarP(&s.window, "window", "n", "", "`name` its first window")
-	f.StringVarP(&s.dir, "start-directory", "c", "", "start in `directory` (default: this one, if the server is this machine's)")
-	f.BoolVarP(&detached, "detached", "d", false, "don't attach to it")
-	f.BoolVarP(&orAttach, "attach", "A", false, "attach to the session called -s if there is one")
+	f.StringVarP(&s.name, "session", "s", "", "Session `name`")
+	f.StringVarP(&s.window, "window", "n", "", "Window `name`")
+	f.StringVarP(&s.dir, "start-directory", "c", "", "Start `directory`")
+	f.BoolVarP(&detached, "detached", "d", false, "Do not attach")
+	f.BoolVarP(&orAttach, "attach", "A", false, "Attach if the session exists")
 	cmd.RegisterFlagCompletionFunc("session", a.completeSessions)
 	cmd.RegisterFlagCompletionFunc("window", cobra.NoFileCompletions)
 	cmd.MarkFlagDirname("start-directory")
@@ -127,22 +123,22 @@ func (a *app) newCmd() *cobra.Command {
 func (a *app) lsCmd() *cobra.Command {
 	var local bool
 	cmd := &cobra.Command{
-		Use:     "list-sessions [-l]",
+		Use:     "list-sessions",
 		Aliases: []string{"ls"},
-		Short:   "List sessions, and those of each host (see rex hosts)",
+		Short:   "List sessions",
 		Args:    cobra.NoArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return a.list(cmd.Context(), local || a.given("server")) },
 	}
-	cmd.Flags().BoolVarP(&local, "local", "l", false, "one server's only, as with -S")
+	cmd.Flags().BoolVarP(&local, "local", "l", false, "Skip other hosts")
 	return cmd
 }
 
 func (a *app) hasCmd() *cobra.Command {
 	var target string
 	cmd := &cobra.Command{
-		Use:     "has-session [-t target-session]",
+		Use:     "has-session",
 		Aliases: []string{"has"},
-		Short:   "Exit with status 1 if there is no such session",
+		Short:   "Check that a session exists",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.on(cmd.Context(), target, func(context.Context, *rex.Conn, string) error { return nil })
@@ -156,8 +152,8 @@ func (a *app) killCmd() *cobra.Command {
 	var target string
 	var others bool
 	cmd := &cobra.Command{
-		Use:   "kill-session [-a] -t target-session",
-		Short: "Close a session and all that runs in it",
+		Use:   "kill-session",
+		Short: "Kill a session",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.on(cmd.Context(), target, func(ctx context.Context, conn *rex.Conn, id string) error { return kill(ctx, conn, id, others) })
@@ -165,14 +161,14 @@ func (a *app) killCmd() *cobra.Command {
 	}
 	a.targetFlag(cmd, &target)
 	cmd.MarkFlagRequired("target")
-	cmd.Flags().BoolVarP(&others, "all", "a", false, "close all sessions but that one")
+	cmd.Flags().BoolVarP(&others, "all", "a", false, "Kill all other sessions")
 	return cmd
 }
 
 func (a *app) renameCmd() *cobra.Command {
 	var target string
 	cmd := &cobra.Command{
-		Use:     "rename-session -t target-session new-name",
+		Use:     "rename-session name",
 		Aliases: []string{"rename"},
 		Short:   "Rename a session",
 		Args:    cobra.ExactArgs(1),

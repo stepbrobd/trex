@@ -45,7 +45,7 @@ func TestIfShell(t *testing.T) {
 		err := runCmd(c, SrcPrompt, tc.line)
 		pump(c) // the rest after a view-changing command (waitView)
 		if shown, ok := strings.CutPrefix(tc.err, "shown: "); ok {
-			if err != nil || c.message != shown {
+			if err != nil || c.message != sentence(shown) {
 				t.Errorf("%s: error %v, message %q, want %q shown", tc.line, err, c.message, shown)
 			}
 		} else if (err == nil) != (tc.err == "") || err != nil && !strings.HasPrefix(err.Error(), tc.err) {

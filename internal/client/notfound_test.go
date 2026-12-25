@@ -34,10 +34,10 @@ func TestNotFoundText(t *testing.T) {
 		c, _ := testClient(t, "ctrl+b")
 		err := &rex.CallError{Method: tc.method, Err: &rex.APIError{Code: tc.code, Message: tc.msg, Status: 404}}
 		c.handleAsyncErr(err)
-		if c.message != tc.want {
+		if c.message != sentence(tc.want) {
 			t.Errorf("%s %q: message %q, want %q", tc.method, tc.msg, c.message, tc.want)
 		}
-		if got := logs.matching(tc.method + ": " + tc.code); len(got) != 1 {
+		if got := logs.matching(tc.method[1:] + ": " + tc.code); len(got) != 1 {
 			t.Errorf("%s %q: logged %q, want the raw error once", tc.method, tc.msg, got)
 		}
 	}
@@ -69,7 +69,7 @@ func TestBackgroundNotFoundLogged(t *testing.T) {
 		l.refuseHeld(&rex.APIError{Code: "not_found", Message: "block not found: block:01a2", Status: 404})
 		settle(time.Second)
 		onLoop(t, c, func() {
-			if c.message != "can't find pane" {
+			if c.message != "Can't find pane" {
 				t.Errorf("kill-pane: message %q", c.message)
 			}
 		})

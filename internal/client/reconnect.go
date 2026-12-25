@@ -299,7 +299,7 @@ func (c *Client) reattach(a attempt) {
 
 // msgLost tells the user that a command's reply was lost with the
 // connection: the server may or may not have run it.
-const msgLost = "command may not have run (connection was lost)"
+const msgLost = "Command may not have run (connection was lost)"
 
 // sessionGone ends the client because its session no longer exists: it
 // was destroyed while attached, or wasn't there after a reconnect. It

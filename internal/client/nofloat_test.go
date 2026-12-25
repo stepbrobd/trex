@@ -127,7 +127,7 @@ func TestNoFloatFramesUnchanged(t *testing.T) {
 // The differences from main in views without floating layers, intended:
 // a pane's placeholder is cut to its pane's width (main let it run on
 // into the next pane, where a shorter placeholder left part of it
-// showing: "connecting…went awa"); and the status line warns when the
+// showing: "Connecting…went awa"); and the status line warns when the
 // focused pane can't be seen: a tiled pane behind a tiled zoom or not
 // laid out, or any pane in a one-row terminal, whose only row is the
 // status line.
@@ -140,8 +140,8 @@ func TestNoFloatIntendedDifferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := rowText(f, 0), "error: stream ended:│connecting…        "; got != want {
-		t.Errorf("placeholders: %q, want %q (main: %q)", got, want, "error: stream ended:│connecting…went awa")
+	if got, want := rowText(f, 0), "Error: stream ended:│Connecting…        "; got != want {
+		t.Errorf("placeholders: %q, want %q (main: %q)", got, want, "Error: stream ended:│Connecting…went awa")
 	}
 	for _, tc := range []struct {
 		name string
@@ -151,11 +151,11 @@ func TestNoFloatIntendedDifferences(t *testing.T) {
 	}{
 		{"behind a tiled zoom", 10, func(c *Client) {
 			c.view.Windows[0].TiledZoomedBlockID = "b2"
-		}, "[work] 0:one*Z 1:zsh focus: hidden pane "},
+		}, "[work] 0:one*Z 1:zsh Focus: hidden pane "},
 		{"not laid out", 10, func(c *Client) {
 			c.view.Windows[0].FocusedBlockID = "b9"
-		}, "[work] 0:one* 1:zshZ focus: hidden pane "},
-		{"one row", 1, func(c *Client) {}, "[work] 0:one* 1:zshZ focus: hidden pane "},
+		}, "[work] 0:one* 1:zshZ Focus: hidden pane "},
+		{"one row", 1, func(c *Client) {}, "[work] 0:one* 1:zshZ Focus: hidden pane "},
 	} {
 		c, _ := testClient(t, "ctrl+b")
 		addDrawer(t, c)

@@ -239,7 +239,7 @@ func TestNestedKnownBlock(t *testing.T) {
 func TestNestedUnknownBlock(t *testing.T) {
 	f := newFakeRex(t, "block:other")
 	_, stderr, code := runMain(t, f.socket, "block:elsewhere", "attach")
-	if code != 1 || stderr != "trex: no sessions; create one with: trex new\n" {
+	if code != 1 || stderr != "trex: no sessions\n" {
 		t.Errorf("attach: stderr %q, exit %d", stderr, code)
 	}
 	if got := f.calls(); !slices.Equal(got, []string{"target.resolve", "session.list"}) {

@@ -268,9 +268,9 @@ func TestBarUnsupported(t *testing.T) {
 		}
 	}
 	want := []string{
-		"format: #(...) not run: Trex runs no shell command",
-		"format: #{prefix_highlight} is empty: Trex doesn't have it",
-		"format: #{N:...} is empty: Trex doesn't have it",
+		"format: #(...) not supported in Trex",
+		"format: #{prefix_highlight} not supported in Trex",
+		"format: #{N:...} not supported in Trex",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("said\n%s", strings.Join(got, "\n"))
@@ -337,17 +337,17 @@ func TestBarMessageStyle(t *testing.T) {
 		return strings.TrimRight(barText(barRow(f, y)), " "), f.At(0, y).Style, f.At(f.W-1, y).Style
 	}
 	c.flash("hi")
-	if text, first, last := show(); text != "hi" || first != messageDefault || last != (render.Style{Bg: messageDefault.Bg}) {
+	if text, first, last := show(); text != "Hi" || first != messageDefault || last != (render.Style{Bg: messageDefault.Bg}) {
 		t.Errorf("default: %q %+v %+v", text, first, last)
 	}
 	mustRun(t, c, "set -g message-style fg=red,bg=blue")
 	c.flash("hi")
-	if text, first, last := show(); text != "hiork] 0:one* 1:zshZ" || first != red || last != statusDefault {
+	if text, first, last := show(); text != "Hiork] 0:one* 1:zshZ" || first != red || last != statusDefault {
 		t.Errorf("over the line: %q %+v %+v", text, first, last)
 	}
 	mustRun(t, c, "set -g message-style 'fg=red bg=blue fill=green'")
 	c.flash("hi")
-	if text, first, last := show(); text != "hi" || first != red || last != (render.Style{Bg: render.Color{Kind: render.ColorPalette, V: 2}}) {
+	if text, first, last := show(); text != "Hi" || first != red || last != (render.Style{Bg: render.Color{Kind: render.ColorPalette, V: 2}}) {
 		t.Errorf("filled: %q %+v %+v", text, first, last)
 	}
 	c.message = ""
@@ -362,7 +362,7 @@ func TestBarMessageStyle(t *testing.T) {
 		t.Errorf("prompt, status off: %q %+v", text, last)
 	}
 	c.flash("hi")
-	if text, _, last := show(); text != "hi" || last.Bg != red.Bg {
+	if text, _, last := show(); text != "Hi" || last.Bg != red.Bg {
 		t.Errorf("message over the prompt, status off: %q %+v", text, last)
 	}
 }

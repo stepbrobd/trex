@@ -937,7 +937,7 @@ func TestPromptKillPaneClosed(t *testing.T) {
 	press(c, "Enter")
 	pump(c)
 	checkCalls(t, "kill-pane -t 1", rec.calls)
-	if c.message != "the pane this was for has closed" {
+	if c.message != "The pane this was for has closed" {
 		t.Errorf("message %q", c.message)
 	}
 }
@@ -990,7 +990,7 @@ func TestPrefixDigitTargets(t *testing.T) {
 	checkCalls(t, "prefix 1", selectedAsFocus(c, "w0", rec.calls), focusWin("w1"))
 	rec.calls = nil
 	press(c, "ctrl+b", "9")
-	if len(rec.calls) != 0 || c.message != "can't find window: 9" {
+	if len(rec.calls) != 0 || c.message != "Can't find window: 9" {
 		t.Errorf("prefix 9: calls %v, message %q", rec.calls, c.message)
 	}
 	// As tmux's :=N, a window named 7, with no window 7, is prefix 7.

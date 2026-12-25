@@ -113,7 +113,7 @@ func TestForwardedKeyNoFrame(t *testing.T) {
 }
 
 // A key's own frame (a message cleared, say) still comes; and a key that
-// gives a failed stream another try draws its "connecting…".
+// gives a failed stream another try draws its "Connecting…".
 func TestUseMarksDirtyOnlyForChanges(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	c.dirty = false
@@ -267,7 +267,7 @@ func TestSyncOutputHold(t *testing.T) {
 		}
 		onLoop(t, c, func() { c.flash("note") })
 		settle(10 * time.Millisecond)
-		if txt := frameText(last()); !strings.Contains(txt, "note") || strings.Contains(txt, "HELD") {
+		if txt := frameText(last()); !strings.Contains(txt, "Note") || strings.Contains(txt, "HELD") {
 			t.Errorf("a message during the hold:\n%s", txt)
 		}
 

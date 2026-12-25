@@ -211,7 +211,7 @@ func TestCopyModeCopyRefused(t *testing.T) {
 				}
 			} else {
 				press(c, k)
-				if !strings.HasPrefix(c.message, want) {
+				if !strings.HasPrefix(c.message, sentence(want)) {
 					t.Errorf("%s: message %q", what, c.message)
 				}
 			}
@@ -665,7 +665,7 @@ func TestCopyModeCopyTerminalGone(t *testing.T) {
 	if scr.sends != 1 || c.paneModes["b0"] != m || fmt.Sprint(m.v.SelectionPoints()) != sel {
 		t.Errorf("%d sends, mode %v, selection %v (was %s)", scr.sends, c.paneModes["b0"] == m, m.v.SelectionPoints(), sel)
 	}
-	if !strings.HasPrefix(c.message, "writing the clipboard: ") {
+	if !strings.HasPrefix(c.message, "Writing the clipboard: ") {
 		t.Errorf("message %q", c.message)
 	}
 }

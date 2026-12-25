@@ -75,7 +75,7 @@ func TestStatusRow(t *testing.T) {
 	}
 	press(c, "Escape")
 	c.flash("hello")
-	if rows := frameRows(t, c); !strings.HasPrefix(rows[9], "hello") {
+	if rows := frameRows(t, c); !strings.HasPrefix(rows[9], "Hello") {
 		t.Errorf("off: message row %q", rows[9])
 	}
 	c.message = ""
@@ -94,7 +94,7 @@ func TestStatusRow(t *testing.T) {
 		t.Errorf("top: rows 0 %q, 9 %q", rows[0], rows[9])
 	}
 	c.flash("hello")
-	if rows := frameRows(t, c); !strings.HasPrefix(rows[0], "hello") {
+	if rows := frameRows(t, c); !strings.HasPrefix(rows[0], "Hello") {
 		t.Errorf("top: message row %q", rows[0])
 	}
 	c.message = ""
@@ -112,7 +112,7 @@ func TestStatusRow(t *testing.T) {
 
 	mustRun(t, c, "set -g status-position top", "set -g status off")
 	c.flash("hi")
-	if rows := frameRows(t, c); !strings.HasPrefix(rows[0], "hi") {
+	if rows := frameRows(t, c); !strings.HasPrefix(rows[0], "Hi") {
 		t.Errorf("off and top: message row %q", rows[0])
 	}
 }
@@ -154,15 +154,15 @@ func TestStatusRowMouse(t *testing.T) {
 // line from a config file.
 func TestStatusOptionsSkipped(t *testing.T) {
 	want := map[string]string{
-		"set -g status-bg SlateBlue":           "status-bg: Trex can't draw the colour SlateBlue",
-		"set -g status-style bg=orange,fg=red": "status-style: Trex can't draw the colour orange",
-		"set -g status 2":                      "status 2: Trex shows one status line",
+		"set -g status-bg SlateBlue":           "status-bg: unknown colour SlateBlue",
+		"set -g status-style bg=orange,fg=red": "status-style: unknown colour orange",
+		"set -g status 2":                      "status 2: only one status line",
 	}
 	c, _ := testClient(t, "")
 	for line, msg := range want {
 		c.message = ""
 		mustRun(t, c, line)
-		if c.message != msg {
+		if c.message != sentence(msg) {
 			t.Errorf("%s: message %q, want %q", line, c.message, msg)
 		}
 		home := configHome(t, map[string]string{".tmux.conf": line + "\n"})

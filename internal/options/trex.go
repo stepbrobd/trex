@@ -17,13 +17,13 @@ var trexOptions = map[string]struct {
 	"set-clipboard":       {},
 	"mode-keys": {dflt: "vi", refuse: func(v string) string {
 		if v != "vi" {
-			return "Trex has vi keys only"
+			return "vi keys only"
 		}
 		return ""
 	}},
 	"renumber-windows": {dflt: "on", refuse: func(v string) string {
 		if v != "on" {
-			return "Trex always numbers windows by position"
+			return "always on"
 		}
 		return ""
 	}},

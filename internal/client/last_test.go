@@ -426,7 +426,7 @@ func TestLastWindowOnServer(t *testing.T) {
 			t.Errorf("prefix l at attach: %+v", s)
 		}
 		onLoop(t, c, func() {
-			if c.message != "no last window" {
+			if c.message != "No last window" {
 				t.Errorf("message %q", c.message)
 			}
 		})
@@ -464,7 +464,7 @@ func TestLastWindowOnServer(t *testing.T) {
 		}
 		send(t, c, "ctrl+b", "l")
 		onLoop(t, c, func() {
-			if c.message != "no last window" {
+			if c.message != "No last window" {
 				t.Errorf("one window: message %q", c.message)
 			}
 		})

@@ -233,7 +233,7 @@ func TestPrefixCommands(t *testing.T) {
 		if table == "" {
 			table = "root"
 		}
-		if c.table != table || !c.dirty || c.message != msg || c.quit != nil {
+		if c.table != table || !c.dirty || c.message != sentence(msg) || c.quit != nil {
 			t.Errorf("prefix %s: table %q, dirty %v, message %q, quit %v", tt.key, c.table, c.dirty, c.message, c.quit)
 		}
 	}

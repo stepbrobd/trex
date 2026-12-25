@@ -300,7 +300,7 @@ func TestSendKeys(t *testing.T) {
 func TestCopyModeNotReady(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	press(c, "ctrl+b", "[")
-	if c.paneModes["b0"] != nil || c.message != "copy-mode: pane not ready" {
+	if c.paneModes["b0"] != nil || c.message != "Copy-mode: pane not ready" {
 		t.Errorf("mode %v, message %q", c.paneModes["b0"], c.message)
 	}
 }
@@ -1019,7 +1019,7 @@ func TestCopyModeEnterKey(t *testing.T) {
 }
 
 // A pane whose snapshot can't be read shows why, and is opened again as
-// one whose stream ended is; it doesn't stay "connecting…", decoding the
+// one whose stream ended is; it doesn't stay "Connecting…", decoding the
 // bytes again with every chunk.
 func TestSnapshotUnreadable(t *testing.T) {
 	c, _ := copyClient(t)
@@ -1031,7 +1031,7 @@ func TestSnapshotUnreadable(t *testing.T) {
 	if ps == nil || ps.err == nil || ps.p != nil {
 		t.Fatalf("pane %+v", ps)
 	}
-	if got, _ := c.frame(); !strings.Contains(rowText(got, 0), "error: ") {
+	if got, _ := c.frame(); !strings.Contains(rowText(got, 0), "Error: ") {
 		t.Errorf("shows %q", rowText(got, 0))
 	}
 	if c.retry["b0"] == nil || !s.isClosed() {

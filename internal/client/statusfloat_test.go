@@ -84,17 +84,17 @@ func TestFocusAlertRow(t *testing.T) {
 	c, _ := floatClient(t, 40, 14, cover, "")
 	mustRun(t, c, "set -g status-position top")
 	f, _ := c.frame()
-	if got := rowText(f, 0); !strings.Contains(got, "focus: hidden pane") {
+	if got := rowText(f, 0); !strings.Contains(got, "Focus: hidden pane") {
 		t.Errorf("top: %q", got)
 	}
 	mustRun(t, c, "set -g status off")
 	f, _ = c.frame()
-	if got := rowText(f, 0); !strings.Contains(got, "focus: hidden pane") || strings.Contains(got, "[fl]") {
+	if got := rowText(f, 0); !strings.Contains(got, "Focus: hidden pane") || strings.Contains(got, "[fl]") {
 		t.Errorf("off, top: row 0 %q", got)
 	}
 	mustRun(t, c, "set -g status-position bottom")
 	f, _ = c.frame()
-	if got := rowText(f, 13); !strings.Contains(got, "focus: hidden pane") || c.lay.Area.H != 14 {
+	if got := rowText(f, 13); !strings.Contains(got, "Focus: hidden pane") || c.lay.Area.H != 14 {
 		t.Errorf("off, bottom: row 13 %q, area %+v", got, c.lay.Area)
 	}
 	if got := rowText(f, 0); strings.Contains(got, "focus") {
@@ -131,7 +131,7 @@ func TestStatusOffCursorUnderMessage(t *testing.T) {
 	}
 	c.flash("hi")
 	f, _ = c.frame()
-	if f.Cursor.Visible || !strings.HasPrefix(rowText(f, 1), "hi") {
+	if f.Cursor.Visible || !strings.HasPrefix(rowText(f, 1), "Hi") {
 		t.Errorf("under a message: cursor %+v, row 1 %q", f.Cursor, rowText(f, 1))
 	}
 }
@@ -156,14 +156,14 @@ func TestPanePromptUnderFloatTop(t *testing.T) {
 	}
 }
 
-// With status off, a dropped connection shows "reconnecting…" on the row
+// With status off, a dropped connection shows "Reconnecting…" on the row
 // the status line would have, over the panes, until it is back.
 func TestStatusOffReconnecting(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	addDrawer(t, c)
 	mustRun(t, c, "set -g status off")
 	c.rc.down = true
-	if rows := frameRows(t, c); !strings.HasPrefix(rows[9], "reconnecting…") {
+	if rows := frameRows(t, c); !strings.HasPrefix(rows[9], "Reconnecting…") {
 		t.Errorf("down: row 9 %q", rows[9])
 	}
 	c.rc.down = false

@@ -225,7 +225,7 @@ func (c *Client) newBox(name string, a *command.Args, w *rex.Window, area layout
 		r.H = cellsOf(v, area.H)
 	}
 	if r.W < 3 || r.H < 3 {
-		return r, fmt.Errorf("%s: a floating pane is at least 3x3 with its border, not %dx%d", name, r.W, r.H)
+		return r, fmt.Errorf("%s: floating pane too small: %dx%d", name, r.W, r.H)
 	}
 	// TODO: the cascade counts floats placed with -X/-Y too (tmux
 	// doesn't); and new-pane -x 200 reports a position (negative, once
@@ -346,7 +346,7 @@ func joinFloating(x *Ctx, a *command.Args, src string) error {
 	case dst == src:
 		return errJoinSame
 	case x.c.isFloating(dst):
-		return errors.New("join-pane: a floating pane joins a tiled one, not another floating pane")
+		return errors.New("join-pane: target pane is floating")
 	}
 	joinTiled(x, a, src, dst)
 	return nil

@@ -262,7 +262,7 @@ func TestPaneModeDraw(t *testing.T) {
 		t.Errorf("PaneDraw %+v", d)
 	}
 	// The mode replaces the pane's own drawing; b2 still draws itself.
-	if row := []rune(rowText(f, 0)); string(row[:12]) != "MODE        " || string(row[21:32]) != "connecting…" {
+	if row := []rune(rowText(f, 0)); string(row[:12]) != "MODE        " || string(row[21:32]) != "Connecting…" {
 		t.Errorf("row 0 = %q", string(row))
 	}
 	if f.Cursor != m.cursor {

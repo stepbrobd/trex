@@ -219,7 +219,7 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 	case "status":
 		if v := c.opt.String("status"); v != "on" && v != "off" {
 			// TODO: tmux's 2 to 5 lines (status-format's other lines).
-			c.skip(x, "status "+v+": Trex shows one status line")
+			c.skip(x, "status "+v+": only one status line")
 		}
 		fallthrough
 	case "status-position":
@@ -232,7 +232,7 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 	case "pane-border-status":
 		// TODO: tiled panes' status lines (floatctl.go).
 		if v := c.winOpt().String(name); v == "top" || v == "bottom" {
-			c.skip(x, "pane-border-status "+v+": Trex draws status lines on floating panes only")
+			c.skip(x, "pane-border-status "+v+": floating panes only")
 		}
 	}
 }

@@ -627,7 +627,7 @@ func (c *Client) viewGivenUp(seq uint64) {
 
 // msgNoAnswer is why waiting lists were dropped when the server didn't
 // answer in time, or its view didn't come (waitView).
-const msgNoAnswer = "commands not run (the server didn't answer)"
+const msgNoAnswer = "Commands not run (the server didn't answer)"
 
 // dropLists drops every list waiting (waitView), saying msg if not "",
 // and stops the deadline.

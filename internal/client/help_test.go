@@ -238,7 +238,7 @@ func TestHelpEmpty(t *testing.T) {
 		c, _ := testClient(t, "ctrl+b")
 		c.tables.Table("empty")
 		run(t, c, "list-keys -T empty")
-		if h := openedHelp(t, c); len(h.lines) != 1 || h.lines[0].text != "no key bindings" {
+		if h := openedHelp(t, c); len(h.lines) != 1 || h.lines[0].text != "No key bindings" {
 			t.Errorf("empty table: %+v", h.lines)
 		}
 	})

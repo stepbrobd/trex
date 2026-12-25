@@ -190,7 +190,7 @@ func TestRunListStops(t *testing.T) {
 
 	err = runCmd(c, SrcConfig, "test-next-window; test-fail; test-previous-window")
 	pump(c)
-	if err != nil || c.message != "failed" {
+	if err != nil || c.message != "Failed" {
 		t.Errorf("after a wait: error %v, message %q", err, c.message)
 	}
 	checkCalls(t, "stop at error after a wait", rec.calls, call{"session.focus_next_window", `{"session_id":"sess","wrap":true}`})
@@ -199,7 +199,7 @@ func TestRunListStops(t *testing.T) {
 	c.message = ""
 	mustBind(t, c, "prefix", "f1", "test-fail")
 	press(c, "C-b", "F1")
-	if c.message != "failed" {
+	if c.message != "Failed" {
 		t.Errorf("message %q", c.message)
 	}
 
@@ -306,7 +306,7 @@ func TestResumeErrorFlashes(t *testing.T) {
 	c.runList(c.newCtx(SrcConfig), l)
 	lastResume()
 	pump(c)
-	if c.message != "failed" {
+	if c.message != "Failed" {
 		t.Errorf("message %q", c.message)
 	}
 }

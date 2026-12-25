@@ -317,7 +317,7 @@ func (c *Client) finishLoad(l *confLoad) {
 	if len(names) == 0 {
 		names = append(names, "nothing")
 	}
-	head := fmt.Sprintf("loaded %s: %d %s, %d skipped", strings.Join(names, ", "), l.errs, plural(l.errs, "error", "errors"), l.skips)
+	head := fmt.Sprintf("Loaded %s: %d %s, %d skipped", strings.Join(names, ", "), l.errs, plural(l.errs, "error", "errors"), l.skips)
 	msgs := []confMsg{{text: head, head: true}}
 	for _, r := range l.reports {
 		msgs = append(msgs, r.msgs...)
@@ -367,7 +367,7 @@ func (c *Client) flashConfig(l *confLoad) {
 	if p := c.prefixHelpName(); p != "" {
 		how = p + " : show-messages"
 	}
-	c.confFlash = fmt.Sprintf("config: %d %s (%s)", l.errs, plural(l.errs, "error", "errors"), how)
+	c.confFlash = fmt.Sprintf("Config: %d %s (%s)", l.errs, plural(l.errs, "error", "errors"), how)
 	c.post(func() {
 		if c.confFlash != "" {
 			c.flash("")

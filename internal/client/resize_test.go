@@ -259,7 +259,7 @@ func TestSetSplitRatioServer(t *testing.T) {
 		settle(time.Second)
 		onLoop(t, c, func() {
 			want := "session.resize_pane: bad_request: no horizontal split has block b2 before it and block b0 after it"
-			if c.message != want {
+			if c.message != sentence(want) {
 				t.Errorf("message %q, want %q", c.message, want)
 			}
 			if len(c.resizing) != 0 {

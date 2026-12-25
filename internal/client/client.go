@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -423,7 +424,7 @@ func newClient(opts Options) (*Client, error) {
 
 // Attach attaches to session over conn and runs until detach. It takes over
 // the terminal on in/out. If conn drops, it reconnects and attaches again,
-// showing "reconnecting…" meanwhile. It returns nil on detach, ErrExited
+// showing "Reconnecting…" meanwhile. It returns nil on detach, ErrExited
 // if the session ended, a *SignalError if SIGHUP, SIGTERM or SIGINT ended
 // it, and otherwise the error that ended it.
 //
@@ -1013,7 +1014,7 @@ func (c *Client) drawFrame() error {
 }
 
 // flashErr shows a command's error in the status line, except errNoConn,
-// which a command gets while down: the status line says "reconnecting…",
+// which a command gets while down: the status line says "Reconnecting…",
 // and a message would hide that.
 func (c *Client) flashErr(err error) {
 	if errors.Is(err, errNoConn) {
@@ -1046,7 +1047,7 @@ func (c *Client) flashErr(err error) {
 //
 // A refusal that came with the connection's end (connLost drains them,
 // and the loop may take one just before it sees the end) is only logged
-// too, so that the status line shows "reconnecting…" rather than an
+// too, so that the status line shows "Reconnecting…" rather than an
 // error about a call made on the connection that is gone.
 func (c *Client) handleAsyncErr(err error) {
 	var ce *rex.CallError
@@ -1194,8 +1195,18 @@ const messageForever = 100 * 365 * 24 * time.Hour
 const maxMessage = 512
 
 // flash shows msg in the status line for display-time, or until a key is
-// pressed, and logs it, since a message too long for the row is cut.
-func (c *Client) flash(msg string) { c.flashFor(msg, c.displayTime()) }
+// pressed, and logs it, since a message too long for the row is cut. As in
+// tmux it starts with a capital, whatever the error it tells of does.
+func (c *Client) flash(msg string) { c.flashFor(sentence(msg), c.displayTime()) }
+
+// sentence is msg with its first letter a capital.
+func sentence(msg string) string {
+	r, n := utf8.DecodeRuneInString(msg)
+	if u := unicode.ToUpper(r); u != r {
+		return string(u) + msg[n:]
+	}
+	return msg
+}
 
 // joinConfigFlash puts a config load's summary waiting (flashConfig) before
 // msg, or stands for it when msg is empty.
@@ -1213,7 +1224,7 @@ func (c *Client) joinConfigFlash(msg string) string {
 	return msg
 }
 
-// flashFor is flash for d rather than display-time; 0 until a key.
+// flashFor shows msg as it is for d; 0 until a key.
 func (c *Client) flashFor(msg string, d time.Duration) {
 	if msg = c.joinConfigFlash(msg); msg == "" {
 		return
@@ -2173,7 +2184,7 @@ func (c *Client) expireUse() {
 //
 // use marks the frame dirty only if it changed something shown: the
 // layout, the panes (a failed stream given another try shows
-// "connecting…"), or whatever settleView marks itself. What
+// "Connecting…"), or whatever settleView marks itself. What
 // its claims change comes back as a view, which redraws. So a key that
 // is only forwarded draws no frame and delays none: its echo, when the
 // program writes it, is drawn at once (see loop).

@@ -128,7 +128,7 @@ func TestSwitchLast(t *testing.T) {
 		f.sessions = slices.DeleteFunc(f.sessions, func(s rex.SessionInfo) bool { return s.SessionID == "sess" })
 		f.mu.Unlock()
 		switchRun(t, c, "switch-client -l")
-		if msg := onSession(t, c, "-l to a session gone", "s-z", "zeta"); msg != "can't find last session" {
+		if msg := onSession(t, c, "-l to a session gone", "s-z", "zeta"); msg != "Can't find last session" {
 			t.Errorf("-l to a session gone: message %q", msg)
 		}
 	})
@@ -146,7 +146,7 @@ func TestSwitchTarget(t *testing.T) {
 		switchRun(t, c, "switch-client -t s-a")
 		onSession(t, c, "-t s-a", "s-a", "alpha")
 		switchRun(t, c, "switch-client -t nosuch")
-		if msg := onSession(t, c, "-t nosuch", "s-a", "alpha"); msg != "can't find session: nosuch" {
+		if msg := onSession(t, c, "-t nosuch", "s-a", "alpha"); msg != "Can't find session: nosuch" {
 			t.Errorf("-t nosuch: message %q", msg)
 		}
 		if err := switchRun(t, c, "switch-client -t $0"); err == nil || err.Error() != "can't find session: $0" {
@@ -318,7 +318,7 @@ func TestSwitchFails(t *testing.T) {
 		b0 := f.mustStream(t, "b0", 0)
 		l.sent()
 		switchRun(t, c, "switch-client -t gone")
-		if msg := onSession(t, c, "-t gone", "sess", "work"); msg != "can't find session: gone" {
+		if msg := onSession(t, c, "-t gone", "sess", "work"); msg != "Can't find session: gone" {
 			t.Errorf("message %q", msg)
 		}
 		if b0.isClosed() {
@@ -332,7 +332,7 @@ func TestSwitchFails(t *testing.T) {
 		// A window the new session lacks: no switch, and the attach is
 		// undone.
 		switchRun(t, c, "switch-client -t zeta:nowin")
-		if msg := onSession(t, c, "-t zeta:nowin", "sess", "work"); msg != "can't find window: nowin" {
+		if msg := onSession(t, c, "-t zeta:nowin", "sess", "work"); msg != "Can't find window: nowin" {
 			t.Errorf("message %q", msg)
 		}
 		if calls := l.sent(); !slices.Contains(calls, jcall(t, "session.detach", map[string]any{"session_id": "s-z"})) {

@@ -11,5 +11,5 @@ llllllllllll│2222222222222222222222│rrrr|
 llllllllllll│2222222222222222222222│rrrr|
 llllllllllll└──────────────────────┘rrrr|
 llllllllllllllllllll│rrrrrrrrrrrrrrrrrrr|
-[fl] 0:shell*      focus: cursor hidden |
+[fl] 0:shell*      Focus: cursor hidden |
 cursor 21,1 visible false

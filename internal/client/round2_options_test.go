@@ -251,11 +251,11 @@ func TestEmptyBinds(t *testing.T) {
 func TestRefusedValueShown(t *testing.T) {
 	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g mode-keys emacs")
-	if c.message != "mode-keys: Trex has vi keys only" {
+	if c.message != "Mode-keys: vi keys only" {
 		t.Errorf("message %q", c.message)
 	}
 	mustRun(t, c, "set -g renumber-windows off")
-	if c.message != "renumber-windows: Trex always numbers windows by position" {
+	if c.message != "Renumber-windows: always on" {
 		t.Errorf("message %q", c.message)
 	}
 	c.message = ""

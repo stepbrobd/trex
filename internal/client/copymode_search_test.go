@@ -225,7 +225,7 @@ func TestCopyModeSearchErrors(t *testing.T) {
 	press(c, "/")
 	typeText(c, "(")
 	press(c, "Enter")
-	if !strings.HasPrefix(c.message, "invalid regex: ") {
+	if !strings.HasPrefix(c.message, "Invalid regex: ") {
 		t.Errorf("message %q", c.message)
 	}
 	if err := run(t, c, "send -X search-forward zzz"); err != nil || m.v.Cursor() != before {

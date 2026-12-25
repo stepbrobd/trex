@@ -378,11 +378,11 @@ const (
 	urlPingTimeout  = 30 * time.Second
 )
 
-var errURLPingTimeout = fmt.Errorf("no answer to a ping within %v (pinging every %v): treating the Rex server as gone", urlPingTimeout, urlPingInterval)
+var errURLPingTimeout = fmt.Errorf("no answer to a ping within %v (pinging every %v)", urlPingTimeout, urlPingInterval)
 
 // errPingTimeout is Err for a connection that pingLoop ended. Its text is
 // what the client logs as the reason it lost the connection.
-var errPingTimeout = fmt.Errorf("no answer to a ping within %v (pinging every %v): treating the Rex server as gone", pingTimeout, pingInterval)
+var errPingTimeout = fmt.Errorf("no answer to a ping within %v (pinging every %v)", pingTimeout, pingInterval)
 
 // pingLoop pings the server every pingInterval until ctx ends, which
 // readLoop does when the connection ends however it ends. A ping that

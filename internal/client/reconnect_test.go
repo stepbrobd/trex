@@ -164,7 +164,7 @@ func TestReconnectPacing(t *testing.T) {
 		l.drop() // within redialStable of connecting: the first attempt waits
 		synctest.Wait()
 		onLoop(t, c, func() {
-			if m := c.statusModel(); m.Message != "reconnecting…" {
+			if m := c.statusModel(); m.Message != "Reconnecting…" {
 				t.Errorf("message %q while down", m.Message)
 			}
 		})
@@ -174,7 +174,7 @@ func TestReconnectPacing(t *testing.T) {
 			t.Errorf("dials at %v, want %v", got, want)
 		}
 		onLoop(t, c, func() {
-			if m := c.statusModel(); c.rc.down || m.Message == "reconnecting…" || !c.online() {
+			if m := c.statusModel(); c.rc.down || m.Message == "Reconnecting…" || !c.online() {
 				t.Errorf("after reconnecting: down %v, message %q, online %v", c.rc.down, m.Message, c.online())
 			}
 			// Revision 10 at attach, 11 when the drop left b0 and b2
@@ -534,7 +534,7 @@ func TestPingFalsePositiveResumes(t *testing.T) {
 		}
 		settle(redialStable)
 		logs := captureLog(t)
-		pingErr := errors.New("no answer to a ping within 1m0s (pinging every 2m0s): treating the Rex server as gone")
+		pingErr := errors.New("no answer to a ping within 1m0s (pinging every 2m0s)")
 		t0 := time.Now()
 		l.dropWith(pingErr)
 		settle(time.Minute)
@@ -781,7 +781,7 @@ func TestNoWindows(t *testing.T) {
 					send(t, c, "ctrl+b", k)
 					var msg string
 					onLoop(t, c, func() { msg = c.message })
-					if got := l.sent(); len(got) != 0 || msg != "no windows: C-b c creates one" {
+					if got := l.sent(); len(got) != 0 || msg != "No windows: C-b c creates one" {
 						t.Errorf("prefix %s sent %v, message %q", k, got, msg)
 					}
 				}
@@ -793,14 +793,14 @@ func TestNoWindows(t *testing.T) {
 					if got := methods(l.sent()); !slices.Equal(got, []string{k.method}) {
 						t.Errorf("prefix %s sent %v", k.key, got)
 					}
-					if msg := refuse(k.method); msg != "no windows: C-b c creates one" {
+					if msg := refuse(k.method); msg != "No windows: C-b c creates one" {
 						t.Errorf("prefix %s: message %q", k.key, msg)
 					}
 				}
-				if msg := refuseWith("session.focus_next_pane", "internal"); msg != "session.focus_next_pane: internal: no" {
+				if msg := refuseWith("session.focus_next_pane", "internal"); msg != "Session.focus_next_pane: internal: no" {
 					t.Errorf("another error: message %q", msg)
 				}
-				if msg := refuse("session.new_window"); msg != "session.new_window: conflict: no" {
+				if msg := refuse("session.new_window"); msg != "Session.new_window: conflict: no" {
 					t.Errorf("new-window at a limit: message %q", msg)
 				}
 				send(t, c, "a")
@@ -831,7 +831,7 @@ func TestNoWindows(t *testing.T) {
 						t.Errorf("layout %v, focused %q", c.lay, c.focused())
 					}
 				})
-				if msg := refuse("session.focus_next_pane"); msg != "session.focus_next_pane: conflict: no" {
+				if msg := refuse("session.focus_next_pane"); msg != "Session.focus_next_pane: conflict: no" {
 					t.Errorf("with a window: message %q", msg)
 				}
 				// Typing takes another client's block, then sends the key.
@@ -956,7 +956,7 @@ func TestDetachWhileDown(t *testing.T) {
 }
 
 // While down, key tables, pane modes, and overlays still work; only keys
-// for Rex are dropped, and "not connected" doesn't hide "reconnecting…".
+// for Rex are dropped, and "not connected" doesn't hide "Reconnecting…".
 func TestLocalKeysWhileDown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
@@ -981,7 +981,7 @@ func TestLocalKeysWhileDown(t *testing.T) {
 		send(t, c, "a", "ctrl+b", "c")
 		onLoop(t, c, func() {
 			c.newCtx(SrcKey).onErr(fmt.Errorf("select-window: %w", errNoConn))
-			if m := c.statusModel(); m.Message != "reconnecting…" {
+			if m := c.statusModel(); m.Message != "Reconnecting…" {
 				t.Errorf("message %q", m.Message)
 			}
 		})
@@ -1020,7 +1020,7 @@ func TestLostCommand(t *testing.T) {
 				l.drop()
 				synctest.Wait()
 				onLoop(t, c, func() {
-					if m := c.statusModel(); c.rc.lost != tc.lost || m.Message != "reconnecting…" {
+					if m := c.statusModel(); c.rc.lost != tc.lost || m.Message != "Reconnecting…" {
 						t.Errorf("while down: %d lost commands (want %d), message %q", c.rc.lost, tc.lost, m.Message)
 					}
 				})
@@ -1030,7 +1030,7 @@ func TestLostCommand(t *testing.T) {
 					if tc.lost > 0 {
 						want = msgLost
 					}
-					if m := c.statusModel(); c.rc.down || m.Message != want || c.rc.lost != 0 {
+					if m := c.statusModel(); c.rc.down || m.Message != sentence(want) || c.rc.lost != 0 {
 						t.Errorf("after reconnecting: down %v, message %q, want %q", c.rc.down, m.Message, want)
 					}
 				})
@@ -1041,7 +1041,7 @@ func TestLostCommand(t *testing.T) {
 
 // An error from the server that arrived just before the drop is logged,
 // not shown, whichever the loop takes first, so the status line says
-// "reconnecting…".
+// "Reconnecting…".
 func TestAPIErrorBeforeDrop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
@@ -1056,7 +1056,7 @@ func TestAPIErrorBeforeDrop(t *testing.T) {
 		})
 		synctest.Wait()
 		onLoop(t, c, func() {
-			if m := c.statusModel(); m.Message != "reconnecting…" {
+			if m := c.statusModel(); m.Message != "Reconnecting…" {
 				t.Errorf("message %q, want reconnecting…", m.Message)
 			}
 		})
@@ -1167,7 +1167,7 @@ func TestFailedPaneRecovers(t *testing.T) {
 		settle(100 * time.Millisecond)
 		send(t, c, "a") // too soon
 		onLoop(t, c, func() {
-			if rows := frameRows(t, c); !strings.Contains(rows[0], "error: boom") {
+			if rows := frameRows(t, c); !strings.Contains(rows[0], "Error: boom") {
 				t.Errorf("pane shows %q, want the error", rows[0])
 			}
 		})

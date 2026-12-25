@@ -87,7 +87,7 @@ func TestNoSessions(t *testing.T) {
 		t.Errorf("trex: calls %v", got)
 	}
 	f = newFakeRex(t)
-	if _, stderr, code := runMain(t, f.socket, "-", "attach"); code != 1 || stderr != "trex: no sessions; create one with: trex new\n" {
+	if _, stderr, code := runMain(t, f.socket, "-", "attach"); code != 1 || stderr != "trex: no sessions\n" {
 		t.Errorf("attach: %q, exit %d", stderr, code)
 	}
 }

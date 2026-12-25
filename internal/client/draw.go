@@ -251,8 +251,8 @@ const (
 // focusAlerts are the status line's warnings (status.Model.Alert) for
 // focusPaneHidden and focusCursorHidden, longest first.
 var focusAlerts = map[int][]string{
-	focusPaneHidden:   {"focus: hidden pane", "hidden!", "!"},
-	focusCursorHidden: {"focus: cursor hidden", "cursor!", "!"},
+	focusPaneHidden:   {"Focus: hidden pane", "Hidden!", "!"},
+	focusCursorHidden: {"Focus: cursor hidden", "Cursor!", "!"},
 }
 
 // focusState is what the user can see of win's focused block, given
@@ -403,9 +403,9 @@ func (c *Client) drawPane(f *render.Frame, lp *layout.Pane, win *rex.Window, cur
 	ps := c.panes[lp.BlockID]
 	switch {
 	case ps == nil || (ps.p == nil && ps.err == nil) || (ps.p != nil && !ready(ps)):
-		f.Text(r.X, r.Y, cutText("connecting…", r.W), styleDim)
+		f.Text(r.X, r.Y, cutText("Connecting…", r.W), styleDim)
 	case ps.err != nil:
-		f.Text(r.X, r.Y, cutText("error: "+ps.err.Error(), r.W), styleDim)
+		f.Text(r.X, r.Y, cutText("Error: "+ps.err.Error(), r.W), styleDim)
 	default:
 		// While the program holds its output, Render keeps the frame it
 		// held (pane.Pane.HoldSince), and so does the cursor read from it.
@@ -479,7 +479,7 @@ func (c *Client) statusModel() status.Model {
 	m.Style, m.MessageStyle = c.statusStyle(), c.messageStyle()
 	m.Message = c.shownMessage()
 	if m.Message == "" && c.rc.down {
-		m.Message = "reconnecting…"
+		m.Message = "Reconnecting…"
 	}
 	m.Alert = focusAlerts[c.focusWarn]
 	m.Format = status.Format{Text: c.barText(&m), Word: styleWord}

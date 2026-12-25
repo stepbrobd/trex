@@ -459,7 +459,7 @@ func TestRenameRefused(t *testing.T) {
 			}
 			runOnLoop(t, c, SrcKey, tc.line)
 			settle(time.Second)
-			if s := shownOf(t, c); s.labels[0] != tc.label || s.message != tc.message || s.session != "work" {
+			if s := shownOf(t, c); s.labels[0] != tc.label || s.message != sentence(tc.message) || s.session != "work" {
 				t.Errorf("%.40s: %+v", tc.line, s)
 			}
 		})
@@ -565,7 +565,7 @@ func TestRenamePromptPin(t *testing.T) {
 		settle(time.Second)
 		l.sent()
 		send(t, c, "Enter")
-		if s := shownOf(t, c); len(labelCalls(t, l.sent())) != 0 || s.message != errCtxPaneClosed.Error() {
+		if s := shownOf(t, c); len(labelCalls(t, l.sent())) != 0 || s.message != sentence(errCtxPaneClosed.Error()) {
 			t.Errorf("pane closed: %+v", s)
 		}
 	})

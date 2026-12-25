@@ -213,7 +213,7 @@ func cmdMoveWindow(x *Ctx, a *command.Args) error {
 // position and the others shift, so there is no window there to kill.
 func checkMoveWindow(a *command.Args) error {
 	if a.Has('k') {
-		return unsupportedf("move-window -k: not supported in Trex (the window takes the position and the others shift)")
+		return unsupportedf("move-window -k: not supported in Trex")
 	}
 	return nil
 }

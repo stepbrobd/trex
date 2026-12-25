@@ -96,7 +96,7 @@ func TestFlash(t *testing.T) {
 		c, _ := testClient(t, "ctrl+b")
 		setOpt(c, "display-time", "3000")
 		c.flash("hello")
-		if m := c.statusModel(); m.Message != "hello" || !c.dirty {
+		if m := c.statusModel(); m.Message != "Hello" || !c.dirty {
 			t.Fatalf("message %q, dirty %v", m.Message, c.dirty)
 		}
 		c.dirty = false
@@ -125,7 +125,7 @@ func TestFlash(t *testing.T) {
 		synctest.Wait()
 		c.dirty = false
 		pump(c)
-		if m := c.statusModel(); m.Message != "two" || c.dirty {
+		if m := c.statusModel(); m.Message != "Two" || c.dirty {
 			t.Errorf("message %q, dirty %v", m.Message, c.dirty)
 		}
 	})

@@ -392,7 +392,7 @@ func TestCommandPromptTarget(t *testing.T) {
 	w.Layers[0].Blocks = w.Layers[0].Blocks[1:] // b0 leaves
 	w.FocusedBlockID = "b2"
 	press(c, "Enter")
-	if len(promptPanes) != 1 || c.message != "the pane this was for has closed" {
+	if len(promptPanes) != 1 || c.message != "The pane this was for has closed" {
 		t.Errorf("ran against %q, message %q", promptPanes, c.message)
 	}
 }
@@ -517,7 +517,7 @@ func TestPrefixColonPrompt(t *testing.T) {
 	press(c, "C-b", ":")
 	typeText(c, "test-prompt-record x ; bogus")
 	press(c, "Enter")
-	if c.message != "unknown command: bogus" || promptRecord != nil {
+	if c.message != "Unknown command: bogus" || promptRecord != nil {
 		t.Errorf("unknown: message %q, ran %q", c.message, promptRecord)
 	}
 

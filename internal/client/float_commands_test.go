@@ -76,7 +76,7 @@ func TestNewPane(t *testing.T) {
 		"session_id": "sess", "window_id": winFl, "bounds": boundsOf(layout.Rect{X: 20, Y: 0, W: 20, H: 13}),
 		"layout": shellBlock, "focus": true}))
 	floatCmd(t, nil, "new-pane -x 30 -X 20", "new-pane: a 30x5 floating pane at 20,1 doesn't fit in the window (40x13)")
-	floatCmd(t, nil, "new-pane -x 2", "new-pane: a floating pane is at least 3x3 with its border, not 2x5")
+	floatCmd(t, nil, "new-pane -x 2", "new-pane: floating pane too small: 2x5")
 	floatCmd(t, nil, "new-pane -x 5x", "new-pane: -x invalid size: 5x")
 }
 
@@ -101,7 +101,7 @@ func TestJoinPane(t *testing.T) {
 	// A tiled source to the focused floating pane: the other team's
 	// join-pane refuses it; a floating source to a floating pane too.
 	floatCmd(t, nil, "join-pane -s .0", "join-pane: floating panes are not supported yet")
-	floatCmd(t, nil, "join-pane -t .3", "join-pane: a floating pane joins a tiled one, not another floating pane")
+	floatCmd(t, nil, "join-pane -t .3", "join-pane: target pane is floating")
 	// -p is the split's share, as for tiled panes.
 	floatCmd(t, nil, "join-pane -p 30", "", jcall(t, "session.move_block", map[string]any{
 		"session_id": "sess", "block_id": blkA, "anchor_block_id": blkL, "direction": "vertical", "side": "after", "ratio": 0.75}))
@@ -512,7 +512,7 @@ func TestBreakPaneOnlyTiled(t *testing.T) {
 	press(c, "ctrl+b", "@")
 	pump(c)
 	checkCalls(t, "prefix @ on the only tiled pane", rec.calls)
-	if c.message != "break-pane: the window's only tiled pane can't float" {
+	if c.message != "Break-pane: the window's only tiled pane can't float" {
 		t.Errorf("message %q", c.message)
 	}
 }

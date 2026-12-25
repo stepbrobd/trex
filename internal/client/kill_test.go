@@ -234,7 +234,7 @@ func TestKillSession(t *testing.T) {
 		if _, ended := finished(); ended {
 			t.Fatal("quit on a refusal")
 		}
-		if s := shownOf(t, c); !strings.HasPrefix(s.message, "kill-session: ") {
+		if s := shownOf(t, c); !strings.HasPrefix(s.message, "Kill-session: ") {
 			t.Errorf("message %q", s.message)
 		}
 	})

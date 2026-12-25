@@ -50,14 +50,14 @@ func cmdDisplayMessage(x *Ctx, a *command.Args) error {
 	if msg == "" {
 		return nil
 	}
+	show := x.c.displayTime()
 	if d, ok := a.Get('d'); ok {
 		ms, err := strconv.ParseUint(d, 10, 31)
 		if err != nil {
 			return fmt.Errorf("invalid delay: %s", d)
 		}
-		x.c.flashFor(msg, time.Duration(ms)*time.Millisecond)
-		return nil
+		show = time.Duration(ms) * time.Millisecond
 	}
-	x.c.flash(msg)
+	x.c.flashFor(msg, show)
 	return nil
 }

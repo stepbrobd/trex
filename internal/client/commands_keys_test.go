@@ -81,7 +81,7 @@ func TestPasteBuffer(t *testing.T) {
 func TestNextWindowAlert(t *testing.T) {
 	c, _ := testClient(t, "")
 	press(c, "C-b", "M-n")
-	if c.message != "no next window" {
+	if c.message != "No next window" {
 		t.Errorf("no alert: %q", c.message)
 	}
 	c.bells["w1"] = true

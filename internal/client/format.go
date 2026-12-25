@@ -199,7 +199,7 @@ func (f format) expand(s string) string {
 			b.WriteString(f.item(s[2 : 2+end]))
 			s = s[3+end:]
 		case s[1] == '(':
-			f.note("#(...) not run: Trex runs no shell command")
+			f.note("#(...) not supported in Trex")
 			s = s[shellEnd(s):]
 		case shortNames[s[1]] != "" && !f.style:
 			b.WriteString(f.variable(shortNames[s[1]]))
@@ -391,13 +391,13 @@ func (f format) value(mods []modifier, name string) string {
 		case "E", "T", "l", "W", "b", "d", "=", "p", "s", "n", "w":
 		case "q":
 			if a := m.arg(0); a != "h" && a != "e" {
-				f.note("#{q:...} is empty: Trex doesn't have it")
+				f.note("#{q:...} not supported in Trex")
 				return ""
 			}
 		case "||", "&&", "!", "!!", "==", "!=", "<", ">", "<=", ">=", "m", "e":
 			return f.compute(m, name)
 		default:
-			f.note("#{" + m.op + ":...} is empty: Trex doesn't have it")
+			f.note("#{" + m.op + ":...} not supported in Trex")
 			return ""
 		}
 	}
@@ -732,7 +732,7 @@ func (f format) variable(name string) string {
 	if !utf8.ValidString(name) || len(name) > maxShownFormat {
 		name = "..."
 	}
-	f.note("#{" + name + "} is empty: Trex doesn't have it")
+	f.note("#{" + name + "} not supported in Trex")
 	return ""
 }
 

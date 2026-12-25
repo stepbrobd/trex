@@ -89,7 +89,7 @@ func TestBaseIndexes(t *testing.T) {
 			if want != "" && c.win != want {
 				t.Errorf("base %d: prefix %d: trex's window %s, want %s", base, k, c.win, want)
 			}
-			if want == "" && c.message != "can't find window: "+strconv.Itoa(k) {
+			if want == "" && c.message != "Can't find window: "+strconv.Itoa(k) {
 				t.Errorf("base %d: prefix %d: message %q", base, k, c.message)
 			}
 			setWin(c, "w0")

@@ -167,7 +167,7 @@ func (h *Help) build(c *Client) {
 		section(h.table, append(entries(h.table, false, ""), entries(h.table, true, "")...))
 	}
 	if len(h.lines) == 0 {
-		add("", "no key bindings")
+		add("", "No key bindings")
 	}
 }
 
