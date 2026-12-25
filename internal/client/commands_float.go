@@ -216,11 +216,11 @@ func layerOf(w *rex.Window, block string) (*rex.Layer, bool) {
 // window and its box in cells; errNotFloating for a tiled pane.
 func (x *Ctx) floatOf(a *command.Args, flag byte) (*rex.Window, *rex.Layer, string, layout.Rect, error) {
 	block, err := x.PaneArg(a, flag)
-	if err != nil || block == "" {
+	if err != nil {
 		return nil, nil, "", layout.Rect{}, err
 	}
 	w := x.c.windowOf(block)
-	if w == nil {
+	if w == nil { // or a session without a window
 		return nil, nil, "", layout.Rect{}, errors.New("can't find pane")
 	}
 	l, floating := layerOf(w, block)

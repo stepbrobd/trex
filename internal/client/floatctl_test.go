@@ -521,3 +521,15 @@ func TestBoxControlKillAfterFocusMoves(t *testing.T) {
 		t.Errorf("after focus moved to B1, y: %v, want %v", got, want)
 	}
 }
+
+// A session without a window has no pane for these to act on.
+func TestFloatCommandsNoWindow(t *testing.T) {
+	for _, line := range []string{"minimize-pane", "move-pane -X 1", "move-pane -P top-left", "move-pane -P front", "move-pane -z 0"} {
+		c, rec := testClient(t, "ctrl+b")
+		c.setSession(newSessionState("sess", &rex.View{SessionID: "sess", Label: "work"}))
+		if err := runCmd(c, SrcKey, line); err == nil || err.Error() != "can't find pane" {
+			t.Errorf("%s: %v", line, err)
+		}
+		checkCalls(t, line, rec.calls)
+	}
+}
