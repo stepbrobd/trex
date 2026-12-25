@@ -197,19 +197,20 @@ func TestStatusOptionsSkipped(t *testing.T) {
 
 func TestParseStyle(t *testing.T) {
 	for in, want := range map[string]cellStyle{
-		"bg=red,fg=colour33":          {Style: render.Style{Fg: pal(33), Bg: pal(1)}},
-		"fg=#ff8000 bg=brightblue":    {Style: render.Style{Fg: render.Color{Kind: render.ColorRGB, V: 0xff8000}, Bg: pal(12)}},
-		"bg=themelightgrey":           {Style: render.Style{Bg: theme("lightgrey")}},
-		"bg=red,bold,reverse,nobold":  {Style: render.Style{Bg: pal(1), Attrs: render.AttrInverse}},
-		"fg=red,default":              {},
-		"curly-underscore,acs":        {Style: render.Style{Attrs: render.AttrUnderline}},
-		"noattr,fill=red,us=red,bold": {Style: render.Style{Attrs: render.AttrBold}, noattr: true, fill: new(pal(1))},
+		"bg=red,fg=colour33":                  {Style: render.Style{Fg: pal(33), Bg: pal(1)}},
+		"fg=#ff8000 bg=brightblue":            {Style: render.Style{Fg: render.Color{Kind: render.ColorRGB, V: 0xff8000}, Bg: pal(12)}},
+		"bg=themelightgrey":                   {Style: render.Style{Bg: theme("lightgrey")}},
+		"bg=red,bold,reverse,nobold":          {Style: render.Style{Bg: pal(1), Attrs: render.AttrInverse}},
+		"fg=red,default":                      {},
+		"bg=red,align=centre,noalign,list=on": {Style: render.Style{Bg: pal(1)}, align: "centre"},
+		"curly-underscore,acs":                {Style: render.Style{Attrs: render.AttrUnderline}},
+		"noattr,fill=red,us=red,bold":         {Style: render.Style{Attrs: render.AttrBold}, noattr: true, fill: new(pal(1))},
 	} {
 		if got, ok := parseStyle(in); !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: %+v, %v; want %+v", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"bg=red,align=left", "bg=red,#{session_name}", "bg=#fff", "fg=colour256", "bg=notacolour,bold", "bg=bright-red"} {
+	for _, in := range []string{"bg=red,#{session_name}", "bg=#fff", "fg=colour256", "bg=notacolour,bold", "bg=bright-red"} {
 		if got, ok := parseStyle(in); ok {
 			t.Errorf("%q: %+v", in, got)
 		}

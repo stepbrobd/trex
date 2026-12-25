@@ -199,6 +199,30 @@ func TestBarTmux(t *testing.T) {
 	}
 }
 
+// fg=default and bg=default are the row's colours, not the terminal's, and
+// align= places a message and the prompt.
+func TestBarDefaultAndAlign(t *testing.T) {
+	c, _ := testClient(t, "")
+	mustRun(t, c, "set -g status-style bg=red,fg=blue", "set -g status-left '#[bg=green,fg=yellow]a#[bg=default,fg=default]b'", "set -g message-style align=centre")
+	f, err := c.frame()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := f.At(1, c.barRow()).Style; st != (render.Style{Fg: pal(4), Bg: pal(1)}) {
+		t.Errorf("after default: %+v", st)
+	}
+	c.flash("four")
+	if f, _ = c.frame(); f.At(18, c.barRow()).Text != "F" {
+		t.Errorf("message: %q", rowText(f, c.barRow()))
+	}
+	c.message = ""
+	press(c, "ctrl+b", ":")
+	typeText(c, "abc")
+	if f, _ = c.frame(); f.At(18, c.barRow()).Text != ":" || f.Cursor.X != 22 {
+		t.Errorf("prompt: %q, cursor %d", rowText(f, c.barRow()), f.Cursor.X)
+	}
+}
+
 // A click finds what is drawn under it.
 func TestBarHit(t *testing.T) {
 	c, _ := testClient(t, "")

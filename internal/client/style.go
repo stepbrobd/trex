@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"strings"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -14,6 +15,7 @@ type cellStyle struct {
 	render.Style
 	fill   *render.Color // fill=, the background of the rest of a message's row
 	noattr bool          // the cells lose their attributes
+	align  string        // align=, for a message
 }
 
 func (s cellStyle) over(st render.Style) render.Style {
@@ -112,6 +114,9 @@ func parseStyle(v string) (s cellStyle, ok bool) {
 			s.fill = &col
 			continue
 		}
+		if v, ok := strings.CutPrefix(tok, "align="); ok {
+			s.align = v
+		}
 		s.noattr = s.noattr || tok == "noattr"
 		if !styleWord(&s.Style, tok) {
 			return cellStyle{}, false
@@ -122,8 +127,8 @@ func parseStyle(v string) (s cellStyle, ok bool) {
 
 // styleWord changes st by one word of a style, or reports false for one it
 // doesn't know. Every kind of underline is a plain one; an underline's
-// colour, a line drawing character and what lays out a scrollbar change
-// nothing.
+// colour, a line drawing character, a link, and what lays out a format's row
+// or a scrollbar change nothing.
 func styleWord(st *render.Style, word string) bool {
 	k, v, isKV := strings.Cut(word, "=")
 	if k == "fg" || k == "bg" {
@@ -136,7 +141,10 @@ func styleWord(st *render.Style, word string) bool {
 		return ok
 	}
 	if isKV {
-		return k == "us" || k == "width" || k == "pad"
+		if k == "align" {
+			return slices.Contains([]string{"left", "centre", "right", "absolute-centre"}, v)
+		}
+		return slices.Contains([]string{"us", "width", "pad", "list", "range", "dim", "link"}, k)
 	}
 	name, off := strings.CutPrefix(word, "no")
 	switch {
@@ -154,7 +162,7 @@ func styleWord(st *render.Style, word string) bool {
 			st.Attrs |= styleAttrs[name]
 		}
 	default:
-		return name == "acs" || name == "ignore"
+		return slices.Contains([]string{"acs", "ignore", "align", "list", "range", "link", "push-default", "pop-default", "set-default"}, name)
 	}
 	return true
 }

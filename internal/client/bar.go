@@ -62,7 +62,7 @@ func (c *Client) messageStyle() status.MessageStyle {
 	if s.fill == nil && !c.statusOn() {
 		s.fill = &s.Bg // no status line for the rest of the row to show
 	}
-	return status.MessageStyle{Style: s.Style, Fill: s.fill}
+	return status.MessageStyle{Style: s.Style, Fill: s.fill, Align: s.align}
 }
 
 // barRange is where column x is on the status line: the window whose range

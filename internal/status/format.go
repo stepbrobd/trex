@@ -24,6 +24,18 @@ type Format struct {
 type MessageStyle struct {
 	Style render.Style
 	Fill  *render.Color // the background of the rest of the row
+	Align string        // align=, "" for left
+}
+
+// Indent is where in total columns a text w wide begins.
+func (s MessageStyle) Indent(w, total int) int {
+	switch aligns[s.Align] {
+	case atCentre, atAbsolute:
+		return max(total-w, 0) / 2
+	case atRight:
+		return max(total-w, 0)
+	}
+	return 0
 }
 
 // Range is the columns from Start up to End (not included) that a style
@@ -81,11 +93,12 @@ func Draw(f *render.Frame, y int, m Model) []Range {
 	if c := m.MessageStyle.Fill; c != nil {
 		f.Fill(0, y, f.W, 1, render.Cell{Text: " ", Width: 1, Style: render.Style{Bg: *c}})
 	}
-	l := line{f: f, y: y, end: f.W}
+	msg := Clip(m.Message, f.W)
 	if a := pickAlert(m.Alert, f.W, false); a != "" {
-		l.text(a+" ", st)
+		msg = a + " " + msg
 	}
-	l.text(Clip(m.Message, f.W), st)
+	l := line{f: f, y: y, x: m.MessageStyle.Indent(widthUpTo(msg, f.W), f.W), end: f.W}
+	l.text(msg, st)
 	return nil
 }
 
@@ -331,6 +344,10 @@ func (d *formatter) style(words string) {
 		switch {
 		case lw == "default":
 			n.cur = n.def
+		case lw == "fg=default":
+			n.cur.Fg = n.def.Fg
+		case lw == "bg=default":
+			n.cur.Bg = n.def.Bg
 		case lw == "push-default":
 			n.def = d.cur
 		case lw == "pop-default":

@@ -285,7 +285,7 @@ func TestStyleInvalid(t *testing.T) {
 	if st := c.statusStyle(); st != (render.Style{}) {
 		t.Errorf("%+v", st)
 	}
-	for _, v := range []string{"bold,align=left", "bg=bright-red", "nosuch"} {
+	for _, v := range []string{"bold,align=nowhere", "bg=bright-red", "nosuch"} {
 		if err := runCmd(c, SrcPrompt, "set -g status-style "+v); err == nil || err.Error() != "invalid style: "+v {
 			t.Errorf("%s: %v", v, err)
 		}

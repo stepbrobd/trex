@@ -349,8 +349,10 @@ func (p *Prompt) Draw(c *Client, f *render.Frame) error {
 		f.Fill(x0, y, w, 1, render.Cell{Text: " ", Width: 1, Style: bg})
 	}
 	field := p.opts.Fields[min(p.field, len(p.opts.Fields)-1)]
-	x := drawChars(f, x0, y, x0+w, lineedit.Graphemes(field.Label), st)
-	input, col := p.ed.View(x0 + w - x)
+	label := min(lineedit.Width(field.Label), w)
+	input, col := p.ed.View(w - label)
+	x := x0 + ms.Indent(label+lineedit.Width(strings.Join(input, "")), w)
+	x = drawChars(f, x, y, x0+w, lineedit.Graphemes(field.Label), st)
 	cursor := x + col
 	drawChars(f, x, y, x0+w, input, st)
 	if field.Placeholder != "" && p.ed.Text() == "" {
