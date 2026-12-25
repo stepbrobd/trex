@@ -48,16 +48,7 @@ type Registry[C any] struct {
 	tmux    bool        // UseTmuxNames
 	expand  *Expand     // SetExpand
 	conf    ConfOptions // SetConfig: %if
-	limit   func() *int // SetLimit
 }
-
-// SetLimit makes every Parse expand within the budget limit returns (an
-// Expand.Limit), asked afresh for each parse; with none set, a parse may
-// expand defaultParseLimit bytes.
-func (r *Registry[C]) SetLimit(limit func() *int) { r.limit = limit }
-
-// defaultParseLimit is what one Parse may expand with no SetLimit.
-const defaultParseLimit = 1 << 20
 
 // SetConfig gives Parse what ParseConfig needs beyond the expansion: a
 // command line, a binding's command string or a { } block's source is
@@ -177,14 +168,7 @@ func (r *Registry[C]) Resolve(argv []string) (Command, error) {
 func (r *Registry[C]) Parse(src string) (List, error) {
 	o := r.conf
 	if r.expand != nil {
-		e := *r.expand
-		if r.limit != nil {
-			e.Limit = r.limit()
-		} else {
-			n := defaultParseLimit
-			e.Limit = &n
-		}
-		o.Expand = &e
+		o.Expand = r.expand
 	}
 	cmds, err := ParseConfig(src, o)
 	if err != nil {

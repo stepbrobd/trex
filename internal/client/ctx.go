@@ -351,12 +351,6 @@ func (c *Client) runRest(r *listRun, l command.List) error {
 		}
 		cmd := l[0]
 		l = l[1:]
-		if x.Src == SrcFile && x.conf != nil {
-			// Every command a load runs counts, at any depth.
-			if err := x.conf.r.load.count(); err != nil {
-				return err
-			}
-		}
 		if x.Src == SrcFile && cmd.Spec != nil && !cmd.Spec.Config {
 			// A config file runs only the commands marked for it
 			// (Spec.Config): any other is skipped, and the list goes on

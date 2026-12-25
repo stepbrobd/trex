@@ -33,18 +33,16 @@ func init() {
 // (tmux reads the working directory, a directory). -F (formats in the
 // path) is refused as something only trex can't do.
 //
-// From a prompt or a binding, one source-file is a load: it and every
-// file it sources share the load's budgets, and the list gets one
-// header for it; a file already being sourced is refused. The files'
-// commands run with a config source: only those marked Spec.Config run.
+// From a prompt or a binding, one source-file is a load: the list gets one
+// header for it and every file it sources; a file already being sourced is
+// refused. The files' commands run with a config source: only those marked Spec.Config run.
 func cmdSourceFile(x *Ctx, a *command.Args) error {
 	c := x.c
 	var l *confLoad
 	if x.conf != nil {
 		l = x.conf.r.load
 	} else {
-		l = newLoad()
-		l.names = a.Positional
+		l = &confLoad{names: a.Positional}
 	}
 	var missing []string
 	var failed error
@@ -72,10 +70,7 @@ func cmdSourceFile(x *Ctx, a *command.Args) error {
 			continue
 		}
 		for _, f := range paths {
-			if l.stopped {
-				break
-			}
-			if err := c.sourceFile(l, f, a.Has('n'), x.conf); err != nil {
+			if err := c.sourceFile(l, f, a.Has('n')); err != nil {
 				failed = err
 			}
 		}

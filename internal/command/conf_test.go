@@ -319,10 +319,4 @@ func TestDollarBraceLinear(t *testing.T) {
 	if err != nil || len(cmds) != 2 || cmds[0].Err == nil || cmds[1].Err != nil {
 		t.Errorf("%v, %v", cmds, err)
 	}
-	limit := 1000
-	o.Expand = &Expand{Var: func(string) (string, bool) { return strings.Repeat("x", 600), true }, Limit: &limit}
-	cmds, err = ParseConfig("set -g @a $X\nset -g @b $X\n", o)
-	if err != nil || cmds[0].Err != nil || cmds[1].Err == nil {
-		t.Errorf("limit: %v, %v", cmds, err)
-	}
 }

@@ -28,13 +28,10 @@ func Split(src string) ([][]string, error) { return SplitExpand(src, nil) }
 
 // Expand is how SplitExpand expands what tmux expands as it parses: Var
 // looks a variable up ($NAME, ${NAME}; an unset one is empty), Home a
-// user's home directory ("" for the user's own; ~, ~user). Limit, if set,
-// is how many bytes expansion may still write, shared by every scan
-// given it; past it a command fails.
+// user's home directory ("" for the user's own; ~, ~user).
 type Expand struct {
-	Var   func(name string) (string, bool)
-	Home  func(user string) (string, bool)
-	Limit *int
+	Var  func(name string) (string, bool)
+	Home func(user string) (string, bool)
 }
 
 // SplitExpand is Split with e's expansion, as tmux expands while parsing
@@ -529,16 +526,8 @@ func (sc *scanner) block() (string, error) {
 	}
 }
 
-// expanded writes v, an expansion, into w, within the Limit.
+// expanded writes v, an expansion, into w.
 func (sc *scanner) expanded(w *strings.Builder, v string) {
-	if l := sc.exp.Limit; l != nil {
-		if *l -= len(v); *l < 0 {
-			if sc.cmdErr == nil {
-				sc.cmdErr = &CommandError{Line: sc.line, Msg: "too much expanded"}
-			}
-			return
-		}
-	}
 	if w.Len()+len(v) > maxWord+1 {
 		v = v[:max(0, maxWord+1-w.Len())] // endWord reports it
 	}

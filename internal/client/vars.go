@@ -27,9 +27,6 @@ import (
 // commands) have no Client to ask.
 var vars = map[string]string{}
 
-// maxVars is how many variables may be assigned.
-const maxVars = 1000
-
 func init() {
 	commands.SetExpand(&command.Expand{Var: lookupVar, Home: homeDir})
 	// A command line, a binding's command string or a { } block is parsed
@@ -40,15 +37,6 @@ func init() {
 	commands.Register(command.Spec{Name: command.AssignCommand, MinArgs: 2, MaxArgs: 2, Config: true,
 		Usage: "name value"}, func(_ *Ctx, a *command.Args) error {
 		return setVar(a.Positional[0], a.Positional[1])
-	})
-	// Every parse expands within a budget: the running load's in a config
-	// file, else parseLimit per parse (the prompt, a binding).
-	commands.SetLimit(func() *int {
-		if activeLoad != nil {
-			return &activeLoad.exp
-		}
-		n := parseLimit
-		return &n
 	})
 	commands.SetConfig(command.ConfOptions{
 		Cond: func(format string) (bool, error) {
@@ -61,17 +49,11 @@ func init() {
 	})
 }
 
-// parseLimit is what one parse at the prompt or of a binding may expand.
-const parseLimit = 1 << 20
-
 // setVar sets a variable, as a config's assignment does: a name as
-// NAME=value takes it, at most maxVars of them.
+// NAME=value takes it.
 func setVar(name, value string) error {
 	if !command.IsName(name) {
 		return fmt.Errorf("not a variable name: %s", name)
-	}
-	if _, ok := vars[name]; !ok && len(vars) >= maxVars {
-		return fmt.Errorf("more than %d variables: %s not set", maxVars, name)
 	}
 	vars[name] = value
 	return nil

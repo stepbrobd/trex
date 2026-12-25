@@ -35,15 +35,10 @@ import (
 //
 // Startup: cmd/trex reads the files (LoadConfig) before it connects; the
 // client parses and runs them before its first frame, over the
-// default tables and before the command line's flags (Options.Config).
+// default tables (Options.Config).
 
 // maxConfigBytes is the largest config file trex reads.
 const maxConfigBytes = 1 << 20
-
-// maxFileMessages is the most errors, and the most skips, one file adds to
-// the list: past it, one line says how many more there were, so binary junk
-// can't flood.
-const maxFileMessages = 50
 
 // maxSourceDepth is how many files may be open at once, a source-file
 // nesting them, as in tmux (measured: the 51st is "too many nested
@@ -84,7 +79,7 @@ type ConfigPath struct {
 // are still read. They are parsed as they run (runStartupConfig), as one
 // may use what those before it set.
 func LoadConfig(paths []ConfigPath) (*Config, error) {
-	cfg := &Config{load: newLoad()}
+	cfg := &Config{load: &confLoad{}}
 	for _, p := range paths {
 		src, err := readConfigFile(p.Path)
 		switch {
@@ -162,7 +157,7 @@ func pathless(err error) error {
 func parseConfig(src string, r *confReport) ([]command.ConfCmd, error) {
 	var none *Client
 	cmds, err := command.ParseConfig(src, command.ConfOptions{
-		Expand: &command.Expand{Var: lookupVar, Home: homeDir, Limit: &r.load.exp},
+		Expand: &command.Expand{Var: lookupVar, Home: homeDir},
 		Cond: func(format string) (bool, error) {
 			if err := checkCondFormat(format); err != nil {
 				return false, err
@@ -183,32 +178,6 @@ func parseConfig(src string, r *confReport) ([]command.ConfCmd, error) {
 	return cmds, nil
 }
 
-// activeLoad is the load running, whose budgets every parse and command
-// in it draw on (Registry.SetLimit, runRest): nil outside one. Loop only.
-var activeLoad *confLoad
-
-// count counts a command the load runs, at any depth (runRest), and is
-// the error once the load is past maxLoadCommands, which stops it.
-func (l *confLoad) count() error {
-	if l.cmds++; l.cmds > maxLoadCommands {
-		l.stopped = true
-		return errLoadCommands
-	}
-	return nil
-}
-
-// errLoadCommands is the stop when a load runs too many commands.
-var errLoadCommands = fmt.Errorf("more than %d commands in one load: the rest not run", maxLoadCommands)
-
-// The limits of one load: the files read at startup, or one source-file
-// command from a prompt or a binding, with every file they source.
-const (
-	maxLoadFiles     = 200      // files read
-	maxLoadCommands  = 20000    // commands run
-	maxLoadExpansion = 64 << 20 // bytes ~ and $VAR expand to
-	maxLoadMessages  = 1000     // lines kept for the list
-)
-
 // msgKind is what a config message is.
 type msgKind int
 
@@ -218,20 +187,14 @@ const (
 	msgUnjudged                // a %if trex can't judge: no branch ran (a skip)
 )
 
-// confLoad is one load: its files' reports in the order they started,
-// its counts, its budgets, and the files being sourced (the stack).
+// confLoad is one load: its files' reports in the order they started, its
+// counts, and the files being sourced (the stack).
 type confLoad struct {
 	names                 []string // the files it was asked for, for its header
 	reports               []*confReport
 	stack                 []string
-	files, cmds           int
-	stopped, stopSaid     bool
-	exp                   int // expansion bytes left
 	errs, skips, unjudged int
-	kept, dropped         int // message lines kept, and past maxLoadMessages
 }
-
-func newLoad() *confLoad { return &confLoad{exp: maxLoadExpansion} }
 
 // report starts a file's report.
 func (l *confLoad) report(file string) *confReport {
@@ -240,16 +203,11 @@ func (l *confLoad) report(file string) *confReport {
 	return r
 }
 
-// confReport is one file's messages, at most maxFileMessages of its own,
-// so the files it sources can't take its lines.
+// confReport is one file's messages.
 type confReport struct {
-	load    *confLoad
-	file    string
-	msgs    []confMsg
-	dropped int
-	// errs and skips count each kind, so that a file's skips don't leave
-	// its errors out.
-	errs, skips int
+	load *confLoad
+	file string
+	msgs []confMsg
 }
 
 // add reports msg at line (0 for the file as a whole).
@@ -264,33 +222,11 @@ func (r *confReport) add(line int, msg string, kind msgKind) {
 		l.skips++
 		l.unjudged++
 	}
-	n := &r.skips
-	if kind == msgError {
-		n = &r.errs
-	}
-	if *n++; *n > maxFileMessages {
-		r.dropped++
-		return
-	}
-	if l.kept >= maxLoadMessages {
-		l.dropped++
-		return
-	}
-	l.kept++
 	where := displayPath(r.file)
 	if line > 0 {
 		where = fmt.Sprintf("%s:%d", where, line)
 	}
 	r.msgs = append(r.msgs, confMsg{text: where + ": " + msg, skip: kind != msgError})
-}
-
-// stop ends the load, saying why once.
-func (l *confLoad) stop(r *confReport, line int, why string) {
-	l.stopped = true
-	if !l.stopSaid {
-		l.stopSaid = true
-		r.add(line, strings.TrimSuffix(why, ": the rest not run")+": the rest not run", msgError)
-	}
 }
 
 // confRun is a config file running: the Ctx's conf, for commands that
@@ -314,15 +250,11 @@ func (run *confRun) report(msg string, skip bool) {
 // running (source-file -n). Only commands marked Spec.Config run: another
 // is said not to run from a config file, unless its own check already
 // says why it can't (send-keys q gives the same message here as in a
-// binding). Every command the load runs counts against its budget, at
-// any depth (runRest); one not run counts here.
+// binding).
 func (c *Client) runConfigFile(r *confReport, cmds []command.ConfCmd, parseOnly bool) {
-	outer := activeLoad
-	activeLoad = r.load
-	defer func() { activeLoad = outer }()
 	run := &confRun{r: r}
 	for _, cc := range cmds {
-		if c.quit != nil || r.load.stopped {
+		if c.quit != nil {
 			break
 		}
 		run.line = cc.Line
@@ -336,18 +268,10 @@ func (c *Client) runConfigFile(r *confReport, cmds []command.ConfCmd, parseOnly 
 			if err == nil || !onlyTrex(err) {
 				err = fmt.Errorf("%s: not run from a config file", s.Name)
 			}
-			if r.load.count() != nil {
-				r.load.stop(r, cc.Line, errLoadCommands.Error())
-				break
-			}
 			run.report(configWording(err), true)
 			continue
 		}
 		if err != nil {
-			if r.load.count() != nil {
-				r.load.stop(r, cc.Line, errLoadCommands.Error())
-				break
-			}
 			run.report(configWording(err), onlyTrex(err))
 			continue
 		}
@@ -358,10 +282,6 @@ func (c *Client) runConfigFile(r *confReport, cmds []command.ConfCmd, parseOnly 
 		x.conf = run
 		x.onErr = func(err error) { run.report(configWording(err), onlyTrex(err)) }
 		if err := c.runList(x, command.List{cmd}); err != nil {
-			if errors.Is(err, errLoadCommands) {
-				r.load.stop(r, cc.Line, err.Error())
-				break
-			}
 			run.report(configWording(err), onlyTrex(err))
 		}
 	}
@@ -417,12 +337,6 @@ func (c *Client) finishLoad(l *confLoad) {
 	msgs := []confMsg{{text: head, head: true}}
 	for _, r := range l.reports {
 		msgs = append(msgs, r.msgs...)
-		if r.dropped > 0 {
-			msgs = append(msgs, confMsg{text: fmt.Sprintf("%s: %d more not shown", displayPath(r.file), r.dropped)})
-		}
-	}
-	if l.dropped > 0 {
-		msgs = append(msgs, confMsg{text: fmt.Sprintf("%d more not shown", l.dropped)})
 	}
 	c.addConfigMessages(msgs)
 	c.flashConfig(l)
@@ -486,7 +400,7 @@ func (c *Client) flashConfig(l *confLoad) {
 }
 
 // runStartupConfig runs the files cmd/trex read, before the first frame:
-// over the default tables, before the flags. A session state stands in
+// over the default tables. A session state stands in
 // until the real one is installed, so a command that looks at the view
 // finds an empty one.
 func (c *Client) runStartupConfig(cfg *Config) {
@@ -503,7 +417,6 @@ func (c *Client) runStartupConfig(cfg *Config) {
 			continue
 		}
 		cfg.load.stack = []string{absPath(f.path)}
-		cfg.load.files++
 		c.runConfigFile(f.r, cmds, false)
 	}
 	cfg.load.stack = nil
@@ -523,9 +436,8 @@ func absPath(path string) string {
 
 // sourceFile reads, parses and runs one file in load l (source-file),
 // reporting to a report of its own. A file already being sourced is
-// refused, and so is one past the load's budget: that stop is reported
-// for the sourcing line (from, the file running source-file, if any).
-func (c *Client) sourceFile(l *confLoad, path string, parseOnly bool, from *confRun) error {
+// refused.
+func (c *Client) sourceFile(l *confLoad, path string, parseOnly bool) error {
 	if len(l.stack) >= maxSourceDepth {
 		return errors.New("too many nested files")
 	}
@@ -533,18 +445,6 @@ func (c *Client) sourceFile(l *confLoad, path string, parseOnly bool, from *conf
 	if slices.Contains(l.stack, abs) {
 		return fmt.Errorf("%s is already being sourced", displayPath(path))
 	}
-	if l.files >= maxLoadFiles {
-		why := fmt.Sprintf("more than %d files in one load", maxLoadFiles)
-		switch {
-		case from != nil:
-			l.stop(from.r, from.line, why)
-		case len(l.reports) > 0:
-			l.stop(l.reports[len(l.reports)-1], 0, why)
-		}
-		l.stopped = true
-		return nil
-	}
-	l.files++
 	r := l.report(path)
 	src, err := readConfigFile(path)
 	if err != nil {

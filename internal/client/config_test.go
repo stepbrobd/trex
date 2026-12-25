@@ -352,12 +352,6 @@ func TestSourceLoops(t *testing.T) {
 	}) {
 		t.Errorf("self: %q", got)
 	}
-	c.confMsgs = nil
-	mustRun(t, c, "source a.conf") // 3^5 = 243 leaves: past the budget
-	errs := msgTexts(c, false)
-	if len(errs) != 1 || !strings.HasSuffix(errs[0], fmt.Sprintf("more than %d files in one load: the rest not run", maxLoadFiles)) {
-		t.Errorf("budget: %q", errs)
-	}
 }
 
 // Only regular files are read: a FIFO, a device, a socket, a directory or
@@ -450,8 +444,8 @@ func TestConfigFileProblems(t *testing.T) {
 			badLines++
 		}
 	}
-	if badLines != maxFileMessages+1 || errs[len(errs)-1] != fmt.Sprintf("~/bad.conf: %d more not shown", 300-maxFileMessages) {
-		t.Errorf("%d lines for bad.conf, last %q", badLines, errs[len(errs)-1])
+	if badLines != 300 {
+		t.Errorf("%d lines for bad.conf", badLines)
 	}
 	if c.confMsgs[0].text != "loaded ~/big.conf, ~/bad.conf, ~/ok.conf: 301 errors, 0 skipped" {
 		t.Errorf("header %q", c.confMsgs[0].text)
@@ -753,32 +747,6 @@ bind g command-prompt 'display ${HOME}/%%'
 	}
 }
 
-// A load's command budget holds at any depth: if-shell's commands count.
-func TestLoadCommandBudget(t *testing.T) {
-	flat := strings.Repeat("set -g @x 1\n", maxLoadCommands+50) + "set -g @after 1\n"
-	block := "if -F 1 {\n" + strings.Repeat("set -g @y 1\n", maxLoadCommands+50) + "}\nset -g @after2 1\n"
-	home := configHome(t, map[string]string{"flat.conf": flat, "block.conf": block})
-	for _, f := range []string{"flat.conf", "block.conf"} {
-		c, _ := configClient(t, Options{}, ConfigPath{Path: filepath.Join(home, f)})
-		errs := msgTexts(c, false)
-		if len(errs) != 1 || !strings.Contains(errs[0], fmt.Sprintf("more than %d commands in one load: the rest not run", maxLoadCommands)) {
-			t.Errorf("%s: %q", f, errs)
-		}
-		if c.opt.IsSet("@after") || c.opt.IsSet("@after2") {
-			t.Errorf("%s: ran past the budget", f)
-		}
-		if !strings.Contains(c.confMsgs[0].text, ": 1 error,") {
-			t.Errorf("%s: header %q", f, c.confMsgs[0].text)
-		}
-	}
-	// A parse at the prompt has a limit of its own.
-	c, _ := testClient(t, "")
-	t.Setenv("TREXTEST_HUGE", strings.Repeat("x", 600<<10))
-	if err := runCmd(c, SrcPrompt, "display $TREXTEST_HUGE$TREXTEST_HUGE"); err == nil {
-		t.Error("a 1.2 MiB expansion at the prompt")
-	}
-}
-
 // Assignments apply when they run, never when checked or bound.
 func TestAssignmentsRunTime(t *testing.T) {
 	defer func() {
@@ -869,26 +837,9 @@ func TestConfigSmallThings(t *testing.T) {
 	}
 }
 
-// The 200-file budget stop is an error, counted in the load's header.
-func TestLoadFileBudget(t *testing.T) {
-	files := map[string]string{"top.conf": strings.Repeat("source-file leaf.conf\n", maxLoadFiles+5), "leaf.conf": "set -g @l 1\n"}
-	home := configHome(t, files)
-	t.Chdir(home)
-	c, _ := testClient(t, "")
-	mustRun(t, c, "source top.conf")
-	errs := msgTexts(c, false)
-	if len(errs) != 1 || !strings.Contains(errs[0], fmt.Sprintf("more than %d files in one load: the rest not run", maxLoadFiles)) {
-		t.Errorf("errors %q", errs)
-	}
-	if !strings.HasPrefix(c.confMsgs[0].text, "loaded top.conf: 1 error,") {
-		t.Errorf("header %q", c.confMsgs[0].text)
-	}
-}
-
-// The round-3 items: the reviewer's live injection refused or exact; the
-// variable cap and names; a prompt's expansion limit worded for itself;
-// the file stop reported for the sourcing line.
-func TestRound3Config(t *testing.T) {
+// What is typed into a prompt reaches its command as it is, and = checks
+// its name.
+func TestPromptAnswerExact(t *testing.T) {
 	c, _ := testClient(t, "")
 	defer func() { promptRecord, promptArgs = nil, nil }()
 	for _, answer := range []string{`ZTREXPH1Q' ; kill-pane #`, `ZTREXPH1Q`, `ZTREXPH0Q" ; test-prompt-record INJ #`} {
@@ -907,33 +858,7 @@ func TestRound3Config(t *testing.T) {
 	if err := runCmd(c, SrcPrompt, "= 1A x"); err == nil || !strings.Contains(err.Error(), "not a variable name") {
 		t.Errorf("= 1A x: %v", err)
 	}
-	for i := range maxVars {
-		if err := setVar(fmt.Sprintf("TREXTEST_V%d", i), "x"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := runCmd(c, SrcPrompt, "TREXTEST_OVER=1"); err == nil || !strings.Contains(err.Error(), "more than 1000 variables") {
-		t.Errorf("past the cap: %v", err)
-	}
-	mustRun(t, c, "TREXTEST_V0=again") // an existing one may change
 	clear(vars)
-
-	t.Setenv("TREXTEST_HUGE", strings.Repeat("x", 1<<20))
-	if err := runCmd(c, SrcPrompt, "display $TREXTEST_HUGE$TREXTEST_HUGE"); err == nil || err.Error() != "too much expanded" {
-		t.Errorf("prompt limit: %v", err)
-	}
-
-	home := configHome(t, map[string]string{
-		"top.conf":  "set -g @t 1\n" + strings.Repeat("source-file leaf.conf\n", maxLoadFiles+5),
-		"leaf.conf": "set -g @l 1\n",
-	})
-	t.Chdir(home)
-	c.confMsgs = nil
-	mustRun(t, c, "source top.conf")
-	errs := msgTexts(c, false)
-	if want := fmt.Sprintf("~/top.conf:%d: more than %d files in one load: the rest not run", maxLoadFiles+1, maxLoadFiles); len(errs) != 1 || errs[0] != want {
-		t.Errorf("file stop %q, want %q", errs, want)
-	}
 }
 
 // A startup file sees the variables the one before it set, as when it is
@@ -946,14 +871,5 @@ func TestConfigVariableAcrossFiles(t *testing.T) {
 	c, _ := configClient(t, Options{}, ConfigPath{Path: filepath.Join(home, "a.conf")}, ConfigPath{Path: filepath.Join(home, "b.conf")})
 	if a, b := c.opt.String("@second"), c.opt.String("@cond"); a != "blue-green" || b != "yes" {
 		t.Errorf("@second %q, @cond %q", a, b)
-	}
-}
-
-// A file's errors are listed however many skips come before them.
-func TestConfigErrorsAfterSkips(t *testing.T) {
-	home := configHome(t, map[string]string{"a.conf": strings.Repeat("set -g history-limit 5\n", maxFileMessages+10) + "nosuch\n"})
-	c, _ := configClient(t, Options{}, ConfigPath{Path: filepath.Join(home, "a.conf")})
-	if errs := msgTexts(c, false); len(errs) == 0 || !strings.Contains(strings.Join(errs, "\n"), "nosuch") {
-		t.Errorf("errors %q", errs)
 	}
 }
