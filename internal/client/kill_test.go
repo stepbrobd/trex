@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -171,7 +172,9 @@ func TestConfirmBeforeInjection(t *testing.T) {
 		if strings.Join(closed, ",") != strings.Join(tc.want, ",") {
 			t.Errorf("%q: closed %v, want %v", tc.answer, closed, tc.want)
 		}
-		if got := rec.requested(); len(got) != 0 {
+		// A window closed has the view fetched, from another goroutine: it may
+		// not have been yet.
+		if got := slices.DeleteFunc(rec.requested(), func(m string) bool { return m == "session.view" }); len(got) != 0 {
 			t.Errorf("%q: requested %v", tc.answer, got)
 		}
 	}
