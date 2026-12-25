@@ -9,7 +9,7 @@ import (
 
 func init() {
 	commands.Register(command.Spec{Name: "confirm-before", Alias: "confirm", Flags: "bc:p:y", MinArgs: 1, MaxArgs: 1, TakesInput: true,
-		Usage: "[-by] [-c confirm-key] [-p prompt] command", Check: checkConfirmBefore, Reparses: reparseConfirmBefore}, cmdConfirmBefore)
+		Usage: "[-by] [-c confirm-key] [-p prompt] command", Check: checkConfirmBefore}, cmdConfirmBefore)
 }
 
 // errConfirmKey refuses a -c that isn't one printable ASCII character
@@ -56,16 +56,6 @@ func parseConfirmed(src string) (command.List, error) {
 		return nil, errors.New("confirm-before: no command")
 	}
 	return l, nil
-}
-
-// reparseConfirmBefore: the command is a command line, parsed again when
-// confirmed (Spec.Reparses).
-func reparseConfirmBefore(a *command.Args) command.Reparse {
-	r := command.Reparse{Words: -1}
-	if len(a.Positional) > 0 {
-		r.Lines = []int{0}
-	}
-	return r
 }
 
 // cmdConfirmBefore is tmux's confirm-before: it asks on the status line

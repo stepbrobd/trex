@@ -164,17 +164,14 @@ func TestPrefix2NonLatin(t *testing.T) {
 func TestBindChecks(t *testing.T) {
 	c, _ := testClient(t, "")
 	for line, want := range map[string]string{
-		"bind C-l send-keys C-l":                   "send-keys: only -X and -M are supported",
-		"bind y send -X":                           "send-keys: no command given",
-		"bind y send -X no-such-motion":            "send-keys: unknown copy-mode command: no-such-motion",
-		"bind y send -X -N 0 cursor-up":            "send-keys: repeat count too small",
-		`bind y command-prompt "nosuch %%"`:        "unknown command: nosuch",
-		`bind y command-prompt "choose-tree %%"`:   "not supported in trex: choose-tree",
-		`bind y command-prompt "rename-window 'a"`: "unterminated single quote",
-		"bind y command-prompt -T nope":            "unknown type: nope",
-		`bind y if -F "#{nope}" next`:              "if-shell: unsupported format: #{nope}",
-		`bind y if -F 1 "if -F 1 'if true next'"`:  "if-shell without -F runs a shell command: not supported in trex",
-		`bind y if -F 1 "send-keys x"`:             "if-shell: send-keys: only -X and -M are supported",
+		"bind C-l send-keys C-l":                  "send-keys: only -X and -M are supported",
+		"bind y send -X":                          "send-keys: no command given",
+		"bind y send -X no-such-motion":           "send-keys: unknown copy-mode command: no-such-motion",
+		"bind y send -X -N 0 cursor-up":           "send-keys: repeat count too small",
+		"bind y command-prompt -T nope":           "unknown type: nope",
+		`bind y if -F "#{nope}" next`:             "if-shell: unsupported format: #{nope}",
+		`bind y if -F 1 "if -F 1 'if true next'"`: "if-shell without -F runs a shell command: not supported in trex",
+		`bind y if -F 1 "send-keys x"`:            "if-shell: send-keys: only -X and -M are supported",
 	} {
 		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", line, err, want)

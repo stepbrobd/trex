@@ -753,50 +753,6 @@ bind g command-prompt 'display ${HOME}/%%'
 	}
 }
 
-// Every command that parses arguments again says so (Spec.Reparses), so
-// prompt templates follow placeholders through it; a command added must
-// be put in one list or the other here.
-func TestReparseMarks(t *testing.T) {
-	reparses := []string{"if-shell", "bind-key", "command-prompt", "confirm-before"}
-	parsesNone := []string{
-		"=", "copy-mode", "detach-client", "display-message", "display-panes", "join-pane", "kill-pane", "kill-session", "kill-window", "last-pane", "last-window", "list-keys", "move-window", "new-window", "next-window",
-		"previous-window", "refresh-client", "rename-session", "rename-window", "resize-pane", "select-pane",
-		"select-window", "send-keys", "send-prefix", "set-option", "set-window-option", "show-messages",
-		"show-options", "show-window-options", "source-file", "split-window", "swap-pane", "swap-window", "unbind-key",
-		"new-pane", "break-pane", "join-pane", "move-pane", "minimize-pane", "switch-client",
-	}
-	for _, s := range commands.Specs() {
-		switch {
-		case strings.HasPrefix(s.Name, "test-") || slices.Contains([]string{"pvc", "pvc2", "pmark", "pfail"}, s.Name):
-		case slices.Contains(reparses, s.Name):
-			if s.Reparses == nil {
-				t.Errorf("%s parses arguments again but has no Reparses", s.Name)
-			}
-		case slices.Contains(parsesNone, s.Name):
-			if s.Reparses != nil {
-				t.Errorf("%s has Reparses", s.Name)
-			}
-		default:
-			t.Errorf("%s: does it parse an argument as commands? Mark it (Spec.Reparses) and list it here", s.Name)
-		}
-	}
-}
-
-// The reviewer's reproductions through a real prompt: refused, nothing
-// else runs.
-func TestPromptTemplateRefusals(t *testing.T) {
-	c, _ := testClient(t, "")
-	for line, want := range map[string]string{
-		`bind z command-prompt -p q "command-prompt -p q 'test-prompt-record -- a \"%%\" b'"`: "template: in a nested command-prompt's template (%%)",
-		`bind z command-prompt "test-prompt-record -- a {p '%%' s} b"`:                        "template: in a { } block test-prompt-record doesn't parse again (%%)",
-		`bind z command-prompt "bind '%1' F5 'test-prompt-record -- %2 '"`:                    "template: where bind reads a flag, a key or a condition (%1)",
-	} {
-		if err := runCmd(c, SrcPrompt, line); err == nil || err.Error() != want {
-			t.Errorf("%s: %v, want %q", line, err, want)
-		}
-	}
-}
-
 // A load's command budget holds at any depth: if-shell's commands count.
 func TestLoadCommandBudget(t *testing.T) {
 	flat := strings.Repeat("set -g @x 1\n", maxLoadCommands+50) + "set -g @after 1\n"

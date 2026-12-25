@@ -32,11 +32,6 @@ type Spec struct {
 	// commands included). Only commands that change nothing but trex's own
 	// bindings, options and messages are marked.
 	Config bool
-	// Reparses, if set, says which of the command's positional arguments
-	// it parses again when it runs, as command lines, commands' words or
-	// command-prompt templates: every command that does must say so, as
-	// prompt templates follow placeholders through them (Nesting).
-	Reparses func(*Args) Reparse
 	// Check, if set, checks parsed arguments for what can only fail
 	// whenever the command runs (a mode command that doesn't exist, a
 	// template that can't parse), returning the error running it would

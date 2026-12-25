@@ -89,42 +89,6 @@ func isCopyModeCommand(cmd string) bool {
 	return cmd == "refresh-now" || copymode.IsSearchCommand(cmd) || slices.Contains(copymode.Commands(), cmd)
 }
 
-// expandTemplate puts a prompt's answers into its template, each reaching
-// the command that takes it as one argument, byte for byte, whatever
-// quotes and blocks it is nested in, through the commands that parse
-// arguments again (command.ExpandTemplateSafe, with Spec.Reparses); a
-// template where that can't be held is refused.
-func expandTemplate(template string, answers []string) (string, error) {
-	return command.ExpandTemplateSafe(template, answers, commands.Nesting)
-}
-
-// The commands that parse arguments again (Spec.Reparses).
-func reparseIfShell(a *command.Args) command.Reparse {
-	r := command.Reparse{Words: -1}
-	for i := 1; i < len(a.Positional) && i <= 2; i++ {
-		r.Lines = append(r.Lines, i)
-	}
-	return r
-}
-
-func reparseBindKey(a *command.Args) command.Reparse {
-	switch {
-	case len(a.Positional) == 2:
-		return command.Reparse{Lines: []int{1}, Words: -1}
-	case len(a.Positional) > 2:
-		return command.Reparse{Words: 1}
-	}
-	return command.Reparse{Words: -1}
-}
-
-func reparseCommandPrompt(a *command.Args) command.Reparse {
-	r := command.Reparse{Words: -1}
-	if len(a.Positional) > 0 {
-		r.Templates = []int{0}
-	}
-	return r
-}
-
 // checkNoShellCommand: new-window's and split-window's shell command,
 // which tmux runs in the new pane, trex refuses (Rex starts the pane).
 func checkNoShellCommand(name string) func(*command.Args) error {
@@ -136,70 +100,14 @@ func checkNoShellCommand(name string) func(*command.Args) error {
 	}
 }
 
-// checkCommandPrompt: a prompt type trex has, and a template that can
-// run once answered. The template is filled twice with different neutral
-// answers. It must split. A command the answer doesn't reach (its argv
-// is the same under both fills) must resolve, and pass its own check; of
-// a command the answer reaches, only the name is judged, and only if the
-// answer isn't in it: the rest (a flag, a target, a nested template)
-// depends on what is typed.
+// checkCommandPrompt: a prompt type trex has.
 func checkCommandPrompt(a *command.Args) error {
-	if t, ok := a.Get('T'); ok {
-		switch t {
-		case "command", "search", "target", "window-target":
-		default:
-			return fmt.Errorf("unknown type: %s", t)
-		}
-	}
-	if len(a.Positional) == 0 {
+	switch t, _ := a.Get('T'); t {
+	case "", "command", "search", "target", "window-target":
 		return nil
+	default:
+		return fmt.Errorf("unknown type: %s", t)
 	}
-	fill := func(w string) []string {
-		ws := make([]string, 9)
-		for i := range ws {
-			ws[i] = w
-		}
-		return ws
-	}
-	split := func(w string) ([][]string, error) {
-		filled, err := expandTemplate(a.Positional[0], fill(w))
-		if err != nil {
-			return nil, err
-		}
-		cmds, err := command.ParseConfig(filled, command.ConfOptions{Expand: &command.Expand{Var: lookupVar, Home: homeDir}})
-		if err != nil {
-			return nil, err
-		}
-		var argvs [][]string
-		for _, cc := range cmds {
-			argvs = append(argvs, cc.Argv)
-		}
-		return argvs, nil
-	}
-	one, err := split("trexanswerone")
-	if err != nil {
-		return err
-	}
-	two, err := split("trexanswertwo")
-	if err != nil {
-		return err
-	}
-	if len(one) != len(two) {
-		return nil // the answer makes the commands: nothing to judge
-	}
-	for i, argv := range one {
-		switch {
-		case slices.Equal(argv, two[i]):
-			if _, err := commands.Resolve(argv); err != nil {
-				return err
-			}
-		case argv[0] == two[i][0]:
-			if _, err := commands.Lookup(argv[0]); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // checkResizePane: unless -M, the adjustment and -x and -y read as tmux

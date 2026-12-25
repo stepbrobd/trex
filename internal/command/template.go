@@ -38,53 +38,8 @@ package command
 
 import "strings"
 
-// ReplaceTemplate puts s into template as argument idx (1 to 9), as tmux's
-// cmd_template_replace: every %idx becomes s, and the first %% not yet
-// replaced does too, with each single quote in s written as
-//
-//	'\''
-//
-// so that s stays one word inside single quotes. %idx% and %%% put s in
-// with \ before each of "\$;~, for double quotes.
-func ReplaceTemplate(template, s string, idx int) string {
-	if !strings.Contains(template, "%") {
-		return template
-	}
-	var b strings.Builder
-	replaced := false
-	for i := 0; i < len(template); {
-		ch := template[i]
-		i++
-		if ch != '%' {
-			b.WriteByte(ch)
-			continue
-		}
-		var quote byte // 0, '\'' or '"'
-		switch {
-		case i < len(template) && template[i] >= '1' && template[i] <= '9' && int(template[i]-'0') == idx:
-			i++
-			if i < len(template) && template[i] == '%' {
-				quote = '"'
-				i++
-			}
-		case i < len(template) && template[i] == '%' && !replaced:
-			replaced = true
-			i++
-			quote = '\''
-			if i < len(template) && template[i] == '%' {
-				quote = '"'
-				i++
-			}
-		default:
-			b.WriteByte(ch)
-			continue
-		}
-		writeArg(&b, s, quote)
-	}
-	return b.String()
-}
-
-// writeArg writes s for a quote of 0, '\” or '"', as ReplaceTemplate.
+// writeArg writes s for a quote of 0 (as it is), '\”, '"' or 'p' (bare,
+// as for single quotes).
 func writeArg(b *strings.Builder, s string, quote byte) {
 	for j := 0; j < len(s); j++ {
 		c := s[j]
@@ -115,8 +70,7 @@ func writeArg(b *strings.Builder, s string, quote byte) {
 // double quotes, and %N goes in as it is, which is what lets the
 // template %1 make the answer the command line.
 //
-// tmux replaces one argument at a time (ReplaceTemplate for each in
-// turn), so text typed into one answer is read again as template: an
+// tmux replaces one argument at a time, so text typed into one answer is read again as template: an
 // answer of %2 pulls in the second answer, and %N inside quotes isn't
 // quoted, so a ' in an answer ends the quote. This makes one pass over
 // the template instead, so what was typed is only ever inserted, quoted

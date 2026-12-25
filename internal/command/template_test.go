@@ -25,8 +25,8 @@ func TestReplaceTemplate(t *testing.T) {
 		{"%x", "a", 1, "%x"},
 		{"%", "a", 1, "%"},
 	} {
-		if got := ReplaceTemplate(tc.template, tc.s, tc.idx); got != tc.want {
-			t.Errorf("ReplaceTemplate(%q, %q, %d) = %q, want %q", tc.template, tc.s, tc.idx, got, tc.want)
+		if got := replaceTemplate(tc.template, tc.s, tc.idx); got != tc.want {
+			t.Errorf("replaceTemplate(%q, %q, %d) = %q, want %q", tc.template, tc.s, tc.idx, got, tc.want)
 		}
 	}
 	if got := ExpandTemplate("rename %1 %2 %%", []string{"a", "b"}); got != "rename a b a" {
@@ -70,7 +70,7 @@ func TestExpandTemplateMatchesTmux(t *testing.T) {
 		}
 		want := b.String()
 		for i, a := range args {
-			want = ReplaceTemplate(want, a, i+1)
+			want = replaceTemplate(want, a, i+1)
 		}
 		if got := ExpandTemplate(b.String(), args); got != want {
 			t.Fatalf("ExpandTemplate(%q, %q) = %q, tmux %q", b.String(), args, got, want)
@@ -176,4 +176,44 @@ func TestExpandTemplateHostile(t *testing.T) {
 	if checked < 10000 {
 		t.Errorf("only %d templates checked", checked)
 	}
+}
+
+// replaceTemplate is tmux's cmd_template_replace: s for argument idx of
+// template, quoted as writeArg does.
+func replaceTemplate(template, s string, idx int) string {
+	if !strings.Contains(template, "%") {
+		return template
+	}
+	var b strings.Builder
+	replaced := false
+	for i := 0; i < len(template); {
+		ch := template[i]
+		i++
+		if ch != '%' {
+			b.WriteByte(ch)
+			continue
+		}
+		var quote byte // 0, '\'' or '"'
+		switch {
+		case i < len(template) && template[i] >= '1' && template[i] <= '9' && int(template[i]-'0') == idx:
+			i++
+			if i < len(template) && template[i] == '%' {
+				quote = '"'
+				i++
+			}
+		case i < len(template) && template[i] == '%' && !replaced:
+			replaced = true
+			i++
+			quote = '\''
+			if i < len(template) && template[i] == '%' {
+				quote = '"'
+				i++
+			}
+		default:
+			b.WriteByte(ch)
+			continue
+		}
+		writeArg(&b, s, quote)
+	}
+	return b.String()
 }

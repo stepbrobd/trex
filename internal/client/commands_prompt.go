@@ -18,7 +18,6 @@
 package client
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/RESPRiT/trex/internal/command"
@@ -26,7 +25,7 @@ import (
 
 func init() {
 	commands.Register(command.Spec{Name: "command-prompt", Flags: "1NPI:T:p:", MaxArgs: 1, TakesInput: true,
-		Usage: "[-1NP] [-I inputs] [-p prompts] [-T prompt-type] [template]", Check: checkCommandPrompt, Reparses: reparseCommandPrompt}, cmdCommandPrompt)
+		Usage: "[-1NP] [-I inputs] [-p prompts] [-T prompt-type] [template]", Check: checkCommandPrompt}, cmdCommandPrompt)
 	bindDefault("prefix", ":", "command-prompt", "Prompt for a command")
 }
 
@@ -39,7 +38,7 @@ func init() {
 // key and -N only digits. The default prompt is the template's first word
 // in parentheses, or ":" without a template.
 //
-// The answers go into the template (see expandTemplate), which
+// The answers go into the template (command.ExpandTemplate), which
 // is then parsed and run against the pane the prompt was opened on, even
 // if another pane has the focus by then, until a command that may change
 // the view has run (withPromptPane); but a prompt opened while lists
@@ -85,11 +84,6 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 		o.Pane = target
 	}
 	if t, ok := a.Get('T'); ok {
-		switch t {
-		case "command", "search", "target", "window-target":
-		default:
-			return fmt.Errorf("unknown type: %s", t)
-		}
 		o.Type = t
 	}
 	template := "%1"
@@ -118,12 +112,7 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	pr := x.promptRun(target, false)
 	o.Done = func(c *Client, answers []string) {
 		defer pr.resume()
-		filled, err := expandTemplate(template, answers)
-		if err != nil {
-			c.flash(err.Error())
-			return
-		}
-		l, err := commands.Parse(filled)
+		l, err := commands.Parse(command.ExpandTemplate(template, answers))
 		if err != nil {
 			c.flash(err.Error())
 			return

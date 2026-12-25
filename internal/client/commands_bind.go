@@ -11,7 +11,7 @@ import (
 
 func init() {
 	commands.Register(command.Spec{Name: "bind-key", Alias: "bind", Flags: "nrN:T:", MinArgs: 1, MaxArgs: -1,
-		Usage: "[-nr] [-T key-table] [-N note] key [command [argument ...]]", Config: true, Reparses: reparseBindKey}, cmdBindKey)
+		Usage: "[-nr] [-T key-table] [-N note] key [command [argument ...]]", Config: true}, cmdBindKey)
 	commands.Register(command.Spec{Name: "unbind-key", Alias: "unbind", Flags: "anqT:", MaxArgs: 1,
 		Usage: "[-anq] [-T key-table] key", Config: true}, cmdUnbindKey)
 }

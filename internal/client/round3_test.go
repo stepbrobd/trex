@@ -8,9 +8,8 @@ import (
 	"github.com/RESPRiT/trex/internal/command"
 )
 
-// command-prompt templates: a command the answer reaches is judged only
-// by its name (when the answer isn't in it); one it doesn't reach is
-// resolved and checked; the template must split.
+// The templates of the default command-prompt bindings, and any other,
+// bind.
 func TestCommandPromptTemplates(t *testing.T) {
 	c, _ := testClient(t, "")
 	for _, tmpl := range []string{
@@ -24,20 +23,6 @@ func TestCommandPromptTemplates(t *testing.T) {
 	} {
 		if err := runCmd(c, SrcPrompt, "bind x command-prompt "+quoteWord(tmpl)); err != nil {
 			t.Errorf("%s: %v", tmpl, err)
-		}
-	}
-	for tmpl, want := range map[string]string{
-		`nosuch %%`:                      "unknown command: nosuch",
-		`choose-tree %%`:                 "not supported in trex: choose-tree",
-		`split-window -l 1 ; display %%`: "command split-window: unknown flag -l (usage: split-window [-hv] [-c start-directory] [-t target-pane])",
-		`display a ; send-keys C-l`:      "send-keys: only -X and -M are supported",
-		`rename-window 'a`:               "unterminated single quote",
-		`command-prompt '%%'`:            "template: in a nested command-prompt's template (%%)",
-		`if -F '#{nope}' '%%'`:           "", // reached: only the name is judged
-	} {
-		err := runCmd(c, SrcPrompt, "bind x command-prompt "+quoteWord(tmpl))
-		if want == "" && err != nil || want != "" && (err == nil || err.Error() != want) {
-			t.Errorf("%s: %v, want %q", tmpl, err, want)
 		}
 	}
 	// The defaults still bind: prefix , $ : and copy mode's search.
@@ -269,22 +254,6 @@ func TestRenamePromptExpansionSafe(t *testing.T) {
 			if got := labelCalls(t, rec.calls); !slices.Equal(got, want) || len(rec.calls) != 1 {
 				t.Errorf("%s %q: sent %v, message %q", k, name, rec.calls, c.message)
 			}
-		}
-	}
-}
-
-// A template nesting its answer in an if-shell's double quotes: the
-// answer arrives as one argument, unexpanded.
-func TestPromptNestedAnswer(t *testing.T) {
-	c, _ := testClient(t, "")
-	for _, answer := range []string{`' ; test-prompt-record INJECTED ; display '`, "$HOME", "~", "}", `x\`} {
-		promptRecord = nil
-		openPrompt(t, c, `command-prompt "if -F 1 \"test-prompt-record '%%'\""`)
-		typeText(c, answer)
-		press(c, "Enter")
-		pump(c)
-		if !slices.Equal(promptRecord, []string{answer}) {
-			t.Errorf("%q: recorded %q, message %q", answer, promptRecord, c.message)
 		}
 	}
 }

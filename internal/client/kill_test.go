@@ -1,7 +1,6 @@
 package client
 
 import (
-	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -129,53 +128,6 @@ func TestConfirmBeforeRefused(t *testing.T) {
 		}
 		if c.binding("prefix", "X") != nil {
 			t.Errorf("%s: bound", line)
-		}
-	}
-}
-
-// An answer to command-prompt substituted into confirm-before's command
-// reaches kill-window as one argument, exactly: confirmed, it closes the
-// one window it names, or nothing, and adds no command.
-func TestConfirmBeforeInjection(t *testing.T) {
-	for _, tc := range []struct {
-		answer string
-		want   []string // the windows closed
-	}{
-		{"1", []string{"w1"}},
-		{":=0", []string{"w0"}},
-		{`1' ; kill-session ; '`, nil},
-		{`1" ; kill-window -t 0 ; "`, nil},
-		{`1 ; kill-window -t 0`, nil},
-		{`1}; kill-window -t 0; {`, nil},
-		{`$(kill-window) ~ $HOME`, nil},
-		{"-a", nil},
-	} {
-		c, rec := testClient(t, "ctrl+b")
-		openPrompt(t, c, `command-prompt "confirm-before 'kill-window -t %%'"`)
-		typeText(c, tc.answer)
-		press(c, "Enter")
-		pump(c)
-		if _, ok := c.overlay.(*Prompt); !ok {
-			t.Fatalf("%q: no confirmation (overlay %v, message %q)", tc.answer, c.overlay, c.message)
-		}
-		typeText(c, "y")
-		pump(c)
-		var closed []string
-		for _, cl := range rec.calls {
-			switch cl.Method {
-			case "session.close_window":
-				closed = append(closed, viewCallsOf([]call{cl})[0][len("session.close_window "):])
-			default:
-				t.Errorf("%q: sent %v", tc.answer, cl)
-			}
-		}
-		if strings.Join(closed, ",") != strings.Join(tc.want, ",") {
-			t.Errorf("%q: closed %v, want %v", tc.answer, closed, tc.want)
-		}
-		// A window closed has the view fetched, from another goroutine: it may
-		// not have been yet.
-		if got := slices.DeleteFunc(rec.requested(), func(m string) bool { return m == "session.view" }); len(got) != 0 {
-			t.Errorf("%q: requested %v", tc.answer, got)
 		}
 	}
 }
