@@ -360,3 +360,33 @@ func TestConnectShares(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A host that connects and then says nothing takes the time it is given
+// and no more, not the WebSocket's close handshake on top.
+func TestListHostSilent(t *testing.T) {
+	socket := filepath.Join(shortDir(t), "s")
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"rex.control.v1"}})
+		if err != nil {
+			return
+		}
+		defer ws.CloseNow()
+		ws.Read(r.Context())
+		ws.Write(r.Context(), websocket.MessageText, []byte(`{"type":"welcome","protocol":"rex.control.v1"}`))
+		<-done
+	})}
+	go srv.Serve(ln)
+	t.Cleanup(func() { close(done); srv.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, _, err = listHost(ctx, Host{Label: "h", Endpoints: []string{socket}}, "", "test")
+	if d := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || d > 2*time.Second {
+		t.Errorf("%v after %v", err, d)
+	}
+}

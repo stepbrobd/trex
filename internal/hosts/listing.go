@@ -84,7 +84,13 @@ func listHost(ctx context.Context, h Host, self, version string) (sessions []rex
 		return nil, false, err
 	}
 	defer closeTunnel()
-	defer conn.Close()
+	defer func() {
+		if ctx.Err() != nil {
+			conn.Abandon() // Close would wait for an answer
+		} else {
+			conn.Close()
+		}
+	}()
 	if id, _ := ServerID(ctx, conn); self != "" && id == self {
 		return nil, true, nil
 	}
