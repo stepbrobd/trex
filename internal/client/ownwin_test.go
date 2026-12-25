@@ -243,6 +243,7 @@ func TestOwnWindowAssertClasses(t *testing.T) {
 		{"select-pane -t :.+", "select-pane -t :.+", "session.focus_next_pane"},
 		{"swap-pane -D", "swap-pane -D", "session.swap_blocks"},
 		{"send-prefix", "send-prefix", "client.key"},
+		{"new-window", "new-window", "session.new_window"},
 	}
 	for _, tc := range asserted {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,7 +269,6 @@ func TestOwnWindowAssertClasses(t *testing.T) {
 		{"resize-pane -Z", "resize-pane -Z", "session.zoom_block"},
 		{"kill-window", "kill-window -t :1", "session.close_window"},
 		{"rename-window", "rename-window x", "session.set_window_label"},
-		{"new-window", "new-window", "session.new_window"},
 		{"move-window", "move-window -d -t :2", "session.move_window"},
 	}
 	for _, tc := range explicit {
@@ -957,4 +957,24 @@ func TestOwnWindowLeaveSwitch(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Keys typed after new-window and before its view go to the new window,
+// though trex showed another than the session's.
+func TestNewWindowTyping(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, _ := ownClient(t)
+		send(t, c, "ctrl+b", "n") // trex's window alone
+		settle(time.Second)
+		f.setHoldEvents(true)
+		f.keysSeen()
+		send(t, c, "ctrl+b", "c")
+		send(t, c, "l", "s")
+		seen := f.keysSeen()
+		if len(seen) != 2 || seen[0].block != "n1" || seen[1].block != "n1" {
+			t.Errorf("keys went to %v, want both in n1, the new window's pane", seen)
+		}
+		f.setHoldEvents(false)
+		settle(time.Second)
+	})
 }
