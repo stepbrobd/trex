@@ -5,6 +5,18 @@
     perSystem = { lib, pkgs, system, self', ... }:
       let
         staticcheck = pkgs.go-tools.override { buildGoModule = pkgs.buildGoLatestModule; };
+        libghostty-vt = pkgs.libghostty-vt.overrideAttrs (finalAttrs: prev: {
+          version = "1.1.0";
+          src = pkgs.fetchFromGitHub {
+            owner = "ghostty-org";
+            repo = "ghostty";
+            tag = "vt-${finalAttrs.version}";
+            hash = "sha256-hRDIEARWdJJ46XNc8NIYT7jVFsB8dL/Vsye8zNywfoc=";
+          };
+          postPatch = prev.postPatch + ''
+            sed -i -E '1!s#/(usr/)?bin/##g' src/build/libsystem_override.sh
+          '';
+        });
       in
       {
         _module.args = {
@@ -35,7 +47,7 @@
           subPackages = [ "cmd/trex" ];
           ldflags = [ "-s -X main.version=${finalAttrs.version}" ];
           nativeBuildInputs = with pkgs; [ installShellFiles pkg-config ];
-          buildInputs = [ pkgs.libghostty-vt ];
+          buildInputs = [ libghostty-vt ];
           postInstall = ''
             for shell in bash zsh fish; do
               installShellCompletion --cmd ${finalAttrs.pname} --''${shell} <("$out/bin/${finalAttrs.pname}" completion "$shell")
@@ -61,7 +73,7 @@
           pushd "$(${lib.getExe pkgs.git} rev-parse --show-toplevel)" > /dev/null
 
           export PATH="${lib.makeBinPath [ pkgs.go_latest pkgs.pkg-config pkgs.stdenv.cc ]}:$PATH"
-          export PKG_CONFIG_PATH="${lib.getDev pkgs.libghostty-vt}/lib/pkgconfig"
+          export PKG_CONFIG_PATH="${lib.getDev libghostty-vt}/lib/pkgconfig"
 
           ${lib.getExe pkgs.deno} fmt readme.md
           ${lib.getExe pkgs.nixpkgs-fmt} .

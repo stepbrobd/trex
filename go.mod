@@ -7,7 +7,7 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0
 	github.com/coder/websocket v1.8.17
 	github.com/spf13/cobra v1.10.2
-	go.mitchellh.com/libghostty v0.0.0-20261123035439-5bbe1d0d0990
+	go.mitchellh.com/libghostty v0.0.0-20261210190507-cb560b30038f
 	golang.org/x/term v0.49.0
 )
 

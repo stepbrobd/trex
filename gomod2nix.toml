@@ -70,8 +70,8 @@ schema = 3
     hash = 'sha256-WRD2MrAHjXy2/DWPmUew1ojVQzamOJM3EEWmZedpYKs='
 
   [mod.'go.mitchellh.com/libghostty']
-    version = 'v0.0.0-20261123035439-5bbe1d0d0990'
-    hash = 'sha256-MJhLAWxznziigCvxGXABCsyCjFVqSe3cpEv3WvC/X3o='
+    version = 'v0.0.0-20261210190507-cb560b30038f'
+    hash = 'sha256-QUk20qd4hsfyYAGmKBDTWK1JiLL2U6adv4MV3UINLiw='
 
   [mod.'golang.org/x/sync']
     version = 'v0.22.0'
