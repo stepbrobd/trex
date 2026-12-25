@@ -1546,3 +1546,40 @@ func TestIndicatorKeepsCutList(t *testing.T) {
 		}
 	}
 }
+
+// A binding on the status line acts on the window clicked, not on the one
+// shown, with or without -t =, and so does the prompt it opens.
+func TestStatusClickTarget(t *testing.T) {
+	for _, tc := range []struct{ bind, then, want string }{
+		{"kill-window", "", `session.close_window {"session_id":"sess","window_id":"w1"}`},
+		{"kill-window -t =", "", `session.close_window {"session_id":"sess","window_id":"w1"}`},
+		{"confirm-before kill-window", "y", `session.close_window {"session_id":"sess","window_id":"w1"}`},
+		{"confirm-before 'kill-window -t ='", "y", `session.close_window {"session_id":"sess","window_id":"w1"}`},
+		{`command-prompt "rename-window -t = '%%'"`, "x", `session.set_window_label {"label":"x","session_id":"sess","window_id":"w1"}`},
+	} {
+		c, l := testClient(t, "ctrl+b")
+		if err := runCmd(c, SrcPrompt, "bind -n MouseDown2Status "+tc.bind); err != nil {
+			t.Fatal(err)
+		}
+		c.mouseReporting = true
+		if _, err := c.frame(); err != nil {
+			t.Fatal(err)
+		}
+		x := 0
+		for h := c.hit(x, 9); x < c.w && (h.Kind != hitStatus || h.Window != 1); h = c.hit(x, 9) {
+			x++
+		}
+		l.calls = nil
+		click(c, x, 9, uv.MouseMiddle, 0)
+		if tc.then != "" {
+			press(c, tc.then)
+		}
+		if tc.then == "x" {
+			press(c, "Enter")
+		}
+		pump(c)
+		if !slices.ContainsFunc(l.calls, func(c call) bool { return c.Method+" "+c.Payload == tc.want }) {
+			t.Errorf("%s: calls %v, want %s", tc.bind, l.calls, tc.want)
+		}
+	}
+}

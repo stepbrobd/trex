@@ -1041,7 +1041,8 @@ func (c *Client) dispatchMouse(me *mouseEvent) {
 }
 
 // runMouseBinding runs b's commands for me, against me's pane when they
-// have no -t (for a floating pane's control, the pane it is for). A
+// have no -t (for a floating pane's control, the pane it is for, for a
+// window's name on the status line, that window's focused one). A
 // press or the wheel is use (SrcKey), from any table, so
 // a click that focuses a pane takes the panes shown, as a key that
 // does would; motion and releases never are (SrcModeKey). Unlike a key
@@ -1054,7 +1055,11 @@ func (c *Client) runMouseBinding(b *command.Binding, me *mouseEvent) {
 		src = SrcKey
 	}
 	var opts []ctxOption
-	if p := me.pane(); p != "" {
+	p := me.pane()
+	if i := me.Hit.Window; p == "" && me.Hit.Kind == hitStatus && i >= 0 && i < len(c.view.Windows) {
+		p = c.view.Windows[i].FocusedBlockID
+	}
+	if p != "" {
 		opts = append(opts, withPane(p))
 	}
 	if src == SrcKey && me.Hit.Control > 0 {

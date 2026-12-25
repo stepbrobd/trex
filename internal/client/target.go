@@ -443,6 +443,9 @@ func isMouseTarget(target string) bool { return target == "=" || target == "{mou
 // the pane (or border) the event was on, or else the active window.
 func (x *Ctx) mouseWindow() (*rex.Window, error) {
 	me := x.Mouse
+	if me == nil && x.fromMouse && x.pane != "" {
+		return x.Window(nil)
+	}
 	if me == nil {
 		return nil, errNoMouseTarget
 	}
@@ -468,6 +471,9 @@ func (x *Ctx) mouseWindow() (*rex.Window, error) {
 // focused pane of the window = names.
 func (x *Ctx) mousePane() (string, error) {
 	me := x.Mouse
+	if me == nil && x.fromMouse && x.pane != "" {
+		return x.Pane(nil)
+	}
 	if me == nil {
 		return "", errNoMouseTarget
 	}

@@ -59,6 +59,9 @@ type Ctx struct {
 
 	// untilView ends pane once a ViewChanging command has run (withPromptPane).
 	untilView bool
+	// fromMouse marks the commands of a prompt a mouse event opened: =
+	// names the pane it pinned.
+	fromMouse bool
 	// conf is the config file running, for commands from one (SrcConfig).
 	conf *confRun
 }

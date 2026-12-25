@@ -175,6 +175,7 @@ func (x *Ctx) promptRun(target string, background bool) *promptRun {
 func (r *promptRun) run(l command.List) {
 	c := r.x.c
 	px := c.newCtx(r.x.Src.template(), r.opts...)
+	px.fromMouse = r.x.Mouse != nil || r.x.fromMouse
 	followed := r.held != nil && mayChangeView(r.held.rest)
 	if err := c.runListFollowed(px, l, followed); err != nil {
 		px.onErr(err)
