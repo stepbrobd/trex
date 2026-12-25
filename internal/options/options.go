@@ -144,8 +144,6 @@ func Lookup(name string) (*Def, error) {
 type Values struct {
 	vals   map[string]string // set scalar options and user options
 	arrays map[string]*array // set array options
-	byUser map[string]bool   // options set since Baseline
-	start  map[string]string // startup values (SetStartup), over the defaults
 	rev    uint64            // counts the calls that may have changed a value
 }
 
@@ -163,45 +161,7 @@ type array struct {
 
 // New returns every option at its default.
 func New() *Values {
-	return &Values{vals: map[string]string{}, arrays: map[string]*array{}, byUser: map[string]bool{}, start: map[string]string{}}
-}
-
-// Baseline makes every value set so far count as not set by the user:
-// the values trex sets itself at startup (from flags or its defaults),
-// which -o mustn't take for the user's.
-func (v *Values) Baseline() { clear(v.byUser) }
-
-// SetStartup sets a scalar option's startup value, as a command-line
-// flag gives one (-prefix, -mouse): it replaces whatever was set, isn't
-// the user's for -o, and is what -u goes back to, rather than the
-// default.
-func (v *Values) SetStartup(name, value string) error {
-	v.rev++
-	d, err := Lookup(name)
-	if err != nil {
-		return err
-	}
-	if d.Array || d.Class == User {
-		return fmt.Errorf("no startup value for %s", name)
-	}
-	nv, err := check(d, value)
-	if err != nil {
-		return err
-	}
-	v.start[d.Name] = nv
-	delete(v.vals, d.Name)
-	delete(v.byUser, d.Name)
-	return nil
-}
-
-// dflt is d's value when nothing is set: its startup value, or default.
-func (v *Values) dflt(d *Def) string {
-	if v != nil {
-		if s, ok := v.start[d.Name]; ok {
-			return s
-		}
-	}
-	return d.Default
+	return &Values{vals: map[string]string{}, arrays: map[string]*array{}}
 }
 
 // Flags are set-option's flags that change how a value is set.
@@ -302,8 +262,7 @@ func appendValue(d *Def, cur, add string) string {
 // stays), and is "empty value" for the others. A name may end in [N] for
 // an array option's element N.
 //
-// -o fails only for an option the user has set (see Baseline), not one
-// at its default: trex keeps one scope, so a default isn't a value
+// -o fails only for an option that is set, not one at its default: trex keeps one scope, so a default isn't a value
 // someone set (tmux says "already set" for every option but a user
 // option).
 func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error) {
@@ -317,28 +276,23 @@ func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error)
 	}
 	d := t.d
 	r := Result{Def: d}
-	if f.OnlyIfUnset && v.byUser[d.Name] {
+	if f.OnlyIfUnset && v.IsSet(d.Name) {
 		if f.Quiet {
 			return r, nil
 		}
 		return Result{}, fmt.Errorf("already set: %s", d.Name)
 	}
 	if d.Array {
-		r, err = v.setArray(t, r, value, hasValue, f)
-		if err == nil && !f.Unset {
-			v.byUser[d.Name] = true
-		}
-		return r, err
+		return v.setArray(t, r, value, hasValue, f)
 	}
 	cur, set := v.vals[d.Name]
 	if !set {
-		cur = v.dflt(d)
+		cur = d.Default
 	}
 	if f.Unset {
 		if set {
 			delete(v.vals, d.Name)
-			delete(v.byUser, d.Name)
-			r.Changed = cur != v.dflt(d) || d.Class == User
+			r.Changed = cur != d.Default || d.Class == User
 		}
 		return r, nil
 	}
@@ -377,7 +331,6 @@ func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error)
 	}
 	r.Changed = nv != cur || d.Class == User && !set
 	v.vals[d.Name] = nv
-	v.byUser[d.Name] = true
 	return r, nil
 }
 
@@ -393,7 +346,6 @@ func (v *Values) setArray(t target, r Result, value string, hasValue bool, f Fla
 	if f.Unset && !t.hasIndex {
 		if _, set := v.arrays[d.Name]; set {
 			delete(v.arrays, d.Name)
-			delete(v.byUser, d.Name)
 			r.Changed = true
 		}
 		return r, nil
@@ -585,10 +537,7 @@ func (v *Values) String(name string) string {
 			return s
 		}
 	}
-	if d.Class == User {
-		return ""
-	}
-	return v.dflt(d)
+	return d.Default
 }
 
 // Flag reports whether a flag option is on.

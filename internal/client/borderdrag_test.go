@@ -233,12 +233,13 @@ func TestBorderDragEndsEarly(t *testing.T) {
 // out mid-drag sends nothing more either.
 func TestBorderDragMouseOff(t *testing.T) {
 	c, rec := testClient(t, "ctrl+b")
+	mustRun(t, c, "set -g mouse off")
 	mpressAt(c, 20, 3)
 	mdrag(c, 25, 3)
 	mreleaseAt(c, 25, 3)
 	pump(c)
 	if len(rec.calls) != 0 {
-		t.Errorf("-mouse off: %v", rec.calls)
+		t.Errorf("mouse off: %v", rec.calls)
 	}
 
 	for _, end := range []func(c *Client){
@@ -267,7 +268,7 @@ func TestBorderDragMouseOff(t *testing.T) {
 func TestBorderDragFloats(t *testing.T) {
 	cover := func(v *rex.View) { viewLayerOf(v, blkA).Bounds = [4]float64{0.4, 0.4, 0.3, 0.3} }
 	c, rec := floatClient(t, 40, 14, cover, "")
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	found := map[string]bool{}
 	for y := 0; y < c.h-1; y++ {
 		for x := 0; x < c.w; x++ {
@@ -326,7 +327,7 @@ func TestBorderDragFloats(t *testing.T) {
 func TestBorderDragServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t, splitIDs)
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		startLoop(t, c)
 		synctest.Wait()
 		ev := func(e uv.Event) {

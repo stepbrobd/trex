@@ -50,8 +50,8 @@ func bindKey(ts *command.Tables, table, key, cmdline, note string) error {
 
 // defaultTables returns the key tables with the default bindings. The root
 // table holds only the mouse's: the prefix key is checked before it, as
-// tmux does, rather than bound in it. prefix may be in tmux's or uv's spelling.
-func defaultTables(prefix string) (*command.Tables, error) {
+// tmux does, rather than bound in it.
+func defaultTables() (*command.Tables, error) {
 	ts := command.NewTables()
 	ts.Table("root")
 	ts.Table("prefix")
@@ -63,11 +63,6 @@ func defaultTables(prefix string) (*command.Tables, error) {
 			name, _ := bindKeyName(d.key)
 			ts.Table(d.table).Lookup(name).Repeat = true
 		}
-	}
-	// Last, so the prefix pressed twice is sent through even when the
-	// prefix is also a command key.
-	if err := bindKey(ts, "prefix", prefix, "send-prefix", "Send the prefix key"); err != nil {
-		return nil, err
 	}
 	return ts, nil
 }

@@ -97,14 +97,16 @@ func TestPrefixAgainStaysPending(t *testing.T) {
 // The pending prefix shows the key pressed; everything spells prefixes
 // as keys.Name does, however they were set.
 func TestPrefixSpelling(t *testing.T) {
-	for _, flag := range []string{"", "ctrl+b", "C-b", "^b"} {
-		c, _ := testClient(t, flag)
+	for _, name := range []string{"ctrl+b", "C-b", "^b"} {
+		c, _ := testClient(t, "")
+		setOpt(c, "prefix", name)
+		c.loadPrefixes()
 		press(c, "C-b")
 		if m := c.statusModel(); !slices.Equal(m.Indicators, []string{"C-b"}) {
-			t.Errorf("-prefix %q: indicators %q", flag, m.Indicators)
+			t.Errorf("prefix %q: indicators %q", name, m.Indicators)
 		}
 		if got := c.msgNoWindows(); got != "no windows: C-b c creates one" {
-			t.Errorf("-prefix %q: %q", flag, got)
+			t.Errorf("prefix %q: %q", name, got)
 		}
 	}
 	c, _ := testClient(t, "")

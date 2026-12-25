@@ -343,32 +343,12 @@ func resolve(conn *rex.Conn, target string) (string, error) {
 	return "", fmt.Errorf("%q matches %d sessions", target, len(matches))
 }
 
-// defaultConfigFiles are the config files read without -f, in order:
-// tmux's (tmuxConfigFile; unless --tmux-conf=false), then trex's own,
-// $XDG_CONFIG_HOME/trex/trex.conf or ~/.config/trex/trex.conf. Never the
-// system's tmux file. A default file that doesn't exist is passed over.
-func defaultConfigFiles(home, xdg string, tmuxConf bool, exists func(string) bool) []client.ConfigPath {
-	var paths []client.ConfigPath
-	if tmuxConf {
-		for _, p := range tmuxConfigFiles(home, xdg, exists) {
-			paths = append(paths, client.ConfigPath{Path: p})
-		}
-	}
-	if xdg == "" && home != "" {
-		xdg = filepath.Join(home, ".config")
-	}
-	if xdg != "" {
-		paths = append(paths, client.ConfigPath{Path: filepath.Join(xdg, "trex", "trex.conf")})
-	}
-	return paths
-}
-
-// tmuxConfigFiles is which of tmux's config files trex reads: every one
-// that exists of ~/.tmux.conf, $XDG_CONFIG_HOME/tmux/tmux.conf and
-// ~/.config/tmux/tmux.conf, in that order, as tmux 3.8 reads them
+// configFiles is which of tmux's config files trex reads without -f:
+// every one that exists of ~/.tmux.conf, $XDG_CONFIG_HOME/tmux/tmux.conf
+// and ~/.config/tmux/tmux.conf, in that order, as tmux 3.8 reads them
 // (measured), a file reached by two of them (named twice, or through a
 // symbolic link) read once. Never the system's file.
-func tmuxConfigFiles(home, xdg string, exists func(string) bool) []string {
+func configFiles(home, xdg string, exists func(string) bool) []client.ConfigPath {
 	var cands []string
 	if home != "" {
 		cands = append(cands, filepath.Join(home, ".tmux.conf"))
@@ -379,10 +359,10 @@ func tmuxConfigFiles(home, xdg string, exists func(string) bool) []string {
 	if home != "" {
 		cands = append(cands, filepath.Join(home, ".config", "tmux", "tmux.conf"))
 	}
-	var out []string
+	var out []client.ConfigPath
 	for _, p := range cands {
-		if p = filepath.Clean(p); exists(p) && !slices.ContainsFunc(out, func(q string) bool { return q == p || sameFile(q, p) }) {
-			out = append(out, p)
+		if p = filepath.Clean(p); exists(p) && !slices.ContainsFunc(out, func(q client.ConfigPath) bool { return q.Path == p || sameFile(q.Path, p) }) {
+			out = append(out, client.ConfigPath{Path: p})
 		}
 	}
 	return out

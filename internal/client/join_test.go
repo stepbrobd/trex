@@ -242,7 +242,7 @@ func TestBreakPaneUnsupported(t *testing.T) {
 			t.Errorf("%s: %v", line, err)
 		}
 	}
-	tables, err := defaultTables("ctrl+b")
+	tables, err := defaultTables()
 	if err != nil {
 		t.Fatal(err)
 	}

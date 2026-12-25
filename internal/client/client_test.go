@@ -11,6 +11,7 @@ import (
 
 	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/keys"
+	"github.com/RESPRiT/trex/internal/options"
 	"github.com/RESPRiT/trex/internal/render"
 	"github.com/RESPRiT/trex/internal/rex"
 )
@@ -70,9 +71,12 @@ func testView() *rex.View {
 // a stream, and the initial applyView's claims and resizes are cleared.
 func testClient(t *testing.T, prefix string) (*Client, *fakeLink) {
 	t.Helper()
-	c, err := newClient(Options{Prefix: prefix})
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if prefix != "" && prefix != "ctrl+b" && prefix != "C-b" {
+		usePrefix(t, c, prefix)
 	}
 	rec := newFakeLink()
 	c.setLink(rec, "me")
@@ -85,6 +89,25 @@ func testClient(t *testing.T, prefix string) (*Client, *fakeLink) {
 	c.applyView()
 	rec.calls = nil
 	return c, rec
+}
+
+// usePrefix makes prefix the prefix key, sent when pressed twice, in
+// place of C-b, as a tmux.conf does it.
+func usePrefix(t *testing.T, c *Client, prefix string) {
+	t.Helper()
+	setOpt(c, "prefix", prefix)
+	c.loadPrefixes()
+	c.tables.Table("prefix").Unbind("C-b")
+	if prefix != "None" {
+		mustBind(t, c, "prefix", prefix, "send-prefix")
+	}
+}
+
+// setOpt sets an option's value without what set-option does then.
+func setOpt(c *Client, name, value string) {
+	if _, err := c.opt.Set(name, value, true, options.Flags{}); err != nil {
+		panic(err)
+	}
 }
 
 // pump runs everything posted to the loop so far.
@@ -220,13 +243,6 @@ func TestUnknownPrefixKey(t *testing.T) {
 		if c.message != "" || len(rec.calls) != 0 || c.table != "root" || !c.dirty {
 			t.Errorf("%s: message %q, calls %v, table %q, dirty %v", k, c.message, rec.calls, c.table, c.dirty)
 		}
-	}
-}
-
-func TestBadPrefix(t *testing.T) {
-	err := Attach(nil, "s", nil, nil, Options{Prefix: "ctrl+nope"})
-	if err == nil || err.Error() != "prefix: unknown key: ctrl+nope" {
-		t.Errorf("Attach = %v", err)
 	}
 }
 
@@ -375,7 +391,7 @@ func TestCommandArgs(t *testing.T) {
 }
 
 func TestDefaultBindings(t *testing.T) {
-	tables, err := defaultTables("ctrl+b")
+	tables, err := defaultTables()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,24 +482,6 @@ func TestDefaultBindings(t *testing.T) {
 		}
 	}
 
-	// The prefix's binding follows -prefix, in either spelling, and wins
-	// over a default binding on the same key.
-	for prefix, name := range map[string]string{"C-a": "C-a", "ctrl+a": "C-a", "d": "d"} {
-		tables, err := defaultTables(prefix)
-		if err != nil {
-			t.Fatal(err)
-		}
-		p := tables.Find("prefix")
-		if b := p.Lookup(name); b == nil || b.Cmds.String() != "send-prefix" {
-			t.Errorf("prefix %s: %s bound to %+v", prefix, name, b)
-		}
-		if name != "C-b" && p.Lookup("C-b") != nil {
-			t.Errorf("prefix %s: C-b still bound", prefix)
-		}
-	}
-	if _, err := defaultTables("ctrl+nope"); err == nil {
-		t.Error("defaultTables accepted a bad prefix")
-	}
 }
 
 func TestBindKey(t *testing.T) {

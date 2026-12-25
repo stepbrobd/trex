@@ -189,7 +189,7 @@ func runLocal(t *testing.T, socket, block, args string) (stdout, stderr string, 
 	t.Helper()
 	dir := t.TempDir()
 	cmd := exec.Command(os.Args[0])
-	env := append(testEnv(), "HOME="+dir, "XDG_CONFIG_HOME=", "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=--tmux-conf=false "+args)
+	env := append(testEnv(), "HOME="+dir, "XDG_CONFIG_HOME=", "TREX_TEST_MAIN=1", "TREX_TEST_ARGS="+args)
 	if socket != "" {
 		env = append(slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "REX_SERVER=") }), "REX_SERVER=unix://"+socket)
 	}

@@ -378,7 +378,7 @@ func TestDisplayPanesWindowChange(t *testing.T) {
 // raises it, as a click without the overlay does.
 func TestDisplayPanesClickRaises(t *testing.T) {
 	c, rec := floatClient(t, 60, 20, func(v *rex.View) { v.Windows[0].FocusedBlockID = blkL }, "")
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	openDisplayPanes(t, c)
 	x, y := -1, -1
 	for i, lp := range c.lay.Panes {

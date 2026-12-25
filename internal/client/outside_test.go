@@ -68,7 +68,7 @@ var otherSized = map[string][2]int{"b0": {10, 6}, "b2": {9, 3}, "b3": {9, 2}}
 // the initial applyView's calls are cleared.
 func outsideClient(t *testing.T, w, h int, v rex.View, sizes map[string][2]int, setup string) (*Client, *fakeLink) {
 	t.Helper()
-	c, err := newClient(Options{Prefix: "ctrl+b"})
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestOutsideTakeSizesForTrex(t *testing.T) {
 func TestOutsideMouseCellAfterTake(t *testing.T) {
 	setup := func(t *testing.T) (*Client, *fakeLink) {
 		c, rec := outsideClient(t, 40, 12, ownersView("other", "other", "other"), otherSized, modeButton)
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		redraw(t, c)
 		rec.calls = nil
 		if r, _ := c.paneRect("b2"); r.X != 11 {
@@ -422,7 +422,7 @@ func TestOutsideMouse(t *testing.T) {
 		if _, err := c.opt.Set("window-size", "manual", true, options.Flags{}); err != nil {
 			t.Fatal(err)
 		}
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		redraw(t, c)
 		rec.calls = nil
 		return c, rec
@@ -609,7 +609,7 @@ func manualOutside(t *testing.T, v rex.View, sizes map[string][2]int) (*Client, 
 	if _, err := c.opt.Set("window-size", "manual", true, options.Flags{}); err != nil {
 		t.Fatal(err)
 	}
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	rec.calls = nil
 	return c, rec

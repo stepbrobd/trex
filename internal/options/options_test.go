@@ -67,8 +67,8 @@ func TestDefs(t *testing.T) {
 func TestTrexDefaults(t *testing.T) {
 	v := New()
 	for name, want := range map[string]string{
-		"display-time": "3000", "set-clipboard": "on", "mode-keys": "vi", "renumber-windows": "on",
-		"set-titles": "on", "prefix": "C-b", "prefix2": "None", "repeat-time": "500", "mouse": "on",
+		"display-time": "750", "set-clipboard": "external", "mode-keys": "vi", "renumber-windows": "on",
+		"set-titles": "off", "prefix": "C-b", "prefix2": "None", "repeat-time": "500", "mouse": "on",
 		"escape-time": "10", "automatic-rename": "on",
 	} {
 		if got := v.String(name); got != want {
@@ -76,7 +76,7 @@ func TestTrexDefaults(t *testing.T) {
 		}
 	}
 	var nilValues *Values
-	if nilValues.String("display-time") != "3000" || nilValues.Flag("mouse") != true || nilValues.String("@x") != "" || nilValues.IsSet("mouse") {
+	if nilValues.String("display-time") != "750" || nilValues.Flag("mouse") != true || nilValues.String("@x") != "" || nilValues.IsSet("mouse") {
 		t.Error("a nil Values doesn't read the defaults")
 	}
 }
@@ -394,22 +394,6 @@ func TestColours(t *testing.T) {
 			t.Errorf("%s %s: %v", name, f, err)
 		}
 	}
-}
-
-// Values trex sets at startup don't count for -o.
-func TestBaseline(t *testing.T) {
-	v := New()
-	mustSet(t, v, "mouse", "off", Flags{})
-	mustSet(t, v, "prefix", "C-a", Flags{})
-	v.Baseline()
-	mustSet(t, v, "mouse", "on", Flags{OnlyIfUnset: true})
-	if _, err := v.Set("mouse", "off", true, Flags{OnlyIfUnset: true}); err == nil {
-		t.Error("-o after the user set it")
-	}
-	if !v.IsSet("prefix") || v.String("prefix") != "C-a" {
-		t.Error("Baseline lost a value")
-	}
-	mustSet(t, v, "prefix", "C-s", Flags{OnlyIfUnset: true})
 }
 
 // set-clipboard and get-clipboard toggle as tmux 3.8 does (measured):

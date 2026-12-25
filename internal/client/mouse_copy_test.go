@@ -20,7 +20,7 @@ import (
 func mouseCopyClient(t *testing.T) (*Client, *fakeLink) {
 	t.Helper()
 	c, rec := copyClient(t)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	rec.calls = nil
 	return c, rec

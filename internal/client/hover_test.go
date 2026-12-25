@@ -353,7 +353,7 @@ func callMethods(calls []call) []string {
 // the tiled pane behind it; over a floating pane's box, to nobody.
 func TestHoverFloat(t *testing.T) {
 	c, rec := floatClient(t, 40, 14, nil, modeAny)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	var front, box [2]int
 	frontBlock := ""

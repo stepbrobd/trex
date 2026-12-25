@@ -11,6 +11,7 @@ func init() {
 	commands.Register(command.Spec{Name: "refresh-client", Alias: "refresh"}, cmdRefreshClient)
 	commands.Register(command.Spec{Name: "send-prefix", Flags: "2", Usage: "[-2]"}, cmdSendPrefix)
 
+	bindDefault("prefix", "C-b", "send-prefix", "Send the prefix key")
 	bindDefault("prefix", "d", "detach-client", "Detach the current client")
 	bindDefault("prefix", "r", "refresh-client", "Redraw the current client")
 }

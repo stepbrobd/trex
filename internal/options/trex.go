@@ -11,13 +11,10 @@ var trexOptions = map[string]struct {
 	"prefix2":             {},
 	"repeat-time":         {},
 	"initial-repeat-time": {},
-	// trex shows messages longer than tmux's 750 ms.
-	"display-time":     {dflt: "3000"},
-	"word-separators":  {},
-	"automatic-rename": {},
-	// trex forwards programs' copies (#30), as tmux does with on; tmux's
-	// default is external.
-	"set-clipboard": {dflt: "on"},
+	"display-time":        {},
+	"word-separators":     {},
+	"automatic-rename":    {},
+	"set-clipboard":       {},
 	"mode-keys": {dflt: "vi", refuse: func(v string) string {
 		if v != "vi" {
 			return "trex has vi keys only"
@@ -30,13 +27,8 @@ var trexOptions = map[string]struct {
 		}
 		return ""
 	}},
-	// trex sets the outer terminal's title (#31); -title, if given, wins
-	// over config files.
-	"set-titles": {dflt: "on"},
-	// The mouse turns on or off at once; -mouse, if given, wins over
-	// config files (a file's set -g mouse is skipped), not over the
-	// prompt or a key.
-	"mouse": {},
+	"set-titles": {},
+	"mouse":      {},
 	// Windows are numbered densely by position from base-index, panes
 	// from pane-base-index (internal/client/index.go).
 	"base-index":      {},

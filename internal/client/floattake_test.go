@@ -133,7 +133,7 @@ func TestFloatInteractionsTake(t *testing.T) {
 					w.FocusedBlockID = tc.focus
 				})
 				c.w, c.h = 60, 20
-				c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+				c.mouseReporting, c.input.p.Mouse = true, true
 				addDrawer(t, c)
 				startLoop(t, c)
 				synctest.Wait()
@@ -189,7 +189,7 @@ func TestFloatInteractionsTake(t *testing.T) {
 // nothing, a floating pane in the window or not.
 func TestOutsideDotsInertLatest(t *testing.T) {
 	c, rec := outsideClient(t, 40, 12, floatOutside([4]float64{0.25, 0, 0.5, 0.5}), map[string][2]int{"b0": {20, 6}, "b9": {8, 1}}, modeButton)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	rec.calls = nil
 	for _, at := range [][2]int{{30, 2}, {5, 9}, {39, 10}} {
@@ -276,7 +276,7 @@ func TestDragsAcrossTake(t *testing.T) {
 						w.FocusedBlockID = "b9"
 					})
 					c.w, c.h = 60, 20
-					c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+					c.mouseReporting, c.input.p.Mouse = true, true
 					addDrawer(t, c)
 					startLoop(t, c)
 					synctest.Wait()
@@ -380,7 +380,7 @@ func TestGestureFreezeUntilRelease(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				c, f, l := loopClient(t, func(f *fakeRex) { f.paneCalls = true })
 				c.w, c.h = 60, 20
-				c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+				c.mouseReporting, c.input.p.Mouse = true, true
 				addDrawer(t, c)
 				startLoop(t, c)
 				synctest.Wait()
@@ -474,7 +474,7 @@ func TestDragHeldStill(t *testing.T) {
 					w.FocusedBlockID = "b9"
 				})
 				c.w, c.h = 60, 20
-				c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+				c.mouseReporting, c.input.p.Mouse = true, true
 				addDrawer(t, c)
 				startLoop(t, c)
 				synctest.Wait()
@@ -529,7 +529,7 @@ func TestPressAfterLostReleaseRelayouts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, _ := loopClient(t, func(f *fakeRex) { f.paneCalls = true })
 		c.w, c.h = 60, 20
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		mustRun(t, c, "set -g window-size manual") // no takes: the other client keeps the window
 		addDrawer(t, c)
 		startLoop(t, c)
@@ -579,7 +579,7 @@ func TestWheelTakeMidDrag(t *testing.T) {
 			w.FocusedBlockID = "b9"
 		})
 		c.w, c.h = 60, 20
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		addDrawer(t, c)
 		startLoop(t, c)
 		synctest.Wait()

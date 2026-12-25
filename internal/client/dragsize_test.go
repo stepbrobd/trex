@@ -50,7 +50,7 @@ func dragLoopClient(t *testing.T, setup ...func(*fakeRex)) (*Client, *fakeRex, *
 			Layout: &rex.Node{BlockID: "b9"}, Blocks: []rex.Block{{BlockID: "b9", Owner: "me"}}})
 		w.FocusedBlockID = "b9"
 	}}, setup...)...)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	addDrawer(t, c)
 	return c, f, l
 }
@@ -125,7 +125,7 @@ func TestFloatDragSizesOnce(t *testing.T) {
 func TestBorderDragSizesOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t, splitIDs)
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		startLoop(t, c)
 		synctest.Wait()
 		ev := func(e uv.Event) {
@@ -253,7 +253,7 @@ func TestSizeHoldUntilRelease(t *testing.T) {
 		t.Run(ending, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				c, f, l := loopClient(t, splitIDs)
-				c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+				c.mouseReporting, c.input.p.Mouse = true, true
 				startLoop(t, c)
 				synctest.Wait()
 				settle(time.Second)
@@ -305,7 +305,7 @@ func TestSizeHoldUntilRelease(t *testing.T) {
 func TestSizeHoldBoundedCalls(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t, splitIDs)
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		startLoop(t, c)
 		synctest.Wait()
 		settle(time.Second)

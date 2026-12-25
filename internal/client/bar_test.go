@@ -34,7 +34,7 @@ type barCase struct {
 // one pane each, after config's lines ran.
 func barClient(t testing.TB, bc *barCase) *Client {
 	t.Helper()
-	c, err := newClient(Options{Mouse: true}) // tmux's default
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -503,7 +503,7 @@ func rvRun(t *testing.T, seed int64, steps int, refuse, holdLM, reconnect bool) 
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t, rvSetup)
 		c.w, c.h = 60, 20
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		addDrawer(t, c)
 		h := &rvHarness{t: t, c: c, f: f, rng: rand.New(rand.NewSource(seed)), refuse: refuse, holdLM: holdLM}
 		startLoop(t, c)
@@ -827,7 +827,7 @@ func r2Run(t *testing.T, seed int64, steps int, refuse, holdLM, reconnect bool) 
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t, rvSetup)
 		c.w, c.h = 60, 20
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		addDrawer(t, c)
 		rh := &rvHarness{t: t, c: c, f: f, rng: rand.New(rand.NewSource(seed)), refuse: refuse, holdLM: holdLM}
 		h := &r2fz{rvHarness: rh, fed: map[*fakeStream]size{}}

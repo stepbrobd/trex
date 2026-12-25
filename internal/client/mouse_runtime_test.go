@@ -187,28 +187,6 @@ func TestMouseSendRetried(t *testing.T) {
 	})
 }
 
-// -mouse=false wins over the config at startup; at runtime set -g mouse
-// on turns it on, and set -gu mouse goes back to the startup value.
-func TestMouseFlagAndUnset(t *testing.T) {
-	home := configHome(t, map[string]string{".tmux.conf": "set -g mouse on\n"})
-	c, _ := configClient(t, Options{Mouse: false, MouseGiven: true}, defaultPaths(home)...)
-	if got := msgTexts(c, true); !slices.Equal(got, []string{"~/.tmux.conf:1: mouse: --mouse=false was given"}) {
-		t.Errorf("skips %q", got)
-	}
-	c.r = &fakeScreen{}
-	if c.mouseReporting || c.opt.Flag("mouse") {
-		t.Fatalf("startup: reporting %v, option %v", c.mouseReporting, c.opt.Flag("mouse"))
-	}
-	mustRun(t, c, "set -g mouse on")
-	if !c.mouseReporting {
-		t.Error("set -g mouse on didn't turn it on")
-	}
-	mustRun(t, c, "set -gu mouse")
-	if c.mouseReporting || c.opt.Flag("mouse") {
-		t.Errorf("-u: reporting %v, option %v", c.mouseReporting, c.opt.Flag("mouse"))
-	}
-}
-
 // The renderer's Leave turns the mouse off if it was ever on in this run.
 func TestRendererSetMouse(t *testing.T) {
 	var b bytes.Buffer
@@ -233,53 +211,6 @@ func TestRendererSetMouse(t *testing.T) {
 	}
 }
 
-// The command line's flags win over config files, at startup and on a
-// reload (source-file): a file's set of the option is a skip; the prompt
-// and a key binding set it as usual.
-func TestFlagsOverConfigReload(t *testing.T) {
-	home := configHome(t, map[string]string{
-		".tmux.conf": "set -g mouse on\nset -g prefix C-a\nset -g set-titles on\n",
-		"r.conf":     "set -g mouse on\nset -g prefix C-s\nset -g set-titles on\n",
-	})
-	c, _ := configClient(t, Options{Mouse: false, MouseGiven: true, Prefix: "C-x", Titles: false, TitleGiven: true}, defaultPaths(home)...)
-	c.r = &fakeScreen{}
-	want := []string{
-		"~/.tmux.conf:1: mouse: --mouse=false was given",
-		"~/.tmux.conf:2: prefix: --prefix was given",
-		"~/.tmux.conf:3: set-titles: --title=false was given",
-	}
-	if got := msgTexts(c, true); !slices.Equal(got, want) {
-		t.Errorf("startup skips %q", got)
-	}
-	check := func(what string, mouse bool, prefix string, titles bool) {
-		t.Helper()
-		if c.mouseReporting != mouse || c.prefixName != prefix || c.titles() != titles {
-			t.Errorf("%s: mouse %v, prefix %s, titles %v; want %v %s %v", what, c.mouseReporting, c.prefixName, c.titles(), mouse, prefix, titles)
-		}
-	}
-	check("startup", false, "C-x", false)
-	t.Chdir(home)
-	c.confMsgs = nil
-	mustRun(t, c, "source r.conf")
-	check("reload", false, "C-x", false)
-	if got := msgTexts(c, true); len(got) != 3 || got[0] != "~/r.conf:1: mouse: --mouse=false was given" {
-		t.Errorf("reload skips %q", got)
-	}
-	mustRun(t, c, "set -g mouse on", "set -g prefix C-a", "set -g set-titles on")
-	check("prompt", true, "C-a", true)
-	mustRun(t, c, "set -g mouse off", "bind M set -g mouse on")
-	press(c, "C-a", "M")
-	check("key", true, "C-a", true)
-
-	// Without the flags, a reload sets them.
-	c2, _ := configClient(t, Options{Mouse: true, Titles: true}, defaultPaths(home)...)
-	c2.r = &fakeScreen{}
-	mustRun(t, c2, "set -g mouse off", "source r.conf")
-	if !c2.mouseReporting || c2.prefixName != "C-s" || !c2.titles() {
-		t.Errorf("no flags: mouse %v prefix %s titles %v", c2.mouseReporting, c2.prefixName, c2.titles())
-	}
-}
-
 // shortWriter takes limit bytes, then fails each write after what fits.
 type shortWriter struct {
 	buf   bytes.Buffer
@@ -299,6 +230,8 @@ func (w *shortWriter) Write(p []byte) (int, error) {
 // in part: Leave turns the mouse off though no on ever went out whole.
 func TestMouseOnShortWrite(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
+	mustRun(t, c, "set -g mouse off")
+	c.oob.seq[outMouse] = nil
 	w := &shortWriter{limit: 5}
 	r := render.New(w)
 	c.r = r

@@ -31,21 +31,6 @@ func testEnv() []string {
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "REX_BLOCK=") })
 }
 
-// A bad --prefix fails before trex dials the server, so "new" creates
-// nothing. The socket doesn't exist: reaching it would fail differently.
-func TestBadPrefixBeforeServer(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "none.sock")
-	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(testEnv(), "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=-S "+sock+" --prefix junk new")
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatalf("succeeded: %s", out)
-	}
-	if got := strings.TrimSpace(string(out)); got != "trex: prefix: unknown key: junk" {
-		t.Errorf("output %q", got)
-	}
-}
-
 // A -f file that doesn't exist ends trex before it dials the server.
 func TestMissingConfigBeforeServer(t *testing.T) {
 	dir := t.TempDir()
@@ -136,41 +121,39 @@ func TestPrintSessions(t *testing.T) {
 }
 
 // Without -f: every one of tmux's files that exists, in tmux's order, each
-// once (unless --tmux-conf=false), then trex's own.
-func TestDefaultConfigFiles(t *testing.T) {
+// once.
+func TestConfigFiles(t *testing.T) {
 	have := map[string]bool{}
 	exists := func(p string) bool { return have[p] }
-	paths := func(home, xdg string, tmuxConf bool) []string {
-		var out []string
-		for _, p := range defaultConfigFiles(home, xdg, tmuxConf, exists) {
-			if p.Required {
-				t.Errorf("%s is required", p.Path)
-			}
-			out = append(out, p.Path)
-		}
-		return out
-	}
-	check := func(what string, got []string, want ...string) {
+	check := func(what string, got []client.ConfigPath, want ...string) {
 		t.Helper()
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: %q, want %q", what, got, want)
+		if !slices.Equal(got, configPaths(want...)) {
+			t.Errorf("%s: %+v, want %q", what, got, want)
 		}
 	}
-	check("none exist", paths("/h", "", true), "/h/.config/trex/trex.conf")
+	check("none exist", configFiles("/h", "", exists))
 	have["/h/.config/tmux/tmux.conf"] = true
-	check("~/.config/tmux", paths("/h", "", true), "/h/.config/tmux/tmux.conf", "/h/.config/trex/trex.conf")
+	check("~/.config/tmux", configFiles("/h", "", exists), "/h/.config/tmux/tmux.conf")
 	have["/x/tmux/tmux.conf"] = true
-	check("XDG then ~/.config", paths("/h", "/x", true), "/x/tmux/tmux.conf", "/h/.config/tmux/tmux.conf", "/x/trex/trex.conf")
+	check("XDG then ~/.config", configFiles("/h", "/x", exists), "/x/tmux/tmux.conf", "/h/.config/tmux/tmux.conf")
 	have["/h/.tmux.conf"] = true
-	check("all three", paths("/h", "/x", true), "/h/.tmux.conf", "/x/tmux/tmux.conf", "/h/.config/tmux/tmux.conf", "/x/trex/trex.conf")
-	check("XDG is ~/.config: once", paths("/h", "/h/.config/", true), "/h/.tmux.conf", "/h/.config/tmux/tmux.conf", "/h/.config/trex/trex.conf")
-	check("--tmux-conf=false", paths("/h", "/x", false), "/x/trex/trex.conf")
+	check("all three", configFiles("/h", "/x", exists), "/h/.tmux.conf", "/x/tmux/tmux.conf", "/h/.config/tmux/tmux.conf")
+	check("XDG is ~/.config: once", configFiles("/h", "/h/.config/", exists), "/h/.tmux.conf", "/h/.config/tmux/tmux.conf")
+}
+
+// configPaths is what configFiles returns for paths.
+func configPaths(paths ...string) []client.ConfigPath {
+	var out []client.ConfigPath
+	for _, p := range paths {
+		out = append(out, client.ConfigPath{Path: p})
+	}
+	return out
 }
 
 // A tmux config reached by two of tmux's paths, through a symbolic link,
 // is read once: ~/.tmux.conf linked to ~/.config/tmux/tmux.conf, or
 // ~/.config a link to $XDG_CONFIG_HOME.
-func TestTmuxConfigFilesLinks(t *testing.T) {
+func TestConfigFilesLinks(t *testing.T) {
 	home := t.TempDir()
 	cfg := filepath.Join(home, ".config", "tmux")
 	if err := os.MkdirAll(cfg, 0o755); err != nil {
@@ -183,8 +166,8 @@ func TestTmuxConfigFilesLinks(t *testing.T) {
 	if err := os.Symlink(conf, filepath.Join(home, ".tmux.conf")); err != nil {
 		t.Fatal(err)
 	}
-	if got := tmuxConfigFiles(home, "", exists); !slices.Equal(got, []string{filepath.Join(home, ".tmux.conf")}) {
-		t.Errorf("~/.tmux.conf a link: %q", got)
+	if got := configFiles(home, "", exists); !slices.Equal(got, configPaths(filepath.Join(home, ".tmux.conf"))) {
+		t.Errorf("~/.tmux.conf a link: %+v", got)
 	}
 
 	home2 := t.TempDir()
@@ -198,14 +181,14 @@ func TestTmuxConfigFilesLinks(t *testing.T) {
 	if err := os.Symlink(xdg, filepath.Join(home2, ".config")); err != nil {
 		t.Fatal(err)
 	}
-	if got := tmuxConfigFiles(home2, xdg, exists); !slices.Equal(got, []string{filepath.Join(xdg, "tmux", "tmux.conf")}) {
-		t.Errorf("~/.config a link to XDG_CONFIG_HOME: %q", got)
+	if got := configFiles(home2, xdg, exists); !slices.Equal(got, configPaths(filepath.Join(xdg, "tmux", "tmux.conf"))) {
+		t.Errorf("~/.config a link to XDG_CONFIG_HOME: %+v", got)
 	}
 	// Two different files are both read.
 	if err := os.WriteFile(filepath.Join(home2, ".tmux.conf"), []byte("set -g @c 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := tmuxConfigFiles(home2, xdg, exists); len(got) != 2 {
-		t.Errorf("two files: %q", got)
+	if got := configFiles(home2, xdg, exists); len(got) != 2 {
+		t.Errorf("two files: %+v", got)
 	}
 }

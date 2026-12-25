@@ -391,7 +391,7 @@ func threeWindows(f *fakeRex) {
 func lastClient(t *testing.T) (*Client, *fakeRex, *fakeLink) {
 	t.Helper()
 	c, f, l := loopClient(t, paneCalls, threeWindows)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	startLoop(t, c)
 	settle(time.Second)
 	l.sent()

@@ -80,7 +80,7 @@ func modePane(t *testing.T, block, setup string) *pane.Pane {
 func mouseClient(t *testing.T) (*Client, *fakeLink) {
 	t.Helper()
 	c, rec := testClient(t, "ctrl+b")
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	addDrawer(t, c)
 	for _, b := range []string{"b0", "b1", "b2"} {
 		c.panes[b] = &paneState{p: modePane(t, b, modeButton)}
@@ -747,7 +747,7 @@ func TestClickDismissesMessage(t *testing.T) {
 // select-pane sends nothing while the click's focus call is in flight.
 func TestClickInCopyMode(t *testing.T) {
 	c, rec := copyClient(t)
-	c.opts.Mouse, c.mouseReporting = true, true
+	c.mouseReporting = true
 	if err := run(t, c, "copy-mode"); err != nil {
 		t.Fatal(err)
 	}
@@ -804,6 +804,7 @@ func TestClickAfterPrefix(t *testing.T) {
 // Without Options.Mouse the mouse does nothing.
 func TestMouseOff(t *testing.T) {
 	c, rec := testClient(t, "ctrl+b")
+	mustRun(t, c, "set -g mouse off")
 	c.panes["b2"] = &paneState{p: modePane(t, "b2", modeButton)}
 	click(c, 25, 3, left, 0)
 	c.handleInput(uv.MouseWheelEvent{X: 25, Y: 2, Button: uv.MouseWheelUp})
@@ -857,7 +858,7 @@ func TestWouldReportPosition(t *testing.T) {
 		{"\x1b[?1000h\x1b[?1006h", "yy"},
 	} {
 		c, rec := testClient(t, "ctrl+b")
-		c.opts.Mouse, c.mouseReporting = true, true
+		c.mouseReporting = true
 		addDrawer(t, c)
 		c.w, c.h = 250, 10
 		c.view.Windows[0].TiledZoomedBlockID = "b0"
@@ -924,7 +925,7 @@ func TestQueuedOutputBeforeFreshness(t *testing.T) {
 func TestClickTakesPanes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
-		c.opts.Mouse, c.mouseReporting = true, true
+		c.mouseReporting = true
 		addDrawer(t, c)
 		startLoop(t, c)
 		synctest.Wait()
@@ -1345,7 +1346,7 @@ func TestMouseAcrossReconnect(t *testing.T) {
 			if !resumed {
 				f.setPlan(dialStep{}, dialStep{forget: true})
 			}
-			c.opts.Mouse, c.mouseReporting = true, true
+			c.mouseReporting = true
 			addDrawer(t, c)
 			startLoop(t, c)
 			synctest.Wait()
@@ -1401,7 +1402,7 @@ func TestMouseAcrossReconnect(t *testing.T) {
 	// A quiet pane is fresh again after mouseSettle.
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
-		c.opts.Mouse, c.mouseReporting = true, true
+		c.mouseReporting = true
 		addDrawer(t, c)
 		startLoop(t, c)
 		synctest.Wait()
@@ -1425,7 +1426,7 @@ func TestMouseAcrossReconnect(t *testing.T) {
 func TestExitReleasesGesture(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
-		c.opts.Mouse, c.mouseReporting = true, true
+		c.mouseReporting = true
 		addDrawer(t, c)
 		stop, _ := startLoop(t, c)
 		synctest.Wait()

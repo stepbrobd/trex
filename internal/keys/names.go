@@ -32,7 +32,7 @@ var tmuxNames = map[rune]string{
 }
 
 // byName maps lowercased names to keys for Parse: tmux's names and
-// aliases, and uv's names (the legacy -prefix spelling).
+// aliases, and uv's names.
 var byName = map[string]rune{
 	"pageup": uv.KeyPgUp, "pgup": uv.KeyPgUp, "pagedown": uv.KeyPgDown, "pgdn": uv.KeyPgDown, "pgdown": uv.KeyPgDown,
 	"insert": uv.KeyInsert, "delete": uv.KeyDelete, "esc": uv.KeyEscape, "backspace": uv.KeyBackspace,
@@ -165,7 +165,7 @@ var legacyMods = map[string]uv.KeyMod{
 
 // Parse reads a key in tmux's spelling (C-b, M-Left, S-Up, ^b or ^B, PPage;
 // modifiers and key names are case-insensitive, single characters are
-// not) or uv's (ctrl+b, alt+left, pgup), which -prefix used before. A lone
+// not) or uv's (ctrl+b, alt+left, pgup). A lone
 // "+" is the plus key. With a modifier, an uppercase letter means shift:
 // M-A is M-S-a.
 func Parse(s string) (uv.Key, error) {

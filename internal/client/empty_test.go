@@ -172,7 +172,7 @@ func TestSessionEmptiedOnce(t *testing.T) {
 // ready for startLoop.
 func secondClient(t *testing.T, f *fakeRex) (*Client, *fakeLink) {
 	t.Helper()
-	c2, err := newClient(Options{Prefix: "ctrl+b"})
+	c2, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

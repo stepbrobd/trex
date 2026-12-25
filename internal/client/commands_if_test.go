@@ -291,7 +291,7 @@ func TestSelectPaneFocusDedupe(t *testing.T) {
 func TestFocusDedupeInvalidated(t *testing.T) {
 	for _, other := range []string{"select-pane -R", "select-pane -t :.+", "test-next-window", "select-pane -t =", "split-window"} {
 		c, rec := testClient(t, "ctrl+b")
-		c.opts.Mouse, c.mouseReporting = true, true
+		c.mouseReporting = true
 		sel := func(line string) {
 			t.Helper()
 			x := c.newCtx(SrcKey, withPane("b2"))

@@ -56,7 +56,7 @@ func floatView(t *testing.T) *rex.View {
 // The initial applyView's calls are cleared.
 func floatClient(t *testing.T, w, h int, edit func(v *rex.View), setup string) (*Client, *fakeLink) {
 	t.Helper()
-	c, err := newClient(Options{Prefix: "ctrl+b"})
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestFloatBoxStyle(t *testing.T) {
 // Floating panes get mirrors, claims and sizes as tiled panes do: the
 // size of the pane inside the box.
 func TestFloatMirrorsClaimsSizes(t *testing.T) {
-	c, err := newClient(Options{Prefix: "ctrl+b"})
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestFloatHit(t *testing.T) {
 // a floating pane's layer if it isn't in front.
 func TestFloatClick(t *testing.T) {
 	c, rec := floatClient(t, 40, 14, func(v *rex.View) { v.Windows[0].FocusedBlockID = blkL }, modeButton)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	b := c.lay.Floats[1]
 	x, y := b.Inner.X+3, b.Inner.Y+1

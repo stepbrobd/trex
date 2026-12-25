@@ -447,7 +447,7 @@ func TestAutoNameEventDropped(t *testing.T) {
 func TestAutoNameHostile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, _ := autoClient(t, map[string]string{"bA": "zsh", "bC": "zsh"})
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
 		name := "\x1b]2;pwned\a\u202e\u200bev\U000E0041\U000E0042il\u009b" + strings.Repeat("x", 300)
 		c.handleEvent(procEvent("bA", 2, name))
 		mustDraw(t, c)
@@ -490,7 +490,7 @@ func TestAutoNameHostile(t *testing.T) {
 func TestAutoNameStorm(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, _ := loopClient(t, autoNamed, func(f *fakeRex) { f.layout.ActiveWindowID = winB })
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
 		f.setProc("b1", "zsh")
 		startLoop(t, c)
 		settle(time.Second)

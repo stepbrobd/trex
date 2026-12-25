@@ -21,7 +21,7 @@ import (
 func titleClient(t *testing.T, b0, b2 string) *Client {
 	t.Helper()
 	c, _ := testClient(t, "ctrl+b")
-	c.opts.Titles = true
+	setOpt(c, "set-titles", "on")
 	addDrawer(t, c)
 	for block, title := range map[string]string{"b0": b0, "b2": b2} {
 		c.panes[block] = &paneState{p: sizedPane(t, block, 20, 9)}
@@ -176,7 +176,7 @@ func TestTitleCoalesces(t *testing.T) {
 func TestTitlePacing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, _ := loopClient(t)
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
 		startLoop(t, c)
 		settle(time.Second)
 		start := time.Now()
@@ -244,7 +244,7 @@ func TestTitleQueuedThenReplaced(t *testing.T) {
 func TestTitleSendError(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, _ := loopClient(t)
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
 		scr := c.r.(*fakeScreen)
 		scr.sendErr = errors.New("odd failure")
 		invalidated := scr.invalidated
@@ -331,7 +331,8 @@ func TestTitleSendError(t *testing.T) {
 func TestOutboxEarliestArms(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t)
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
+		setOpt(c, "set-clipboard", "on")
 		scr := c.r.(*fakeScreen)
 		scr.sendErr = errors.New("odd failure")
 		l.emit(clipEvent(map[string]any{"text": "one"}))
@@ -448,7 +449,7 @@ func TestAttachTitleOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		for _, titles := range []bool{true, false} {
 			e := newAttachEnv(t)
-			e.opts.Titles = titles
+			e.opts.Config = configOf(t, "set -g set-titles "+onOff(titles))
 			done := e.start()
 			settle(time.Second)
 			if !e.sigs.send(syscall.SIGTERM) {
@@ -485,7 +486,7 @@ func TestAttachTitleOrder(t *testing.T) {
 func TestAttachTitlePanic(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newAttachEnv(t)
-		e.opts.Titles = true
+		e.opts.Config = configOf(t, "set -g set-titles on")
 		e.term.drawPanic = true
 		done := e.start()
 		if err := wait(t, done); err == nil || !strings.HasPrefix(err.Error(), "panic") {
@@ -513,7 +514,7 @@ func TestAttachTitlePanic(t *testing.T) {
 func TestTitleLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
-		c.opts.Titles = true
+		setOpt(c, "set-titles", "on")
 		f.setPlan(dialStep{})
 		stop, _ := startLoop(t, c)
 		settle(time.Second)

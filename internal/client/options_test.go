@@ -299,7 +299,7 @@ func TestDisplayTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _ := testClient(t, "")
 		mustRun(t, c, "display first")
-		if d := time.Until(c.msgUntil); d != messageTime {
+		if d := time.Until(c.msgUntil); d != 750*time.Millisecond {
 			t.Errorf("default: shown for %v", d)
 		}
 		mustRun(t, c, "set -g display-time 500", "display second")
@@ -344,75 +344,16 @@ func TestWordSeparators(t *testing.T) {
 	}
 }
 
-// The send-prefix rule (options.go): set -g prefix moves no binding, as
-// in tmux; -prefix binds its key to send-prefix, and that binding follows
-// later prefix changes until the user rebinds the key.
+// set -g prefix moves no binding, as in tmux.
 func TestSendPrefixRule(t *testing.T) {
-	sendsOnTwice := func(t *testing.T, c *Client, rec *fakeLink, k string) {
-		t.Helper()
-		rec.calls = nil
-		press(c, k, k)
-		checkCalls(t, k+" twice", rec.calls, call{"client.key", keyJSON(t, k)})
-		rec.calls = nil
-	}
-	// No flag: set -g prefix leaves C-b's send-prefix and binds nothing.
-	c, rec := testClient(t, "")
+	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g prefix C-a")
-	if b := c.binding("prefix", "C-b"); b == nil || !isSendPrefix(b) || c.binding("prefix", "C-a") != nil {
-		t.Errorf("no flag: C-b %+v, C-a %+v", b, c.binding("prefix", "C-a"))
+	if b := c.binding("prefix", "C-b"); b == nil || c.binding("prefix", "C-a") != nil {
+		t.Errorf("C-b %+v, C-a %+v", b, c.binding("prefix", "C-a"))
 	}
 	press(c, "C-a", "C-a") // the prefix again: still pending (tmux)
 	if c.table != "prefix" {
 		t.Errorf("C-a C-a with C-a unbound: table %q", c.table)
-	}
-
-	// -prefix c sets c's new-window aside; set -g prefix C-b moves the
-	// send-prefix back to C-b and gives c its new-window again.
-	c, rec = testClient(t, "c")
-	if b := c.binding("prefix", "c"); b == nil || !isSendPrefix(b) || c.binding("prefix", "C-b") != nil {
-		t.Fatalf("-prefix c: c %+v, C-b %+v", b, c.binding("prefix", "C-b"))
-	}
-	sendsOnTwice(t, c, rec, "c")
-	mustRun(t, c, "set -g prefix C-b")
-	if b := c.binding("prefix", "c"); b == nil || b.Cmds.String() != "new-window" || b.Note != "Create a new window" {
-		t.Errorf("c after set prefix C-b: %+v", b)
-	}
-	sendsOnTwice(t, c, rec, "C-b")
-	press(c, "C-b", "c")
-	checkCalls(t, "C-b c", rec.calls, newCall)
-	// It keeps following: to C-s, leaving C-b unbound.
-	mustRun(t, c, "set -g prefix C-s")
-	sendsOnTwice(t, c, rec, "C-s")
-	if c.binding("prefix", "C-b") != nil {
-		t.Error("C-b still bound")
-	}
-	// None removes it.
-	mustRun(t, c, "set -g prefix None")
-	if c.binding("prefix", "C-s") != nil {
-		t.Error("C-s still bound after prefix None")
-	}
-
-	// Once the user rebinds the key, it is theirs: nothing follows.
-	c, rec = testClient(t, "C-a")
-	mustRun(t, c, "bind C-a test-next-window", "set -g prefix C-s")
-	if b := c.binding("prefix", "C-a"); b == nil || b.Cmds.String() != "test-next-window" || c.binding("prefix", "C-s") != nil {
-		t.Errorf("user's C-a %+v, C-s %+v", b, c.binding("prefix", "C-s"))
-	}
-	// A user's binding on the flag's key is never replaced: -prefix d
-	// over a user's d isn't possible at startup, but a later move onto a
-	// key the user bound keeps theirs.
-	c, rec = testClient(t, "C-a")
-	mustRun(t, c, "bind C-s test-next-window", "set -g prefix C-s")
-	if b := c.binding("prefix", "C-s"); b.Cmds.String() != "test-next-window" {
-		t.Errorf("C-s replaced: %+v", b)
-	}
-
-	// -prefix None: no prefix, and C-b goes to the pane.
-	c, rec = testClient(t, "None")
-	press(c, "C-b")
-	checkCalls(t, "-prefix None, C-b", rec.calls, call{"client.key", keyJSON(t, "C-b")})
-	if _, err := newClient(Options{Prefix: "ctrl+nope"}); err == nil || err.Error() != "prefix: unknown key: ctrl+nope" {
-		t.Errorf("bad -prefix: %v", err)
 	}
 }
 
@@ -458,7 +399,7 @@ func TestSetClipboardOption(t *testing.T) {
 }
 
 // set-titles off stops titles being queued; the title pushed before is
-// still popped at exit; -title=false wins over set-titles on.
+// still popped at exit.
 func TestSetTitles(t *testing.T) {
 	c := titleClient(t, "vim", "")
 	mustDraw(t, c)
@@ -476,10 +417,5 @@ func TestSetTitles(t *testing.T) {
 	c.finish(errDetached)
 	if got := sent(c); len(got) != 2 || got[1] != render.TitlePop {
 		t.Errorf("at exit: sent %q", got)
-	}
-	c2, _ := testClient(t, "")
-	mustRun(t, c2, "set -g set-titles on")
-	if c2.titles() {
-		t.Error("-title=false lost to set-titles on")
 	}
 }

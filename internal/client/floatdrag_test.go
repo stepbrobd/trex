@@ -39,7 +39,7 @@ func layerBoxes(t *testing.T, calls []call) (boxes []layout.Rect, layers []strin
 func mouseFloatClient(t *testing.T, edit func(v *rex.View)) (*Client, *fakeLink) {
 	t.Helper()
 	c, rec := floatClient(t, 40, 14, edit, "")
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	redraw(t, c)
 	return c, rec
 }

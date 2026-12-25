@@ -27,6 +27,7 @@ import (
 	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/layout"
 	"github.com/RESPRiT/trex/internal/lineedit"
+	"github.com/RESPRiT/trex/internal/options"
 	"github.com/RESPRiT/trex/internal/pane"
 	"github.com/RESPRiT/trex/internal/render"
 	"github.com/RESPRiT/trex/internal/rex"
@@ -34,27 +35,13 @@ import (
 
 // Options configure an attached client.
 type Options struct {
-	// Prefix is -prefix: if set, it is applied after the default
-	// bindings as set -g prefix, bound to send-prefix (applyPrefixFlag).
-	// Empty leaves the prefix option's, tmux's C-b.
-	Prefix    string
 	Truecolor bool
-	// Mouse turns on the outer terminal's mouse reporting at attach, like
-	// tmux's mouse option (mouse.go); set -g mouse turns it on or off
-	// later (setMouse). Without it, trex reads no mouse.
-	Mouse bool
 	// SignalStatus is the exit status for a stop signal, for when trex
 	// can't end in time after one and exits by itself (stopDeadline).
 	// If nil, that exit status is 1.
 	SignalStatus func(os.Signal) int
-	// Titles sets the outer terminal's title to the session, window and
-	// pane, like tmux's set-titles on (see queueTitle).
-	Titles bool
-	// MouseGiven and TitleGiven say -mouse and -title were given: they
-	// then win over the config's mouse and set-titles.
-	MouseGiven, TitleGiven bool
 	// Config is the config files cmd/trex read (LoadConfig), run before
-	// the first frame, over the default tables and before the flags.
+	// the first frame, over the default tables.
 	Config *Config
 	// tty is the outer terminal's path (ttyPath), set by attach before
 	// the config runs: formats' client_tty.
@@ -413,7 +400,7 @@ var (
 
 // newClient returns a client with no session, connection, or terminal.
 func newClient(opts Options) (*Client, error) {
-	tables, err := defaultTables("C-b")
+	tables, err := defaultTables()
 	if err != nil {
 		return nil, err
 	}
@@ -433,12 +420,11 @@ func newClient(opts Options) (*Client, error) {
 		messageOpt: styleOpt{name: "message-style"},
 		modeOpt:    styleOpt{name: "mode-style"},
 	}
-	// -prefix (Options.Prefix), -mouse and -title, over the defaults.
-	if err := c.initOptions(); err != nil {
-		return nil, err
-	}
-	c.mouseReporting = c.opts.Mouse // as the config and -mouse left it
-	c.input.p.Mouse = c.opts.Mouse
+	c.opt = options.New()
+	c.loadPrefixes()
+	c.runStartupConfig(opts.Config)
+	c.mouseReporting = c.opt.Flag("mouse")
+	c.input.p.Mouse = c.mouseReporting
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.setLink(nil, "")
 	return c, nil
@@ -1207,11 +1193,6 @@ var quietMethods = map[string]bool{
 	"session.own_block":                true,
 }
 
-// messageTime is how long a message shows unless a key clears it first,
-// by default: the display-time option (displayTime) sets it. tmux's
-// display-time defaults to 750 ms; trex keeps its messages longer.
-const messageTime = 3 * time.Second
-
 // messageForever is how long a message shows with display-time 0: until
 // a key clears it.
 const messageForever = 100 * 365 * 24 * time.Hour
@@ -1220,9 +1201,8 @@ const messageForever = 100 * 365 * 24 * time.Hour
 // more than any status row shows, and a bound on the work of drawing it.
 const maxMessage = 512
 
-// flash shows msg in the status line for display-time (messageTime by
-// default), or until a key is pressed, and logs it, since a message too
-// long for the row is cut.
+// flash shows msg in the status line for display-time, or until a key is
+// pressed, and logs it, since a message too long for the row is cut.
 func (c *Client) flash(msg string) { c.flashFor(msg, c.displayTime()) }
 
 // joinConfigFlash puts a config load's summary waiting (flashConfig) before

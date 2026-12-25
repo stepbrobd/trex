@@ -94,6 +94,7 @@ func TestAfter(t *testing.T) {
 func TestFlash(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _ := testClient(t, "ctrl+b")
+		setOpt(c, "display-time", "3000")
 		c.flash("hello")
 		if m := c.statusModel(); m.Message != "hello" || !c.dirty {
 			t.Fatalf("message %q, dirty %v", m.Message, c.dirty)

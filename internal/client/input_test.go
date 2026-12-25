@@ -500,11 +500,13 @@ func TestClientMatchesParser(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			c, rec := testClient(t, "ctrl+b")
 			ref, refRec := testClient(t, "ctrl+b")
+			for _, cl := range []*Client{c, ref} {
+				cl.mouseReporting, cl.input.p.Mouse = mouse, mouse
+			}
 			if mouse {
 				// The mouse on, and programs that take all of it, so
 				// what the clients make of mouse reports shows in calls.
 				for _, cl := range []*Client{c, ref} {
-					cl.opts.Mouse, cl.mouseReporting, cl.input.p.Mouse = true, true, true
 					for _, b := range []string{"b0", "b1", "b2"} {
 						ps := &paneState{p: modePane(t, b, modeAny)}
 						cl.panes[b] = ps

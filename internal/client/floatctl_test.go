@@ -31,7 +31,7 @@ func ctlClient(t *testing.T, outer int, title, status, setup string, edit func(v
 			edit(v)
 		}
 	}, setup)
-	c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+	c.mouseReporting, c.input.p.Mouse = true, true
 	if status != "" {
 		if err := runCmd(c, SrcPrompt, "set -g pane-border-status "+status); err != nil {
 			t.Fatal(err)
@@ -403,7 +403,7 @@ func TestBoxStatusCovered(t *testing.T) {
 			}
 			w.FocusedBlockID = blkL
 		}, "")
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		if err := runCmd(c, SrcPrompt, "set -g pane-border-status "+status); err != nil {
 			t.Fatal(err)
 		}
@@ -469,7 +469,7 @@ func TestBoxControlTileOnePane(t *testing.T) {
 			w.FocusedBlockID = "b0"
 		})
 		c.w, c.h = 60, 20
-		c.opts.Mouse, c.mouseReporting, c.input.p.Mouse = true, true, true
+		c.mouseReporting, c.input.p.Mouse = true, true
 		addDrawer(t, c)
 		startLoop(t, c)
 		synctest.Wait()

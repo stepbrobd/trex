@@ -35,6 +35,16 @@ func configHome(t *testing.T, files map[string]string) string {
 	return home
 }
 
+// configOf is a config of one file holding src.
+func configOf(t *testing.T, src string) *Config {
+	t.Helper()
+	cfg, err := LoadConfig([]ConfigPath{{Path: filepath.Join(configHome(t, map[string]string{".tmux.conf": src}), ".tmux.conf")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
 // configClient is testClient with config files read at startup, as
 // cmd/trex reads them (LoadConfig) and newClient runs them.
 func configClient(t *testing.T, opts Options, paths ...ConfigPath) (*Client, *fakeLink) {
@@ -123,7 +133,7 @@ bind x nosuchcommand
 // set, what is an error and what is skipped, and the reload binding.
 func TestSampleConfig(t *testing.T) {
 	home := configHome(t, map[string]string{".tmux.conf": sampleConfig})
-	c, rec := configClient(t, Options{Titles: true}, defaultPaths(home)...)
+	c, rec := configClient(t, Options{}, defaultPaths(home)...)
 	for _, tc := range []struct{ table, key, cmds string }{
 		{"prefix", "C-a", "send-prefix"},
 		{"prefix", "|", "split-window -h -c '#{pane_current_path}'"},
@@ -144,8 +154,8 @@ func TestSampleConfig(t *testing.T) {
 			t.Errorf("%s still bound", k)
 		}
 	}
-	if c.prefixName != "C-a" || !c.opts.Mouse || c.opt.String("@plugin") != "tmux-plugins/tmux-sensible" || c.opt.Number("base-index") != 1 {
-		t.Errorf("prefix %q, mouse %v, @plugin %q, base-index %d", c.prefixName, c.opts.Mouse, c.opt.String("@plugin"), c.opt.Number("base-index"))
+	if c.prefixName != "C-a" || !c.mouseReporting || c.opt.String("@plugin") != "tmux-plugins/tmux-sensible" || c.opt.Number("base-index") != 1 {
+		t.Errorf("prefix %q, mouse %v, @plugin %q, base-index %d", c.prefixName, c.mouseReporting, c.opt.String("@plugin"), c.opt.Number("base-index"))
 	}
 	wantErrs := []string{
 		"~/.tmux.conf:44: invalid option: nosuchoption",
@@ -457,24 +467,6 @@ func TestConfigCRLFAndBOM(t *testing.T) {
 	}
 }
 
-// The flags are applied over the config: -prefix, -mouse, -title win;
-// without them the config decides, and -u goes back to the flag's value.
-func TestConfigThenFlags(t *testing.T) {
-	home := configHome(t, map[string]string{".tmux.conf": "set -g prefix C-s\nset -g mouse off\nset -g set-titles off\n"})
-	c, _ := configClient(t, Options{Mouse: true, Titles: true}, defaultPaths(home)...)
-	if c.prefixName != "C-s" || c.opts.Mouse || c.titles() {
-		t.Errorf("config alone: prefix %q mouse %v titles %v", c.prefixName, c.opts.Mouse, c.titles())
-	}
-	c, _ = configClient(t, Options{Prefix: "C-a", Mouse: true, MouseGiven: true, Titles: true, TitleGiven: true}, defaultPaths(home)...)
-	if c.prefixName != "C-a" || !c.opts.Mouse || !c.titles() {
-		t.Errorf("flags: prefix %q mouse %v titles %v", c.prefixName, c.opts.Mouse, c.titles())
-	}
-	mustRun(t, c, "set -g prefix C-x", "set -gu prefix")
-	if c.prefixName != "C-a" {
-		t.Errorf("-u: %q", c.prefixName)
-	}
-}
-
 // Assignments set trex's variables, which the config and the prompt
 // expand; single quotes never do; an empty value is a value.
 func TestConfigVariables(t *testing.T) {
@@ -645,11 +637,11 @@ func TestShowOptions(t *testing.T) {
 			t.Errorf("show: no %s %s in %+v", key, text, h.raw)
 		}
 	}
-	if hasLine(h, "user-keys[3]", "k") || hasLine(h, "display-time", "3000") {
+	if hasLine(h, "user-keys[3]", "k") || hasLine(h, "display-time", "750") {
 		t.Error("show without -g lists another scope's or unset options")
 	}
 	mustRun(t, c, "show -g")
-	if h := openedHelp(t, c); !hasLine(h, "display-time", "3000") || !hasLine(h, "@plain", "abc") {
+	if h := openedHelp(t, c); !hasLine(h, "display-time", "750") || !hasLine(h, "@plain", "abc") {
 		t.Error("show -g")
 	}
 	mustRun(t, c, "show -s")

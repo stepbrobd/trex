@@ -68,27 +68,13 @@ func TestCommandPromptAnswered(t *testing.T) {
 	checkCalls(t, "select-pane -L", rec.calls, call{"session.focus_direction", `{"direction":"left","session_id":"sess","wrap":true}`})
 }
 
-// Values trex set at startup aren't the user's: -o works on them.
+// set -o sets an option at its default, and refuses one already set.
 func TestOnlyIfUnsetFresh(t *testing.T) {
-	for _, flag := range []string{"", "C-a"} {
-		c, _ := testClient(t, flag)
-		mustRun(t, c, "set -o mouse on", "set -o prefix C-s")
-		if err := runCmd(c, SrcPrompt, "set -o mouse off"); err == nil || err.Error() != "already set: mouse" {
-			t.Errorf("-prefix %q: -o after set: %v", flag, err)
-		}
+	c, _ := testClient(t, "")
+	mustRun(t, c, "set -o mouse on", "set -o prefix C-s")
+	if err := runCmd(c, SrcPrompt, "set -o mouse off"); err == nil || err.Error() != "already set: mouse" {
+		t.Errorf("-o after set: %v", err)
 	}
-}
-
-// A note or repeat flag alone on the key -prefix bound keeps it trex's:
-// it still follows the prefix.
-func TestSendPrefixNoteKeepsIt(t *testing.T) {
-	c, rec := testClient(t, "d")
-	mustRun(t, c, "bind -N note d", "bind -r d", "set -g prefix C-x")
-	if b := c.binding("prefix", "d"); b == nil || b.Cmds.String() != "detach-client" {
-		t.Errorf("d: %+v", b)
-	}
-	press(c, "C-x", "C-x")
-	checkCalls(t, "C-x C-x", rec.calls, call{"client.key", keyJSON(t, "C-x")})
 }
 
 // display-message looks a pane up only for text with a #.
@@ -179,10 +165,6 @@ func TestPrefixWarning(t *testing.T) {
 			t.Errorf("%s: message %q, want %q", line, c.message, want)
 		}
 	}
-	c, _ := testClient(t, "C-S-b")
-	if !strings.Contains(c.message, "prefix C-S-b: only terminals") {
-		t.Errorf("-prefix C-S-b: %q", c.message)
-	}
 }
 
 // set-option is refused at the bind when it can only fail.
@@ -246,17 +228,17 @@ func TestBindSemicolonWords(t *testing.T) {
 	}
 }
 
-// set -u goes back to a flag's startup value; Check refuses no value
+// set -u goes back to the default; Check refuses no value
 // for an option that doesn't toggle, and an empty name.
-func TestUnsetToStartup(t *testing.T) {
-	c, _ := testClient(t, "C-a")
+func TestUnsetToDefault(t *testing.T) {
+	c, _ := testClient(t, "")
 	mustRun(t, c, "set -g prefix C-s", "set -gu prefix")
-	if c.prefixName != "C-a" {
+	if c.prefixName != "C-b" {
 		t.Errorf("prefix after -u: %q", c.prefixName)
 	}
-	mustRun(t, c, "set -g mouse on", "set -gu mouse")
-	if c.opt.Flag("mouse") {
-		t.Error("mouse after -u isn't -mouse's off")
+	mustRun(t, c, "set -g mouse off", "set -gu mouse")
+	if !c.opt.Flag("mouse") {
+		t.Error("mouse still off after -u")
 	}
 	for line, want := range map[string]string{
 		"bind x set -g prefix": "empty value",

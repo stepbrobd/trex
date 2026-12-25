@@ -13,7 +13,6 @@ import (
 
 	"github.com/RESPRiT/trex/internal/client"
 	"github.com/RESPRiT/trex/internal/hosts"
-	"github.com/RESPRiT/trex/internal/options"
 	"github.com/RESPRiT/trex/internal/rex"
 )
 
@@ -24,10 +23,9 @@ import (
 
 // app is the flags every command shares.
 type app struct {
-	server, prefix                    string
-	files                             []string
-	truecolor, mouse, title, tmuxConf bool
-	given                             func(flag string) bool
+	server string
+	files  []string
+	given  func(flag string) bool
 }
 
 func newRoot() *cobra.Command {
@@ -55,18 +53,12 @@ For windows, panes and scripts from a shell, use rex.`,
 	cobra.EnablePrefixMatching = true
 	root.SetVersionTemplate("trex {{.Version}}\n")
 	root.Flags().BoolP("version", "V", false, "print trex's version")
-	root.Flags().StringArrayVarP(&a.files, "file", "f", nil, "read this config `file` instead of the default ones (repeatable)")
+	root.Flags().StringArrayVarP(&a.files, "file", "f", nil, "read this config `file` instead of tmux's own (repeatable)")
 	f := root.PersistentFlags()
 	f.StringVarP(&a.server, "server", "S", defaultServer(), "Rex `server`: a host's label (see rex hosts), a unix socket, ssh://[USER@]HOST[:PORT][/SOCKET], http[s]://HOST[:PORT], HOST:PORT or HOST")
-	f.StringVar(&a.prefix, "prefix", "C-b", "prefix `key`, as set -g prefix (None for none)")
-	f.BoolVar(&a.truecolor, "truecolor", detectTruecolor(), "use 24-bit color")
-	f.BoolVar(&a.mouse, "mouse", true, "use the mouse, like tmux's mouse option")
-	f.BoolVar(&a.title, "title", true, "set the terminal's title, like tmux's set-titles")
-	f.BoolVar(&a.tmuxConf, "tmux-conf", true, "read tmux's config files before trex's")
 	a.given = f.Changed
 	root.AddCommand(a.attachCmd(), a.newCmd(), a.lsCmd(), a.hasCmd(), a.killCmd(), a.renameCmd())
 	root.RegisterFlagCompletionFunc("server", completeHosts)
-	root.RegisterFlagCompletionFunc("prefix", cobra.NoFileCompletions)
 	return root
 }
 
@@ -213,24 +205,17 @@ func (a *app) find(ctx context.Context, target string) (hosts.Server, string, er
 }
 
 // enter connects for a command that takes over the terminal. What can
-// refuse it without the server does so first (a bad prefix, a config file
-// that isn't there), and then a pane of that server, so that nothing is
+// refuse it without the server does so first (a config file that isn't
+// there), and then a pane of that server, so that nothing is
 // created in vain.
 func (a *app) enter(ctx context.Context, target string) (*rex.Conn, string, client.Options, error) {
-	opts := client.Options{Truecolor: a.truecolor, Mouse: a.mouse, Titles: a.title, MouseGiven: a.given("mouse"), TitleGiven: a.given("title")}
-	// The prefix given, even as its default, is applied as set -g prefix.
-	if a.given("prefix") {
-		if _, ok := options.KeyName(a.prefix); !ok {
-			return nil, "", opts, fmt.Errorf("prefix: unknown key: %s", a.prefix)
-		}
-		opts.Prefix = a.prefix
-	}
+	opts := client.Options{Truecolor: detectTruecolor()}
 	server, session, err := a.find(ctx, target)
 	if err != nil {
 		return nil, "", opts, err
 	}
 	client.SetServerHost(server.Name) // before the config, whose %if may read it
-	paths := defaultConfigFiles(os.Getenv("HOME"), os.Getenv("XDG_CONFIG_HOME"), a.tmuxConf, exists)
+	paths := configFiles(os.Getenv("HOME"), os.Getenv("XDG_CONFIG_HOME"), exists)
 	if len(a.files) > 0 {
 		paths = nil
 		for _, f := range a.files {

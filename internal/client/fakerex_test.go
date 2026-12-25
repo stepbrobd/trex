@@ -2190,7 +2190,7 @@ func (s *fakeStream) isClosed() bool {
 // with startLoop, which opens its streams.
 func loopClient(t *testing.T, setup ...func(*fakeRex)) (*Client, *fakeRex, *fakeLink) {
 	t.Helper()
-	c, err := newClient(Options{Prefix: "ctrl+b"})
+	c, err := newClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

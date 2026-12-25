@@ -2,12 +2,10 @@ package client
 
 import (
 	"bytes"
-	"fmt"
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/keys"
 	"github.com/RESPRiT/trex/internal/options"
 	"github.com/RESPRiT/trex/internal/render"
@@ -23,33 +21,19 @@ import (
 //     messages, by keys.Name's spelling (C-a), however they were set.
 //     The pending prefix shows the one pressed.
 //
-//     The send-prefix rule. The default tables bind C-b to send-prefix,
-//     as tmux's do, and set -g prefix changes no binding, as in tmux 3.8
-//     (measured: with tmux's defaults, set -g prefix C-a leaves C-b bound
-//     to send-prefix and C-a unbound; the user binds C-a send-prefix).
-//     -prefix X stands in for tmux's default, so that the prefix pressed
-//     twice sends it: it is applied over the defaults as set -g prefix X,
-//     the default C-b send-prefix binding is dropped (unless X is C-b),
-//     and X is bound to send-prefix unless a binding other than a default
-//     has X (a default one, such as d's detach for -prefix d, is set
-//     aside). That send-prefix binding is trex's: while it is still in
-//     place (nobody rebound or unbound X), a later set -g prefix Y moves
-//     it to Y by the same rule, putting back the default it set aside on
-//     X; prefix None just removes it. Once the user rebinds or unbinds X,
-//     it is the user's, and nothing follows the prefix any more.
+//     The default tables bind C-b to send-prefix, as tmux's do, and
+//     set -g prefix changes no binding, as in tmux 3.8 (measured).
 //   - repeat-time, initial-repeat-time: bind-key -r (repeat.go).
-//   - display-time: how long a message shows (flash); trex's default is
-//     3000, tmux's 750. 0 shows it until a key is pressed.
+//   - display-time: how long a message shows (flash). 0 shows it until a
+//     key is pressed.
 //   - word-separators: copy mode's word motions.
 //   - automatic-rename: off stops naming windows after their programs.
 //   - set-clipboard: on forwards programs' copies (#30) and copies copy
-//     mode's to the outer terminal; external only copy mode's; off
-//     neither. trex's default is on, tmux's external.
+//     mode's to the outer terminal; external, the default, only copy
+//     mode's; off neither.
 //   - mode-keys: vi only (emacs is refused and logged); renumber-windows:
 //     on only (off is refused and logged); set-titles: #31's title.
-//   - mouse: the mouse at attach (-mouse wins over the config), then
-//     turned on or off at once (setMouse); -u goes back to the startup
-//     value.
+//   - mouse: turned on or off at once (setMouse).
 //   - base-index, pane-base-index: the numbers windows and panes show and
 //     are named by (index.go); a change renumbers at once.
 //   - bell-action: which bells ring the outer terminal (bellRings): any,
@@ -90,60 +74,12 @@ type optState struct {
 	// pendingPrefix is the name of the prefix key that made the prefix
 	// table pending, for the status line.
 	pendingPrefix string
-	// defaultBinds are the default bindings (defaultTables), which
-	// -prefix may replace.
-	defaultBinds map[*command.Binding]bool
-	// sendBind is the send-prefix binding -prefix added (see the rule
-	// above), nil once it is gone or the user's; sendBindKey is its key and
-	// setAside the default binding it replaced there, if any.
-	sendBind    *command.Binding
-	sendBindKey string
-	setAside    *command.Binding
 	// rep is bind-key -r's repeat (repeat.go).
 	rep repeatState
 	// confMsgs is the config files' errors and skips (config.go), and
 	// confFlash a load's summary waiting to be shown (flashConfig).
 	confMsgs  []confMsg
 	confFlash string
-}
-
-// initOptions sets up the options for a new client: tmux's defaults with
-// trex's, then what the client's Options say (-prefix, -mouse).
-func (c *Client) initOptions() error {
-	c.opt = options.New()
-	c.defaultBinds = map[*command.Binding]bool{}
-	for _, n := range c.tables.Names() {
-		for _, b := range c.tables.Find(n).List() {
-			c.defaultBinds[b] = true
-		}
-	}
-	c.loadPrefixes()
-	c.runStartupConfig(c.opts.Config)
-	return c.applyFlags()
-}
-
-// applyFlags applies the command line's flags over the options, as
-// startup values (options.Values.SetStartup: not the user's for -o, and
-// what -u goes back to): -prefix, and -mouse, which is the mouse at
-// attach.
-func (c *Client) applyFlags() error {
-	// The mouse at attach: -mouse if given, else the config's, else the
-	// default (Options.Mouse, true from the command line).
-	if !c.opts.MouseGiven && c.opt.IsSet("mouse") {
-		c.opts.Mouse = c.opt.Flag("mouse")
-	} else {
-		c.opt.SetStartup("mouse", onOff(c.opts.Mouse))
-	}
-	if c.opts.TitleGiven {
-		c.opt.SetStartup("set-titles", onOff(c.opts.Titles))
-	}
-	if c.opts.Prefix != "" {
-		if err := c.applyPrefixFlag(c.opts.Prefix); err != nil {
-			return err
-		}
-		c.warnPrefix("prefix", c.prefix, c.prefixName)
-	}
-	return nil
 }
 
 // warnPrefix says, once, on the status line and in the log, that the
@@ -176,73 +112,6 @@ func onOff(b bool) string {
 		return "on"
 	}
 	return "off"
-}
-
-// applyPrefixFlag makes spelling (-prefix: any spelling keys.Parse
-// takes, a code point in hex, or None) the prefix, by the send-prefix
-// rule above.
-func (c *Client) applyPrefixFlag(spelling string) error {
-	name, ok := options.KeyName(spelling)
-	if !ok {
-		return fmt.Errorf("prefix: unknown key: %s", spelling)
-	}
-	old := c.prefixName
-	if err := c.opt.SetStartup("prefix", name); err != nil {
-		return fmt.Errorf("prefix: %w", err)
-	}
-	c.loadPrefixes()
-	if k, err := keys.Parse(spelling); err == nil {
-		c.prefix = k // as spelled: send-prefix sends this key
-	}
-	pt := c.tables.Table("prefix")
-	if b := pt.Lookup(old); old != c.prefixName && b != nil && c.defaultBinds[b] && isSendPrefix(b) {
-		pt.Unbind(old)
-	}
-	return c.bindSendPrefix()
-}
-
-// bindSendPrefix binds the prefix key to send-prefix as trex's binding
-// (sendBind), unless the prefix is None or a binding other than a
-// default has the key.
-func (c *Client) bindSendPrefix() error {
-	name := c.prefixName
-	if name == "" {
-		return nil
-	}
-	pt := c.tables.Table("prefix")
-	old := pt.Lookup(name)
-	if old != nil && !c.defaultBinds[old] {
-		return nil
-	}
-	if err := bindKey(c.tables, "prefix", name, "send-prefix", "Send the prefix key"); err != nil {
-		return err
-	}
-	c.sendBind, c.sendBindKey, c.setAside = pt.Lookup(name), name, old
-	return nil
-}
-
-// moveSendPrefix moves trex's send-prefix binding to the new prefix key,
-// if it is still in place, by the rule above.
-func (c *Client) moveSendPrefix() {
-	b := c.sendBind
-	if b == nil || b.Key == c.prefixName {
-		return
-	}
-	c.sendBind = nil
-	pt := c.tables.Table("prefix")
-	if pt.Lookup(c.sendBindKey) != b {
-		return // the user's now
-	}
-	pt.Unbind(c.sendBindKey)
-	if d := c.setAside; d != nil {
-		pt.Bind(*d)
-		c.defaultBinds[pt.Lookup(d.Key)] = true
-	}
-	c.bindSendPrefix() // can't fail: send-prefix parses
-}
-
-func isSendPrefix(b *command.Binding) bool {
-	return len(b.Cmds) == 1 && b.Cmds[0].Spec.Name == "send-prefix" && len(b.Cmds[0].Argv) == 1
 }
 
 // prefixKey parses a prefix option's value: no key for None.
@@ -318,27 +187,8 @@ func (c *Client) displayTime() time.Duration {
 // clipboardMode is set-clipboard's value: on, external or off.
 func (c *Client) clipboardMode() string { return c.opt.String("set-clipboard") }
 
-// titles reports whether trex sets the outer terminal's title, as
-// set-titles says (on by default; -title=false makes its startup value
-// off, which the prompt or a key may still change). Options with neither
-// Titles nor TitleGiven (tests) never set it.
-func (c *Client) titles() bool {
-	return (c.opts.Titles || c.opts.TitleGiven) && c.opt.Flag("set-titles")
-}
-
-// flagGiven says why a config file can't set option name: the command
-// line gave it (-prefix, -mouse, -title), or "" if it didn't.
-func (c *Client) flagGiven(name string) string {
-	switch {
-	case name == "prefix" && c.opts.Prefix != "":
-		return "--prefix was given"
-	case name == "mouse" && c.opts.MouseGiven:
-		return fmt.Sprintf("--mouse=%v was given", c.opts.Mouse)
-	case name == "set-titles" && c.opts.TitleGiven:
-		return fmt.Sprintf("--title=%v was given", c.opts.Titles)
-	}
-	return ""
-}
+// titles reports whether trex sets the outer terminal's title (set-titles).
+func (c *Client) titles() bool { return c.opt.Flag("set-titles") }
 
 // autoRename reports whether unnamed windows are named after their
 // programs (automatic-rename).
@@ -354,7 +204,6 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 	switch name {
 	case "prefix":
 		c.loadPrefixes()
-		c.moveSendPrefix()
 		c.warnPrefix("prefix", c.prefix, c.prefixName)
 	case "prefix2":
 		c.loadPrefixes()
@@ -366,8 +215,6 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 			}
 		}
 	case "mouse":
-		// At startup the config's value is the mouse at attach (applyFlags);
-		// once attached it applies at once.
 		if c.r != nil {
 			c.setMouse(c.opt.Flag("mouse"))
 		}

@@ -56,6 +56,15 @@ type readArgs struct {
 	} `json:"args"`
 }
 
+// clipClient is testClient with set-clipboard on: programs' copies go to
+// the outer terminal.
+func clipClient(t *testing.T) (*Client, *fakeLink) {
+	t.Helper()
+	c, rec := testClient(t, "")
+	setOpt(c, "set-clipboard", "on")
+	return c, rec
+}
+
 // clipServer answers clipboard_read for copy id from text, parts at most
 // part bytes long, and records each call's arguments.
 type clipServer struct {
@@ -94,7 +103,7 @@ func (s *clipServer) reads() []readArgs {
 // A copy whose event carries its text is sent as one OSC 52 at the next
 // frame, and only then; the event makes the client draw.
 func TestProgramClipboardText(t *testing.T) {
-	c, rec := testClient(t, "ctrl+b")
+	c, rec := clipClient(t)
 	c.dirty = false
 	c.handleEvent(clipEvent(map[string]any{"text": "hello", "id": 1, "bytes": 5}))
 	if !c.dirty || len(sent(c)) != 0 {
@@ -114,7 +123,7 @@ func TestProgramClipboardText(t *testing.T) {
 // one OSC 52, the newest, and the outbox holds one sequence.
 func TestProgramClipboardCoalesces(t *testing.T) {
 	for _, n := range []int{3, 5000} {
-		c, _ := testClient(t, "ctrl+b")
+		c, _ := clipClient(t)
 		for i := range n {
 			c.handleEvent(clipEvent(map[string]any{"text": fmt.Sprintf("copy %d", i), "bytes": 8}))
 		}
@@ -131,7 +140,7 @@ func TestProgramClipboardCoalesces(t *testing.T) {
 // before then don't arm more timers.
 func TestProgramClipboardPacing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, _ := testClient(t, "ctrl+b")
+		c, _ := clipClient(t)
 		c.handleEvent(clipEvent(map[string]any{"text": "one"}))
 		mustDraw(t, c)
 		time.Sleep(40 * time.Millisecond)
@@ -176,7 +185,7 @@ func TestProgramClipboardPacing(t *testing.T) {
 // rule is TestOutboxPut's.)
 func TestProgramClipboardNeverStarves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, _ := testClient(t, "ctrl+b")
+		c, _ := clipClient(t)
 		var at []time.Time
 		start := time.Now()
 		for i := 0; time.Since(start) < time.Second; i++ {
@@ -204,7 +213,7 @@ func TestProgramClipboardNeverStarves(t *testing.T) {
 // A copy too large for an OSC 52 is never read, sent or shown.
 func TestProgramClipboardTooLarge(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		limit := clipboardLimit("")
 		for _, p := range []map[string]any{
 			{"id": 3, "bytes": limit + 1},
@@ -233,7 +242,7 @@ func TestProgramClipboardRead(t *testing.T) {
 		{1 << 20, 983040},
 	} {
 		synctest.Test(t, func(t *testing.T) {
-			c, rec := testClient(t, "ctrl+b")
+			c, rec := clipClient(t)
 			rec.maxMessage = tc.maxMessage
 			srv := &clipServer{id: 9, text: "aaabbbccc", part: 3}
 			srv.serve(rec)
@@ -269,7 +278,7 @@ func TestProgramClipboardRead(t *testing.T) {
 // reply named.
 func TestProgramClipboardReadNewest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		srv := &clipServer{id: 4, text: "abcd", part: 2}
 		srv.serve(rec)
 		c.handleEvent(clipEvent(map[string]any{"bytes": 4}))
@@ -310,7 +319,7 @@ func TestProgramClipboardReadDropped(t *testing.T) {
 		"refused": func(int) (string, error) { return "", &rex.APIError{Code: "not_found", Message: "no such copy"} },
 	} {
 		synctest.Test(t, func(t *testing.T) {
-			c, rec := testClient(t, "ctrl+b")
+			c, rec := clipClient(t)
 			var reads atomic.Int32
 			rec.answerFn[clipboardRead] = func(b []byte) (string, error) {
 				var a readArgs
@@ -335,7 +344,7 @@ func TestProgramClipboardReadDropped(t *testing.T) {
 // are dropped, and nothing more is read for it.
 func TestProgramClipboardReadSuperseded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		srv := &clipServer{id: 9, text: "aaabbbccc", part: 3}
 		srv.serve(rec)
 		c.handleEvent(clipEvent(map[string]any{"id": 9, "bytes": 9}))
@@ -356,7 +365,7 @@ func TestProgramClipboardReadSuperseded(t *testing.T) {
 // being read: only the user's reaches the terminal.
 func TestUserCopyDropsProgramCopy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		c.handleEvent(clipEvent(map[string]any{"text": "program"}))
 		if err := c.setClipboard("", []byte("user")); err != nil {
 			t.Fatal(err)
@@ -387,7 +396,7 @@ func TestUserCopyDropsProgramCopy(t *testing.T) {
 // A clear, an unknown event, and an event from another creator send and
 // read nothing; one with no creator named counts as the terminal's.
 func TestProgramClipboardIgnored(t *testing.T) {
-	c, rec := testClient(t, "ctrl+b")
+	c, rec := clipClient(t)
 	for _, ev := range []rex.Event{
 		clipEvent(map[string]any{"id": 2, "bytes": 0}),
 		clipEvent(nil),
@@ -426,7 +435,7 @@ func (s *opScreen) Send(seq []byte) error {
 // the next copy is sent as usual.
 func TestProgramClipboardSendError(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, _ := testClient(t, "ctrl+b")
+		c, _ := clipClient(t)
 		scr := &opScreen{sendErr: errors.New("odd failure")}
 		c.r = scr
 		c.handleEvent(clipEvent(map[string]any{"text": "x"}))
@@ -448,6 +457,7 @@ func TestProgramClipboardSendError(t *testing.T) {
 func TestProgramClipboardTerminalGone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t)
+		setOpt(c, "set-clipboard", "on")
 		_, finished := startLoop(t, c)
 		synctest.Wait()
 		c.r.(*fakeScreen).sendErr = syscall.EIO
@@ -464,6 +474,7 @@ func TestProgramClipboardTerminalGone(t *testing.T) {
 func TestNothingSentAfterFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t)
+		setOpt(c, "set-clipboard", "on")
 		stop, _ := startLoop(t, c)
 		synctest.Wait()
 		// One sent, so the next waits for its timer.
@@ -572,7 +583,7 @@ func TestSettledCopySupersedesQueued(t *testing.T) {
 		"bad fields": map[string]any{"text": 7},
 	} {
 		synctest.Test(t, func(t *testing.T) {
-			c, rec := testClient(t, "ctrl+b")
+			c, rec := clipClient(t)
 			c.handleEvent(clipEvent(map[string]any{"text": "A"}))
 			mustDraw(t, c)
 			c.handleEvent(clipEvent(map[string]any{"text": "B"})) // waits for pacing
@@ -665,6 +676,7 @@ func sentTexts(t *testing.T, c *Client) []string {
 func TestProgramClipboardReadsDontStarve(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t)
+		setOpt(c, "set-clipboard", "on")
 		srv := &gatedClipServer{part: 3, delay: 30 * time.Millisecond}
 		srv.serve(l)
 		startLoop(t, c)
@@ -724,7 +736,7 @@ func releaseAll(c *Client, srv *gatedClipServer, d time.Duration) {
 // newer one is read, and both are sent in order.
 func TestProgramClipboardReadThenPending(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		srv := startChain(t, c, rec)
 		for range 300 { // a frame each millisecond
 			select {
@@ -748,7 +760,7 @@ func TestProgramClipboardReadThenPending(t *testing.T) {
 func TestSettledCopyDuringRead(t *testing.T) {
 	for _, what := range []string{"text", "clear", "user"} {
 		synctest.Test(t, func(t *testing.T) {
-			c, rec := testClient(t, "ctrl+b")
+			c, rec := clipClient(t)
 			srv := startChain(t, c, rec)
 			want := ""
 			switch what {
@@ -777,7 +789,7 @@ func TestSettledCopyDuringRead(t *testing.T) {
 // the pending one is never read, nothing is sent.
 func TestProgramClipboardReadSessionSwitch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		srv := startChain(t, c, rec)
 		c.setSession(newSessionState("sess", testView()))
 		releaseAll(c, srv, 50*time.Millisecond)
@@ -810,6 +822,7 @@ func TestProgramClipboardReadConnLost(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				what := fmt.Sprintf("new client %v, failure first %v", newClient, failFirst)
 				c, f, l := loopClient(t)
+				setOpt(c, "set-clipboard", "on")
 				f.setPlan(dialStep{}, dialStep{forget: newClient})
 				lost := make(chan struct{})
 				l.mu.Lock()
@@ -871,7 +884,7 @@ func TestProgramClipboardReadConnLost(t *testing.T) {
 
 // Without a connection no read starts: a copy to read is forgotten.
 func TestProgramClipboardReadOffline(t *testing.T) {
-	c, _ := testClient(t, "ctrl+b")
+	c, _ := clipClient(t)
 	c.setLink(nil, "")
 	c.wantClipboard(clipTarget{block: "b0", id: 3})
 	if c.clip.reading != nil || c.clip.next != nil {
@@ -884,6 +897,7 @@ func TestProgramClipboardReadOffline(t *testing.T) {
 func TestProgramClipboardReadFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, _, l := loopClient(t)
+		setOpt(c, "set-clipboard", "on")
 		srv := &gatedClipServer{part: 3, gated: true}
 		srv.serve(l)
 		stop, _ := startLoop(t, c)
@@ -909,7 +923,7 @@ func TestProgramClipboardReadFinish(t *testing.T) {
 // maxClipboardParts, sending nothing, and the pending read goes on.
 func TestProgramClipboardReadPartCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		long := strings.Repeat("x", 100)
 		srv := &gatedClipServer{part: 1, texts: map[int64]string{1: long}}
 		srv.serve(rec)
@@ -957,7 +971,7 @@ func TestEventDroppedClipboard(t *testing.T) {
 		return p
 	}
 	synctest.Test(t, func(t *testing.T) {
-		c, rec := testClient(t, "ctrl+b")
+		c, rec := clipClient(t)
 		srv := &gatedClipServer{part: 4, gated: true}
 		srv.serve(rec)
 		c.handleEvent(clipEvent(map[string]any{"id": 1, "bytes": 8}))

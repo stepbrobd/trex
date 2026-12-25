@@ -634,7 +634,7 @@ func TestCopyModeLeavesView(t *testing.T) {
 }
 
 func TestCopyModeBindings(t *testing.T) {
-	tables, err := defaultTables("ctrl+b")
+	tables, err := defaultTables()
 	if err != nil {
 		t.Fatal(err)
 	}
