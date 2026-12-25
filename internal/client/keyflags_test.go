@@ -278,7 +278,7 @@ func sentKey(t *testing.T, rec *fakeLink) keys.Event {
 
 // A shifted key under ctrl, reported with its alternates, reaches a legacy
 // program as a legacy terminal sends it and a kitty-protocol program as
-// the terminal reported it; a key Rex binds goes as reported to both.
+// the terminal reported it.
 func TestForKittyAlternates(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, rec := testClient(t, "ctrl+b")
@@ -320,11 +320,5 @@ func TestForKittyAlternates(t *testing.T) {
 		for seq, w := range kitty {
 			check("kitty", seq, w)
 		}
-		p.Term.VTWrite([]byte("\x1b[<u")) // legacy again
-		setKeymapNow(t, c, rec, `{"bindings": [{"keys": ["ctrl+shift+a"], "action": "client.key.forward"},
-			{"keys": ["ctrl+shift+2"], "action": "client.key.forward"}], "config": {"hash": "h"}}`)
-		check("Rex-bound", "\x1b[97:65;6u", want{"key_a", "shift+ctrl", "A"})
-		check("Rex-bound", "\x1b[50:64;6u", want{"digit_2", "shift+ctrl", "@"})
-		check("unbound", "\x1b[101:69;6u", want{"key_e", "ctrl", ""})
 	})
 }

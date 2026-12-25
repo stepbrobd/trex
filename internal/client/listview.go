@@ -7,9 +7,8 @@ import (
 	"github.com/RESPRiT/trex/internal/render"
 )
 
-// What the full-screen list overlays share: help and its viewer
-// (help.go), and the pick list of a Rex Lua prompt (luaprompt.go). Each
-// covers every row but the status line and moves through its lines with
+// What the full-screen list overlays share, help and its viewer
+// (help.go) among them. Each covers every row but the status line and moves through its lines with
 // a pager's keys.
 
 // listWheel is how many lines a turn of the wheel moves a list, as tmux's

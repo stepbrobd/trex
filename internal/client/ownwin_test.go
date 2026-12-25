@@ -528,33 +528,6 @@ func TestOwnWindowEmptied(t *testing.T) {
 	})
 }
 
-// A Rex Lua action asserts first; a window it switches the session to
-// becomes trex's (followAction), and one it doesn't leaves trex's alone.
-func TestOwnWindowLuaAction(t *testing.T) {
-	c, rec := testClient(t, "ctrl+b")
-	c.sessWin = "w1" // another client's switch
-	x := c.newCtx(SrcKey)
-	x.runRexAction(rexBinding{Action: "flip"})
-	pump(c) // the answer, then its then
-	got := methodsBut(rec.sent())
-	if len(got) < 2 || got[0] != "session.focus_window" || got[1] != "client.action" {
-		t.Errorf("calls %v, want session.focus_window then client.action", got)
-	}
-	// testClient's link answers {} at once, and the fetch it sent has no
-	// server: stand in for its answer, showing w1 active.
-	if c.actionFollow.seq == 0 || c.actionFollow.from != "w0" {
-		t.Fatalf("actionFollow %+v", c.actionFollow)
-	}
-	v := testView()
-	v.Revision = 2
-	v.ActiveWindowID = "w1"
-	c.installView(v)
-	c.viewSeq = c.actionFollow.seq
-	if !c.actionFollowed() || c.win != "w1" {
-		t.Errorf("after the action's view: win %s", c.win)
-	}
-}
-
 // A followed call the server refuses changes nothing on the server: the
 // next key asserts, and trex goes back to the window it showed. A split
 // in trex's window (no window change) refused with the session on
@@ -730,35 +703,6 @@ func TestOwnWindowBells(t *testing.T) {
 	mustRun(t, c, "set -g bell-action other")
 	if !c.bellRings(c.view.Window("w0"), "b0") || c.bellRings(c.view.Window("w1"), "b1") {
 		t.Error("bell-action other: not by trex's window")
-	}
-}
-
-// A Lua action's view doesn't pull trex off a window it moved to since
-// the action was sent, by a selection or otherwise.
-func TestOwnWindowLuaActionMovedOn(t *testing.T) {
-	c, _ := testClient(t, "ctrl+b")
-	c.newCtx(SrcKey).runRexAction(rexBinding{Action: "flip"})
-	pump(c)
-	c.newCtx(SrcKey).selectWindow("w1")
-	v := testView()
-	v.Revision = 2
-	v.ActiveWindowID = "w0"
-	c.installView(v)
-	c.viewSeq = c.fetchSeq
-	if c.actionFollowed() || c.win != "w1" {
-		t.Errorf("after a selection: win %s, want w1", c.win)
-	}
-	// The guard alone: trex's window changed without a selection.
-	c.actionFollow.seq, c.actionFollow.from = c.fetchSeq, "w0"
-	c.win = "w1"
-	v = testView()
-	v.Revision = 3
-	v.Windows = append(v.Windows, rex.Window{WindowID: "w2", FocusedBlockID: "b9", Layers: []rex.Layer{{
-		Kind: "tiled", Layout: &rex.Node{BlockID: "b9"}, Blocks: []rex.Block{{BlockID: "b9"}}}}})
-	v.ActiveWindowID = "w2" // the action switched the session
-	c.installView(v)
-	if c.actionFollowed() || c.win != "w1" {
-		t.Errorf("trex moved meanwhile: win %s, want w1", c.win)
 	}
 }
 

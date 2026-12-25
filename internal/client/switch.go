@@ -385,9 +385,7 @@ func (c *Client) switchTo(session string, v *rex.View) {
 	c.abandonGesture(nil) // the releases it owes go to the old session's panes
 	c.mouse.stale = nil
 	c.mouse.hover.waiting = nil // the old session's pane's
-	if lp := c.luaPrompt; lp == nil || lp.ov != c.overlay {
-		c.clearOverlay(c.overlay) // a Rex Lua prompt is the connection's: it stays
-	}
+	c.clearOverlay(c.overlay)
 	c.dropLists("")
 	var ss []stream
 	for _, ps := range old.panes {
@@ -409,9 +407,6 @@ func (c *Client) switchTo(session string, v *rex.View) {
 	c.setSession(s)
 	c.leaveSession(old)
 	c.sw.last = old.session
-	if c.keymap.inflight != nil {
-		c.fetchKeymap() // the reply to the one out goes with the old state
-	}
 	c.applyView()
 	// A change of the new session's view that came before the attach's
 	// answer was dropped (handleEvent took it for another session's).

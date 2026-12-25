@@ -22,7 +22,6 @@ func (c *Client) setLink(l link, clientID string) {
 	c.gen++
 	c.motionChanged()
 	c.events, c.asyncErrs = l.Events(), l.AsyncErrs()
-	c.luaPromptConnChanged() // the server took trex out of a prompt on the old one
 }
 
 // online reports whether a connection is installed.

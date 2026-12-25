@@ -109,17 +109,6 @@ func newFakeLink() *fakeLink {
 
 var errFakeEnded = errors.New("fake: call on an ended link")
 
-// errNoKeymap is what client.keymap gets from a fake that wasn't told how
-// to answer it.
-var errNoKeymap = errors.New("fake: no client.keymap reply")
-
-// keymapSet reports whether the test set how to answer client.keymap.
-// Call with l.mu held.
-func (l *fakeLink) keymapSet() bool {
-	_, reply := l.replies["client.keymap"]
-	return reply || l.errs["client.keymap"] != nil || l.answerFn["client.keymap"] != nil || l.hang["client.keymap"]
-}
-
 // stale reports a use of an ended link. Call with l.mu held.
 func (l *fakeLink) stale(what string) bool {
 	if !l.ended {
@@ -338,13 +327,6 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 	if l.stale("Call " + method) {
 		l.mu.Unlock()
 		return errFakeEnded
-	}
-	if method == "client.keymap" && !l.keymapSet() {
-		// The keymap fetch at loop start and reconnect is invisible to
-		// tests that don't answer it: refused, and not recorded in
-		// requests.
-		l.mu.Unlock()
-		return errNoKeymap
 	}
 	l.requests = append(l.requests, call{method, string(b)})
 	if l.hang[method] {

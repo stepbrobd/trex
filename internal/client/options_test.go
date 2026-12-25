@@ -344,31 +344,6 @@ func TestWordSeparators(t *testing.T) {
 	}
 }
 
-// Rex's bindings that trex shadows are logged again when the prefix or
-// the root table changes.
-func TestShadowsRelogged(t *testing.T) {
-	c, _ := testClient(t, "")
-	c.setKeymap(keymapReply{Bindings: []rexBinding{
-		{Keys: []string{"ctrl+a"}, Action: keymapForward, Source: "init.lua"},
-		{Keys: []string{"alt+n"}, Action: keymapForward, Source: "init.lua"},
-	}})
-	if len(c.keymap.logged) != 0 {
-		t.Fatalf("logged %q", c.keymap.logged)
-	}
-	mustRun(t, c, "set -g prefix C-a")
-	if len(c.keymap.logged) != 1 || !strings.Contains(c.keymap.logged[0], "taken by trex's prefix key C-a") {
-		t.Errorf("after set prefix: %q", c.keymap.logged)
-	}
-	mustRun(t, c, "bind -n M-n test-next-window")
-	if len(c.keymap.logged) != 2 || !strings.Contains(c.keymap.logged[1], "shadowed by trex's root table binding for M-n") {
-		t.Errorf("after bind -n: %q", c.keymap.logged)
-	}
-	mustRun(t, c, "unbind -n M-n", "set -g prefix2 M-n")
-	if len(c.keymap.logged) != 2 || !strings.Contains(c.keymap.logged[1], "taken by trex's prefix key M-n") {
-		t.Errorf("after prefix2: %q", c.keymap.logged)
-	}
-}
-
 // The send-prefix rule (options.go): set -g prefix moves no binding, as
 // in tmux; -prefix binds its key to send-prefix, and that binding follows
 // later prefix changes until the user rebinds the key.

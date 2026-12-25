@@ -355,11 +355,9 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 	case "prefix":
 		c.loadPrefixes()
 		c.moveSendPrefix()
-		c.relogKeymap()
 		c.warnPrefix("prefix", c.prefix, c.prefixName)
 	case "prefix2":
 		c.loadPrefixes()
-		c.relogKeymap()
 		c.warnPrefix("prefix2", c.prefix2, c.prefix2Name)
 	case "word-separators":
 		for _, m := range c.paneModes {
@@ -401,23 +399,6 @@ func (c *Client) optionSkip(x *Ctx) (skip func(string), fromFile bool) {
 		return x.reportSkip, true
 	}
 	return func(msg string) { logSkip(msg); c.flash(msg) }, false
-}
-
-// bindingsChanged is called when bindings in table changed: Rex's
-// bindings that trex shadows are logged again if the root table did.
-func (c *Client) bindingsChanged(table string) {
-	if table == "root" || table == "prefix" {
-		c.relogKeymap()
-	}
-	c.dirty = true
-}
-
-// relogKeymap logs again which of Rex's bindings trex shadows, once the
-// prefix or the root table changed, if the keymap has been fetched.
-func (c *Client) relogKeymap() {
-	if c.keymap.fetched {
-		c.logKeymap()
-	}
 }
 
 // mouseDrainTime is how long after the mouse turns off the parser still

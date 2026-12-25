@@ -26,9 +26,7 @@ import (
 //     another window, a split or zoom there, a pane joined there with
 //     its focus, a floating pane made there with focus; new-window sets
 //     it to the window ID its result names, once a view holds it
-//     (newWin); a Rex Lua action, whose effect trex can't work out, to
-//     the window the session shows in the view fetched after its answer,
-//     if that moved (actionFollow);
+//     (newWin);
 //   - when a view no longer has it (closed by anyone), it becomes the
 //     window tmux would make current (settleWin, measured on tmux 3.4):
 //     the last window, else the one before it in the window order, or the
@@ -40,7 +38,7 @@ import (
 // changes only sessWin, trex's idea of the session's active window.
 //
 // The server has one active window per session, and it applies some
-// calls to it or to its focused block (keys, Lua actions, pane focus
+// calls to it or to its focused block (keys, pane focus
 // moves by direction or order, swap_blocks' focus rule). Before such a
 // call trex asserts its window (assertWin): if the session's active
 // window isn't trex's, a session.focus_window for it goes first, on the
@@ -62,12 +60,6 @@ type ownWindow struct {
 	newWin struct {
 		id  string
 		rev uint64
-	}
-	// actionFollow is a Rex Lua action trex ran: from is win when it was
-	// sent, seq the fetch sent after its answer (see followAction).
-	actionFollow struct {
-		seq  uint64
-		from string
 	}
 }
 
@@ -126,7 +118,6 @@ func (c *Client) afterClose(old *rex.View) string {
 // (applyView).
 func (c *Client) showWin(id string) {
 	c.newWin.id = ""
-	c.actionFollow.seq = 0
 	if id == c.win || c.view.Window(id) == nil {
 		return
 	}
@@ -281,38 +272,6 @@ func (x *Ctx) newWindowMade(result json.RawMessage, err error) {
 		return
 	}
 	x.c.newWin.id, x.c.newWin.rev = r.WindowID, r.Revision
-}
-
-// followAction takes a Rex Lua action's answer (runRexAction), sent
-// while trex showed from. The action may have switched the session's
-// window, which trex can't work out from the call: it fetches the view,
-// and if the session's active window there isn't from and trex still
-// shows from, trex shows the session's (actionFollowed).
-//
-// TODO: a switch by another client between the action's answer and that
-// fetch is followed too: repro: a script calling session.focus_window
-// right after a Rex Lua action key typed in trex.
-func (c *Client) followAction(from string) {
-	c.fetchView()
-	c.actionFollow.seq, c.actionFollow.from = c.fetchSeq, from
-}
-
-// actionFollowed finishes followAction once the view shown is at least
-// as new as the fetch it sent, reporting whether trex's window moved.
-func (c *Client) actionFollowed() bool {
-	f := c.actionFollow
-	if f.seq == 0 || c.viewSeq < f.seq {
-		return false
-	}
-	c.actionFollow.seq = 0
-	a := c.view.ActiveWindowID
-	if a == "" || a == f.from || c.win != f.from || c.view.Window(a) == nil {
-		return false
-	}
-	c.win = a
-	c.trackFocus()
-	c.dirty = true
-	return true
 }
 
 // leaveFocus is the session.focus_window that makes trex's window the

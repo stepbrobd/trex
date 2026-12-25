@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -19,18 +18,10 @@ import (
 // bindings, one per line, over every row but the status line, scrolled
 // with the keys of a pager. It lists trex's tables (the prefix table,
 // the root table's keys, copy-mode-vi, any other table), then their
-// mouse bindings, then Rex's own bindings (keymap.go), each marked if it
-// can't fire in trex. A section with nothing to list is left out.
+// mouse bindings. A section with nothing to list is left out.
 //
 // Within a table the bindings are in tmux's order (helpKeyLess). The
-// lines are built when help opens and again when Rex's keymap is fetched
-// again; drawing touches only the rows shown, so a long keymap costs
-// nothing per frame. Every string from Rex (keys, actions, modes,
-// sources, the config path) goes through render.TitleText as the lines
-// are built, which drops control characters, bidirectional overrides and
-// isolates and other invisible characters, and keeps at most
-// render.MaxTitle bytes; trex's own strings go through
-// lineedit.Printable. Both are drawn a character at a time at lineedit's
+// lines are built when help opens, through lineedit.Printable, and drawn a character at a time at lineedit's
 // widths, never past their column, so a wide character is always whole.
 //
 // Keys: j, k, Up, Down, C-n, C-p, C-e and C-y scroll a line; Space, C-f,
@@ -61,16 +52,12 @@ type helpLine struct {
 	keyW    int // the widest key in the line's section
 }
 
-// rexTable is the pseudo-table list-keys -T names for Rex's bindings.
-const rexTable = "rex"
-
 var (
 	styleHeading = render.Style{Attrs: render.AttrBold}
 	styleHelpDim = render.Style{Attrs: render.AttrFaint}
 )
 
-// openHelp opens help on table ("" for all, or rexTable), replacing any
-// overlay.
+// openHelp opens help on table ("" for all), replacing any overlay.
 func (c *Client) openHelp(table string, notes bool) *Help {
 	h := &Help{table: table, notes: notes}
 	h.build(c)
@@ -87,7 +74,7 @@ func (c *Client) openViewer(title string, lines func(*Client) []helpLine) *Help 
 	return h
 }
 
-// build makes the lines from the key tables and the keymap.
+// build makes the lines from the key tables.
 func (h *Help) build(c *Client) {
 	h.lines = nil
 	add := func(key, text string) {
@@ -176,17 +163,6 @@ func (h *Help) build(c *Client) {
 			mouse = append(mouse, entries(n, true, suffix)...)
 		}
 		section("Mouse", mouse)
-		if c.keymap.fetched {
-			h.rex(c, heading, add)
-		}
-	case rexTable:
-		h.rex(c, heading, add)
-		switch {
-		case !c.keymap.fetched:
-			add("", "Rex's key bindings haven't been fetched")
-		case len(h.lines) == 0:
-			add("", "Rex has no key bindings")
-		}
 	default:
 		section(h.table, append(entries(h.table, false, ""), entries(h.table, true, "")...))
 	}
@@ -206,39 +182,6 @@ func (h *Help) sectionWidths() {
 			h.lines[i].keyW = kw
 		}
 		start = end + 1
-	}
-}
-
-// rex adds the section of Rex's bindings.
-func (h *Help) rex(c *Client, heading func(string), add func(key, text string)) {
-	title := "Rex"
-	if p := rexText(path.Base(c.keymap.path)); c.keymap.path != "" && p != "" {
-		title += " (" + p + ")"
-	}
-	for i, b := range c.keymap.bindings {
-		if i == 0 {
-			heading(title)
-		}
-		ks := make([]string, len(b.Keys))
-		for j, k := range b.Keys {
-			ks[j] = rexText(k)
-		}
-		key := strings.Join(ks, " ")
-		if b.Mode != "" {
-			key = rexText(b.Mode) + "/" + key
-		}
-		text := rexText(b.Action)
-		if b.Action == keymapForward {
-			text = "Lua function"
-		}
-		// The mark before the source, so a narrow screen cuts the source.
-		if st := c.rexStatus(b); st != "" {
-			text += " [" + st + "]"
-		}
-		if src := rexText(b.Source); src != "" {
-			text += " (" + src + ")"
-		}
-		add(key, text)
 	}
 }
 
@@ -344,9 +287,6 @@ func (h *Help) Draw(c *Client, f *render.Frame) error {
 	}
 	return nil
 }
-
-// rexText is a string from Rex made safe to draw, and short: see Help.
-func rexText(s string) string { return render.TitleText(s) }
 
 // helpKeyCompare orders two key names as tmux's list-keys does, which
 // sorts by tmux's key codes: keys without modifiers, then those with M-,

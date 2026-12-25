@@ -295,7 +295,6 @@ func (c *Client) reattach(a attempt) {
 	c.mouseReconnected(a.link.Resumed())
 	c.retryFailed()
 	c.applyView()
-	c.fetchKeymap()
 }
 
 // msgLost tells the user that a command's reply was lost with the

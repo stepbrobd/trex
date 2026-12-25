@@ -400,34 +400,6 @@ func TestSwitchTableWhileListsWait(t *testing.T) {
 	})
 }
 
-// A Rex Lua prompt showing at the switch stays up, unanswered, and
-// answers after it.
-func TestSwitchKeepsLuaPrompt(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		c, _, l := switchClient(t)
-		startLoop(t, c)
-		synctest.Wait()
-		onLoop(t, c, func() { luaRequest(c, luaInputEvent) })
-		l.sent()
-		switchRun(t, c, "switch-client -t zeta")
-		onSession(t, c, "under a Lua prompt", "s-z", "zeta")
-		onLoop(t, c, func() {
-			if _, ok := c.overlay.(*Prompt); !ok || c.luaPrompt == nil {
-				t.Errorf("overlay %T, Lua prompt %v after the switch", c.overlay, c.luaPrompt)
-			}
-		})
-		for _, cl := range l.sent() {
-			if cl.Method == "client.reply" {
-				t.Errorf("answered at the switch: %v", cl)
-			}
-		}
-		send(t, c, "Enter")
-		if calls := l.sent(); !slices.Contains(calls, call{"client.reply", `{"call_id":"7","result":{"text":"main"}}`}) {
-			t.Errorf("calls %v, want the prompt answered", calls)
-		}
-	})
-}
-
 // noDestroyOf fails the test if a session.destroy named session.
 func noDestroyOf(t *testing.T, l *fakeLink, session string) {
 	t.Helper()

@@ -76,7 +76,7 @@ func cmdBindKey(x *Ctx, a *command.Args) error {
 					b.Note = note
 				}
 				b.Repeat = b.Repeat || a.Has('r')
-				x.c.bindingsChanged(table)
+				x.c.dirty = true
 			}
 		}
 		return nil
@@ -86,7 +86,7 @@ func cmdBindKey(x *Ctx, a *command.Args) error {
 		return err
 	}
 	x.c.tables.Table(table).Bind(command.Binding{Key: name, Cmds: l, Note: note, Repeat: a.Has('r')})
-	x.c.bindingsChanged(table)
+	x.c.dirty = true
 	return nil
 }
 
@@ -127,6 +127,6 @@ func cmdUnbindKey(x *Ctx, a *command.Args) error {
 	} else {
 		t.Unbind(name)
 	}
-	x.c.bindingsChanged(table)
+	x.c.dirty = true
 	return nil
 }
