@@ -227,7 +227,6 @@ func TestTmuxAliases(t *testing.T) {
 	for line, want := range map[string]string{
 		"new":        "not supported in trex: new-session",
 		"new -s x":   "not supported in trex: new-session",
-		"rotatew":    "not supported in trex: rotate-window",
 		"clock":      "not supported in trex: clock-mode",
 		"run 'ls'":   "not supported in trex: run-shell",
 		"run 'x'":    "not supported in trex: run-shell",

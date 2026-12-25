@@ -111,8 +111,10 @@ type sessionState struct {
 	// boxTitles are the floating panes' titles as their status lines
 	// draw them, by float (boxTitle).
 	boxTitles []titleMemo
-	panes     map[string]*paneState
-	opening   map[string]bool
+	// layouts are the preset layouts windows were last given, by ID.
+	layouts map[string]windowLayout
+	panes   map[string]*paneState
+	opening map[string]bool
 	// sizes is the size trex last sent each block, which the server
 	// keeps as this client's for the block, applying it whenever the
 	// client becomes the owner.
@@ -221,6 +223,7 @@ func newSessionState(session string, view *rex.View) *sessionState {
 		retry:      map[string]*paneRetry{},
 		paneModes:  map[string]PaneMode{},
 		bells:      map[string]bool{},
+		layouts:    map[string]windowLayout{},
 	}
 }
 

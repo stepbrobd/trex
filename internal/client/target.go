@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/RESPRiT/trex/internal/layout"
 	"github.com/RESPRiT/trex/internal/rex"
 )
 
@@ -377,32 +378,9 @@ func windowIndex(ws []rex.Window, id string) int {
 // tree in order (the server's focus_next_pane order: each split's before
 // side, then its after side), then each floating layer in the order they
 // were made, which raising or lowering one doesn't change: by layer ID,
-// which Rex makes in time order. A layer with no layout gives its blocks
-// as listed.
+// which Rex makes in time order.
 func paneOrder(w *rex.Window) []string {
-	var ids []string
-	var walk func(n *rex.Node)
-	walk = func(n *rex.Node) {
-		if n.Split != nil {
-			walk(&n.Split.Before)
-			walk(&n.Split.After)
-		} else if n.BlockID != "" {
-			ids = append(ids, n.BlockID)
-		}
-	}
-	add := func(l *rex.Layer) {
-		if l.Layout != nil {
-			walk(l.Layout)
-			return
-		}
-		for _, b := range l.Blocks {
-			ids = append(ids, b.BlockID)
-		}
-	}
 	tiled := w.Tiled()
-	if tiled != nil {
-		add(tiled)
-	}
 	var floats []*rex.Layer
 	for i := range w.Layers {
 		if l := &w.Layers[i]; l != tiled {
@@ -410,8 +388,29 @@ func paneOrder(w *rex.Window) []string {
 		}
 	}
 	slices.SortStableFunc(floats, func(a, b *rex.Layer) int { return strings.Compare(a.LayerID, b.LayerID) })
+	ids := tiledOrder(w)
 	for _, l := range floats {
-		add(l)
+		ids = append(ids, layerOrder(l)...)
+	}
+	return ids
+}
+
+// tiledOrder is paneOrder without the floating panes.
+func tiledOrder(w *rex.Window) []string {
+	if t := w.Tiled(); t != nil {
+		return layerOrder(t)
+	}
+	return nil
+}
+
+// layerOrder is a layer's blocks in layout order, or as listed without one.
+func layerOrder(l *rex.Layer) []string {
+	if l.Layout != nil {
+		return layout.Blocks(l.Layout)
+	}
+	var ids []string
+	for _, b := range l.Blocks {
+		ids = append(ids, b.BlockID)
 	}
 	return ids
 }

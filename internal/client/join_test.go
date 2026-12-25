@@ -8,7 +8,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/RESPRiT/trex/internal/command"
 	"github.com/RESPRiT/trex/internal/rex"
 )
 
@@ -92,7 +91,6 @@ func TestJoinPaneRefusals(t *testing.T) {
 		"join-pane -d":      true,
 		"join-pane -f":      true,
 		"move-pane -s :1":   true, // a later step
-		"break-pane":        true,
 		"join-pane -l 101%": false,
 		"join-pane -l x%":   false,
 		"join-pane -x":      false,
@@ -229,26 +227,4 @@ func TestJoinPaneList(t *testing.T) {
 			t.Errorf("%d lists still waiting", n)
 		}
 	})
-}
-
-// break-pane stays out until Rex moves a pane to a new window in one
-// call: tmux's name and alias say not supported, and prefix !, which
-// tmux binds to it, is unbound.
-func TestBreakPaneUnsupported(t *testing.T) {
-	c, rec := testClient(t, "ctrl+b")
-	for _, line := range []string{"break-pane", "breakp -d", "break-pane -s :1"} {
-		err := runCmd(c, SrcPrompt, line)
-		if !errors.Is(err, command.ErrUnsupported) || err.Error() != "not supported in trex: break-pane" {
-			t.Errorf("%s: %v", line, err)
-		}
-	}
-	tables, err := defaultTables()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b := tables.Find("prefix").Lookup("!"); b != nil {
-		t.Errorf("prefix ! bound to %s", b.Cmds)
-	}
-	press(c, "ctrl+b", "!")
-	checkCalls(t, "prefix !", rec.calls)
 }

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -209,10 +210,10 @@ func (l *fakeLink) apply(tc thenCall) thenCall {
 // answer answers an applied GoThen call with its revision.
 func (l *fakeLink) answer(tc thenCall) {
 	l.mu.Lock()
-	bare := l.noRevision[tc.method]
+	bare, reply := l.noRevision[tc.method], l.replies[tc.method]
 	l.mu.Unlock()
 	if l.srv == nil || bare {
-		tc.then(json.RawMessage(`{}`), nil)
+		tc.then(json.RawMessage(cmp.Or(reply, `{}`)), nil)
 		return
 	}
 	if tc.win != "" {

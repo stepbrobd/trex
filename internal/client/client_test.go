@@ -462,11 +462,15 @@ func TestDefaultBindings(t *testing.T) {
 		"@": `if-shell -F '#{pane_floating_flag}' join-pane 'break-pane -W'`,
 		"[": "copy-mode", "PPage": "copy-mode -u",
 		":": "command-prompt", "?": "list-keys -N", "q": "display-panes",
-		",": `command-prompt -I '#W' "rename-window -- '%%'"`,
-		"$": `command-prompt -I '#S' "rename-session -- '%%'"`,
-		".": `command-prompt -T target "move-window -t '%%'"`,
-		"x": `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`,
-		"&": `confirm-before -p 'kill-window #W? (y/n)' kill-window`,
+		",":     `command-prompt -I '#W' "rename-window -- '%%'"`,
+		"$":     `command-prompt -I '#S' "rename-session -- '%%'"`,
+		".":     `command-prompt -T target "move-window -t '%%'"`,
+		"Space": "next-layout", "E": "select-layout -E", "C-o": "rotate-window", "M-o": "rotate-window -D", "!": "break-pane",
+		"M-1": "select-layout even-horizontal", "M-2": "select-layout even-vertical", "M-3": "select-layout main-horizontal",
+		"M-4": "select-layout main-vertical", "M-5": "select-layout tiled", "M-6": "select-layout main-horizontal-mirrored",
+		"M-7": "select-layout main-vertical-mirrored",
+		"x":   `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`,
+		"&":   `confirm-before -p 'kill-window #W? (y/n)' kill-window`,
 	}
 	for i := range 10 {
 		want[strconv.Itoa(i)] = "select-window -t :=" + strconv.Itoa(i)
@@ -490,12 +494,6 @@ func TestDefaultBindings(t *testing.T) {
 		// tmux's -r: the arrows, plain, with C- and with M-.
 		if rep := strings.HasSuffix(b.Key, "Up") || strings.HasSuffix(b.Key, "Down") || strings.HasSuffix(b.Key, "Left") || strings.HasSuffix(b.Key, "Right"); b.Repeat != rep {
 			t.Errorf("binding %s: repeat %v, want %v", b.Key, b.Repeat, rep)
-		}
-	}
-	// rotate-window isn't built: tmux's keys for it stay unbound.
-	for _, k := range []string{"C-o", "M-o"} {
-		if b := tables.Find("prefix").Lookup(k); b != nil {
-			t.Errorf("%s bound to %q", k, b.Cmds.String())
 		}
 	}
 

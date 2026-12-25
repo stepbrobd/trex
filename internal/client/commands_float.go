@@ -27,8 +27,8 @@ func init() {
 		Usage: "[-dM] [-T title] [-x width] [-y height] [-X x-position] [-Y y-position] [-t target-pane]", ViewChanging: true,
 		Check: checkAll(checkNoShellCommand("new-pane"), checkSizes("new-pane", "xyXY"))}, cmdNewPane)
 	commands.Register(command.Spec{Name: "break-pane", Alias: "breakp", Flags: "dWs:x:y:X:Y:",
-		Usage: "-W [-d] [-s src-pane] [-x width] [-y height] [-X x-position] [-Y y-position]", ViewChanging: true,
-		Check: checkAll(checkBreakPane, checkSizes("break-pane", "xyXY"))}, cmdBreakPane)
+		Usage: "[-dW] [-s src-pane] [-x width] [-y height] [-X x-position] [-Y y-position]", ViewChanging: true,
+		Check: checkSizes("break-pane", "xyXY")}, cmdBreakPane)
 	commands.Register(command.Spec{Name: "move-pane", Alias: "movep", Flags: "MU?D?L?R?X:Y:P:z:t:",
 		Usage:        "[-M] [-D [lines]] [-L [columns]] [-P position] [-R [columns]] [-t target-pane] [-U [lines]] [-X x-position] [-Y y-position] [-z z-index]",
 		ViewChanging: true, Check: checkMovePane}, cmdMovePane)
@@ -36,6 +36,7 @@ func init() {
 
 	bindDefault("prefix", "*", "new-pane", "New floating pane")
 	bindDefault("prefix", "g", "switch-client -T move", "Move a floating pane")
+	bindDefault("prefix", "!", "break-pane", "Break pane to a new window")
 	bindDefault("prefix", "@", `if-shell -F "#{pane_floating_flag}" "join-pane" "break-pane -W"`, "Toggle pane between floating and tiled")
 	// tmux 3.8's move table, but for its two menus (, and .), which
 	// trex lacks: display-menu isn't supported.
@@ -105,15 +106,6 @@ func cellsOf(s string, total int) int {
 		return total * n / 100
 	}
 	return n
-}
-
-// checkBreakPane: break-pane only floats a pane (-W): Rex has no call
-// that makes a new window of a pane.
-func checkBreakPane(a *command.Args) error {
-	if !a.Has('W') {
-		return fmt.Errorf("%w: break-pane", command.ErrUnsupported)
-	}
-	return nil
 }
 
 // positions are move-pane -P's places: the box's column and row in an
@@ -311,8 +303,9 @@ func cmdNewPane(x *Ctx, a *command.Args) error {
 	return nil
 }
 
-// cmdBreakPane -W floats -s's pane (the current one), with new-pane's
-// sizes and positions, and focuses it unless -d.
+// cmdBreakPane moves -s's pane (the current one) to a window of its own, or
+// with -W floats it, with new-pane's sizes and positions; it is then
+// focused unless -d.
 func cmdBreakPane(x *Ctx, a *command.Args) error {
 	block, err := x.PaneArg(a, 's')
 	if err != nil || block == "" {
@@ -321,6 +314,9 @@ func cmdBreakPane(x *Ctx, a *command.Args) error {
 	w := x.c.windowOf(block)
 	if w == nil {
 		return errors.New("can't find pane")
+	}
+	if !a.Has('W') {
+		return x.breakPane(a, w, block)
 	}
 	if _, floating := layerOf(w, block); floating {
 		return errors.New("break-pane: pane is already floating")

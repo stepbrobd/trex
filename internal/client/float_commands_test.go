@@ -89,7 +89,6 @@ func TestBreakPane(t *testing.T) {
 		focusCall(blkL))
 	floatCmd(t, nil, "break-pane -d -W -s .0 -x 10 -y 4 -X 0 -Y 0", "",
 		jcall(t, "session.float_block", map[string]any{"session_id": "sess", "block_id": blkL, "bounds": boundsOf(layout.Rect{W: 10, H: 4})}))
-	floatCmd(t, nil, "break-pane", "not supported in trex: break-pane")
 	floatCmd(t, nil, "break-pane -W", "break-pane: pane is already floating")
 }
 

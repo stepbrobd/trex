@@ -445,17 +445,6 @@ func leaves(n *rex.Node) int {
 	return leaves(&n.Split.Before) + leaves(&n.Split.After)
 }
 
-// clone copies a tree, so a test can change its ratios.
-func clone(n rex.Node) rex.Node {
-	if n.Split == nil {
-		return n
-	}
-	s := *n.Split
-	s.Before, s.After = clone(s.Before), clone(s.After)
-	n.Split = &s
-	return n
-}
-
 // Moving a line never takes a side below the cells its own splits need:
 // (x / y) / z, z's top border dragged all the way up, stops with x and y
 // one row each, as tmux stops it, where a one-cell minimum hid y.

@@ -338,7 +338,6 @@ var resizeDirs = []struct {
 // presses quicker than the view add up and a list waits for the resize
 // it asked. A pane with no border that way changes nothing, as in tmux.
 func resizeTiled(x *Ctx, a *command.Args, win *rex.Window, block string) error {
-	c := x.c
 	n, err := resizeAdjustment(a)
 	if err != nil {
 		return err
@@ -352,15 +351,7 @@ func resizeTiled(x *Ctx, a *command.Args, win *rex.Window, block string) error {
 	if err != nil {
 		return err
 	}
-	if win.TiledZoomedBlockID != "" {
-		// TODO: with the window's focus on a floating pane, this names
-		// the floating layers' zoom, not the layout's: repro: zoom a
-		// tiled pane, focus a float, resize-pane -t :.0 -R.
-		x.goView("session.zoom_block", map[string]any{"session_id": c.session, "window_id": win.WindowID, "zoom": false})
-	}
-	unzoomed := *win
-	unzoomed.TiledZoomedBlockID = ""
-	lay := layout.Compute(&unzoomed, area)
+	lay := x.unzoomed(win)
 	pane := slices.IndexFunc(lay.Panes, func(p layout.Pane) bool { return p.BlockID == block })
 	if pane < 0 {
 		return nil // too small to show
@@ -458,11 +449,10 @@ func cmdSwapPane(x *Ctx, a *command.Args) error {
 	}
 	src := ""
 	if a.Has('D') || a.Has('U') {
-		// A tiled pane swaps with the next tiled one (paneOrder's tiled
-		// panes), never a floating one.
+		// A tiled pane swaps with the next tiled one, never a floating one.
 		order := paneOrder(dw)
 		if tiledBlock(dw, dst) {
-			order = slices.DeleteFunc(order, func(b string) bool { return !tiledBlock(dw, b) })
+			order = tiledOrder(dw)
 		}
 		i := slices.Index(order, dst)
 		if i < 0 {
@@ -484,14 +474,9 @@ func cmdSwapPane(x *Ctx, a *command.Args) error {
 		return errors.New("swap-pane: floating panes are not supported yet")
 	}
 	if !a.Has('Z') {
-		ws := []*rex.Window{dw}
+		x.unzoom(dw)
 		if sw != dw {
-			ws = append(ws, sw)
-		}
-		for _, w := range ws {
-			if w.TiledZoomedBlockID != "" {
-				x.goView("session.zoom_block", map[string]any{"session_id": c.session, "window_id": w.WindowID, "zoom": false})
-			}
+			x.unzoom(sw)
 		}
 	}
 	focused := ""
