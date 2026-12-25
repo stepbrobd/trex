@@ -3,11 +3,11 @@ module github.com/RESPRiT/trex
 go 1.27.4
 
 require (
-	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
+	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
 	github.com/clipperhouse/displaywidth v0.11.0
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.17
 	go.mitchellh.com/libghostty v0.0.0-20261123035439-5bbe1d0d0990
-	golang.org/x/term v0.48.0
+	golang.org/x/term v0.49.0
 )
 
 require (
@@ -23,5 +23,5 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
