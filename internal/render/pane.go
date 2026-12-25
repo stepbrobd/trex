@@ -834,6 +834,19 @@ func convertStyle(st *libghostty.Style) Style {
 			s.Attrs |= fl.a
 		}
 	}
+	if s.Attrs&AttrUnderline != 0 {
+		s.LineColor = convertColor(st.UnderlineColor())
+		switch st.Underline() {
+		case libghostty.UnderlineDouble:
+			s.Line = 2
+		case libghostty.UnderlineCurly:
+			s.Line = 3
+		case libghostty.UnderlineDotted:
+			s.Line = 4
+		case libghostty.UnderlineDashed:
+			s.Line = 5
+		}
+	}
 	return s
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,10 @@ type Renderer struct {
 	// Truecolor enables 24-bit color; otherwise RGB colors are reduced to
 	// the 256-color palette.
 	Truecolor bool
+
+	// Underlines writes the kinds and colours of underlines; otherwise
+	// they are plain ones (StyledUnderlines).
+	Underlines bool
 
 	// Mouse makes Enter turn on mouse reporting and Leave turn it off;
 	// SetMouse changes it at runtime.
@@ -728,6 +733,13 @@ func (r *Renderer) setLink(l *Link) {
 	r.link = l
 }
 
+// StyledUnderlines reports whether the terminal TERM names has underlines
+// of several kinds and colours. Another may take their codes for others.
+func StyledUnderlines(term string) bool {
+	return slices.ContainsFunc([]string{"ghostty", "kitty", "wezterm", "alacritty", "foot", "tmux", "rex"},
+		func(s string) bool { return strings.Contains(term, s) })
+}
+
 func (r *Renderer) setStyle(s Style) {
 	if r.styleKnown && r.style == s {
 		return
@@ -750,6 +762,26 @@ func (r *Renderer) setStyle(s Style) {
 	}
 	r.writeColor(s.Fg, 30, 90, "38")
 	r.writeColor(s.Bg, 40, 100, "48")
+	if r.Underlines && a&AttrUnderline != 0 {
+		if s.Line != 0 {
+			b.WriteString(";4:")
+			r.writeInt(int(s.Line))
+		}
+		switch c := s.LineColor; {
+		case c.Kind == ColorPalette:
+			b.WriteString(";58:5:")
+			r.writeInt(int(c.V))
+		case c.Kind == ColorRGB && r.Truecolor:
+			b.WriteString(";58:2:")
+			for _, v := range []uint32{c.V >> 16, c.V >> 8, c.V} {
+				b.WriteByte(':')
+				r.writeInt(int(v & 0xff))
+			}
+		case c.Kind == ColorRGB:
+			b.WriteString(";58:5:")
+			r.writeInt(rgbTo256(c.V))
+		}
+	}
 	b.WriteByte('m')
 	r.style, r.styleKnown = s, true
 }

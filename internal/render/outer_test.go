@@ -325,3 +325,37 @@ func TestNarrowNonASCIIEchoPlaced(t *testing.T) {
 		}
 	}
 }
+
+// The kinds and colours of a pane's underlines reach a terminal that has
+// them; another gets plain ones.
+func TestStyledUnderlines(t *testing.T) {
+	const pane = "\x1b[4ma\x1b[4:2mb\x1b[4:3mc\x1b[4:4md\x1b[4:5me\x1b[58:5:9mf\x1b[58:2::1:2:3mg\x1b[59mh\x1b[24mi\x1b[58:5:9mj"
+	in := drawPane(t, newDrawer(t), paneTerm(t, 12, 1, pane), 12, 1, "p")
+	for _, styled := range []bool{true, false} {
+		var out bytes.Buffer
+		r := New(&out)
+		r.Truecolor, r.Underlines = true, styled
+		if err := r.Draw(in); err != nil {
+			t.Fatal(err)
+		}
+		got := drawPane(t, newDrawer(t), paneTerm(t, 12, 1, out.String()), 12, 1, "p")
+		for x := range 10 {
+			want := in.At(x, 0).Style
+			if !styled {
+				want.Line, want.LineColor = 0, Color{}
+			}
+			if s := got.At(x, 0).Style; s != want {
+				t.Errorf("styled %v, column %d: %+v, want %+v", styled, x, s, want)
+			}
+		}
+		if !styled && strings.ContainsRune(out.String(), ':') {
+			t.Errorf("a terminal without them got %q", out.String())
+		}
+	}
+	if s := in.At(2, 0).Style; s.Line != 3 {
+		t.Errorf("the pane's curly underline is %+v", s)
+	}
+	if StyledUnderlines("xterm-256color") || !StyledUnderlines("xterm-ghostty") {
+		t.Error("terminals")
+	}
+}

@@ -37,7 +37,16 @@ const (
 type Style struct {
 	Fg, Bg Color
 	Attrs  Attr
+	// Line is the kind of underline AttrUnderline is and LineColor its
+	// colour, the text's by default. Only a terminal that has them gets
+	// them (Renderer.Underlines).
+	Line      Underline
+	LineColor Color
 }
+
+// Underline is a kind of underline, as SGR 4:n numbers it; zero is the
+// plain one.
+type Underline uint8
 
 // Link is a hyperlink (OSC 8) over a run of cells. Only a PaneDrawer makes
 // one, and its id and URI are safe to write as they are. Cells of one link

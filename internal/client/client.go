@@ -408,7 +408,7 @@ var (
 	restoreTerm = term.Restore
 	newTerminal = func(out *os.File, truecolor, mouse bool) terminal {
 		r := render.New(out)
-		r.Truecolor, r.Mouse = truecolor, mouse
+		r.Truecolor, r.Mouse, r.Underlines = truecolor, mouse, render.StyledUnderlines(os.Getenv("TERM"))
 		return r
 	}
 	inputOf     = func(in *os.File) io.Reader { return in }
