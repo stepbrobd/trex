@@ -156,6 +156,23 @@ func TestRotateWindow(t *testing.T) {
 	}
 }
 
+// new-window -a puts the window after the current one, the last place
+// needing no move.
+func TestNewWindowAfter(t *testing.T) {
+	c, rec := testClient(t, "")
+	rec.replies = map[string]string{"session.new_window": `{"window_id":"w9","block_ids":["b9"],"revision":2}`}
+	mustRun(t, c, "new-window -ad")
+	pump(c)
+	checkCalls(t, "new-window -ad", rec.calls,
+		call{"session.new_window", `{"focus":false,"layout":` + shellJSON + `,"session_id":"sess"}`}, moveWin("w9", "w1"))
+	setWin(c, "w1")
+	rec.calls = nil
+	mustRun(t, c, "new-window -ad")
+	pump(c)
+	checkCalls(t, "from the last window", rec.calls,
+		call{"session.new_window", `{"focus":false,"layout":` + shellJSON + `,"session_id":"sess"}`})
+}
+
 // break-pane makes a window with a shell, moves the pane there and closes
 // the shell.
 func TestBreakPaneWindow(t *testing.T) {

@@ -13,8 +13,8 @@ import (
 )
 
 func init() {
-	commands.Register(command.Spec{Name: "new-window", Alias: "neww", Flags: "c:dn:", MaxArgs: -1,
-		Usage: "[-d] [-c start-directory] [-n window-name] [shell-command [argument ...]]", ViewChanging: true}, cmdNewWindow)
+	commands.Register(command.Spec{Name: "new-window", Alias: "neww", Flags: "ac:dn:", MaxArgs: -1,
+		Usage: "[-ad] [-c start-directory] [-n window-name] [shell-command [argument ...]]", ViewChanging: true}, cmdNewWindow)
 	commands.Register(command.Spec{Name: "next-window", Alias: "next", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdNextWindow)
 	commands.Register(command.Spec{Name: "previous-window", Alias: "prev", Flags: "a", Usage: "[-a]", ViewChanging: true}, cmdPreviousWindow)
 	commands.Register(command.Spec{Name: "select-window", Alias: "selectw", Flags: "lTt:", Usage: "[-lT] [-t target-window]", ViewChanging: true}, cmdSelectWindow)
@@ -48,18 +48,32 @@ func init() {
 
 // cmdNewWindow makes a window. Without -d the server makes it the active
 // one, so trex says first which it shows: keys typed before the new view
-// then go to the new window, not to the one trex would assert for them.
+// then go to the new window, not to the one trex would assert for them. The
+// server puts it last, from where -a moves it to after trex's.
 func cmdNewWindow(x *Ctx, a *command.Args) error {
 	p := map[string]any{"session_id": x.c.session, "layout": shellLayout(a)}
 	if name, ok := a.Get('n'); ok {
 		p["window_label"] = name
 	}
+	ws := x.c.view.Windows
+	next := windowIndex(ws, x.c.win) + 1
+	then := func(result json.RawMessage, err error) {
+		var r struct {
+			WindowID string `json:"window_id"`
+		}
+		if a.Has('a') && next < len(ws) && err == nil && json.Unmarshal(result, &r) == nil {
+			x.goView("session.move_window", moveWindowPayload(x, r.WindowID, ws[next].WindowID))
+		}
+		if !a.Has('d') {
+			x.newWindowMade(result, err)
+		}
+	}
 	if a.Has('d') {
 		p["focus"] = false
-		x.goView("session.new_window", p)
+		x.goViewThen("session.new_window", p, then)
 		return nil
 	}
-	x.goViewAsserted("session.new_window", p, x.newWindowMade)
+	x.goViewAsserted("session.new_window", p, then)
 	return nil
 }
 
