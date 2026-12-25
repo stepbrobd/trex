@@ -1,8 +1,10 @@
 package client
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -180,9 +182,7 @@ func cmdRenameWindow(x *Ctx, a *command.Args) error {
 // trex then selects it (selectWindow). -r renumbers in tmux; here windows are
 // always numbered without gaps, so it succeeds doing nothing (its -t
 // must name the attached session). A window already in place sends no
-// move.
-// TODO: a window already at the target is selected with no move, where
-// tmux refuses: repro: move-window -s 2 -t 2 from window 0 (tmux: same index: 2).
+// move, and is refused as in tmux if -t names it.
 func cmdMoveWindow(x *Ctx, a *command.Args) error {
 	if a.Has('r') {
 		if t, ok := a.Get('t'); ok {
@@ -254,6 +254,8 @@ func moveDest(x *Ctx, a *command.Args, from int) (int, error) {
 	}
 	p := windowIndex(x.c.view.Windows, w.WindowID)
 	switch {
+	case !rel && p == from:
+		return 0, fmt.Errorf("same index: %d", x.c.windowNumbers().shown(p))
 	case !rel || p == from:
 		return p, nil
 	case p > from:
@@ -321,14 +323,9 @@ func moveWindowPayload(x *Ctx, window, before string) map[string]any {
 // happened, and the later window stands before the earlier one only
 // (the focus, sent with the second, stands too).
 //
-// trex's window is then as tmux leaves the current one: the current
-// place stays current, so if one of the two was trex's window, the other
-// one becomes it; with -d, the -s window does. trex selects it after the
-// last move (selectWindow). The same window twice does nothing, as in
-// tmux.
-// TODO: the selection reads as a window switch to focusTrack, so the
-// window swapped away becomes the last one, where tmux keeps the last
-// window: repro: current b, last a, swap-window -s 1 -t 2 (- on b, tmux: a).
+// The current and the last window are places in tmux, which stay as they
+// are, so either of the two in one becomes the other; with -d, the -s
+// window is then selected. The same window twice does nothing, as in tmux.
 func cmdSwapWindow(x *Ctx, a *command.Args) error {
 	src, err := x.WindowArg(a, 's')
 	if err != nil || src == nil {
@@ -341,14 +338,18 @@ func cmdSwapWindow(x *Ctx, a *command.Args) error {
 	if src.WindowID == dst.WindowID {
 		return nil
 	}
-	active := x.c.win
-	switch {
-	case a.Has('d'):
-		active = src.WindowID
-	case active == src.WindowID:
-		active = dst.WindowID
-	case active == dst.WindowID:
-		active = src.WindowID
+	from, to := src.WindowID, dst.WindowID
+	swapped := func() {
+		t, other := &x.c.track, map[string]string{from: to, to: from}
+		for i, id := range t.windows {
+			t.windows[i] = cmp.Or(other[id], id)
+		}
+		t.active = cmp.Or(other[x.c.win], x.c.win)
+		show := t.active
+		if a.Has('d') {
+			show = from
+		}
+		x.selectWindow(show)
 	}
 	ws := x.c.view.Windows
 	lo, hi := windowIndex(ws, src.WindowID), windowIndex(ws, dst.WindowID)
@@ -362,7 +363,7 @@ func cmdSwapWindow(x *Ctx, a *command.Args) error {
 	}
 	if hi == lo+1 {
 		x.goView("session.move_window", moveWindowPayload(x, later, first))
-		x.selectWindow(active)
+		swapped()
 		return nil
 	}
 	x.goViewThen("session.move_window", moveWindowPayload(x, later, first), func(_ json.RawMessage, err error) {
@@ -370,7 +371,7 @@ func cmdSwapWindow(x *Ctx, a *command.Args) error {
 			return // refused (shown), lost or replaced: nothing more
 		}
 		x.goView("session.move_window", moveWindowPayload(x, first, after))
-		x.selectWindow(active)
+		swapped()
 	})
 	return nil
 }

@@ -93,7 +93,8 @@ func applyMoves(t *testing.T, order []string, calls []call) []string {
 
 // move-window -t N, from every position to every other of four windows,
 // with base-index 0 and 1: the window ends up at position N as shown,
-// the others in their order, with one call (none if it is there).
+// the others in their order, with one call (none if it is there, which is
+// an error).
 func TestMoveWindowEveryPair(t *testing.T) {
 	ids := []string{"w0", "w1", "w2", "w3"}
 	for _, base := range []int{0, 1} {
@@ -104,7 +105,7 @@ func TestMoveWindowEveryPair(t *testing.T) {
 				setWin(c, ids[from])
 				rec.calls = nil
 				line := "move-window -t " + strconv.Itoa(to+base)
-				if err := runCmd(c, SrcPrompt, line); err != nil {
+				if err := runCmd(c, SrcPrompt, line); (err != nil) != (from == to) {
 					t.Fatalf("%s: %v", line, err)
 				}
 				want := slices.Delete(slices.Clone(ids), from, from+1)
@@ -175,8 +176,8 @@ func TestMoveWindowCalls(t *testing.T) {
 		{0, "move-window -d -s 3 -t 0", []call{moveWin("w3", "w0")}, ""},
 		{0, "move-window -s d", []call{focusWin("w3")}, ""}, // the last already: no move
 		{0, "move-window -s 0", []call{moveWin("w0", ""), focusWin("w0")}, ""},
-		{0, "move-window -s 2 -t 2", []call{focusWin("w2")}, ""},
-		{0, "move-window -d -s 2 -t 2", nil, ""},
+		{0, "move-window -s 2 -t 2", nil, "same index: 2"},
+		{1, "move-window -t c -s c", nil, "same index: 3"},
 		{0, "move-window -d", []call{moveWin("w1", "")}, ""},
 		// -a after, -b before the target (the current window without -t);
 		// -b wins.
@@ -363,7 +364,8 @@ func checkSynced(t *testing.T, c *Client, f *fakeRex) {
 
 // On the fake server: trex's window (* in the orders) and the last
 // window are by ID, so they follow the windows moved; a window moved by
-// -s is selected, and the one it replaces becomes the last.
+// -s is selected, and the one it replaces becomes the last. swap-window
+// leaves the current and the last place as they are.
 func TestMoveWindowOnServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, _ := moveClient(t)
@@ -375,8 +377,9 @@ func TestMoveWindowOnServer(t *testing.T) {
 			{"move-window -t 3", []string{"w1", "w2", "w3", "w0*"}, "w0", "w1"},
 			{"move-window -s 2 -t 0", []string{"w3*", "w1", "w2", "w0"}, "w3", "w0"},
 			{"move-window -d -s 3 -t 1", []string{"w3*", "w0", "w1", "w2"}, "w3", "w0"},
-			{"swap-window -s 0 -t 3", []string{"w2*", "w0", "w1", "w3"}, "w2", "w3"},
+			{"swap-window -s 0 -t 3", []string{"w2*", "w0", "w1", "w3"}, "w2", "w0"},
 			{"swap-window -d -s 1 -t 2", []string{"w2", "w1", "w0*", "w3"}, "w0", "w2"},
+			{"swap-window -d -t 0", []string{"w0*", "w1", "w2", "w3"}, "w0", "w2"},
 		}
 		for _, s := range steps {
 			if err := runOnLoop(t, c, SrcPrompt, s.line); err != nil {
