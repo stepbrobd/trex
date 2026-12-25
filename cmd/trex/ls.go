@@ -8,10 +8,14 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-// lsTimeout is how long trex ls waits for the hosts, all at once, and
-// trex for this machine's server when it looks up hosts or sessions there
-// before connecting elsewhere.
-const lsTimeout = 3 * time.Second
+// lsTimeout is how long trex waits for this machine's server when it looks
+// up hosts or sessions there before connecting elsewhere, and hostsTimeout
+// how long trex ls waits for the hosts, all at once: ssh to a busy machine
+// takes seconds.
+const (
+	lsTimeout    = 3 * time.Second
+	hostsTimeout = 10 * time.Second
+)
 
 // rows is trex ls's table: this server's sessions, then each host's, as
 // LABEL@HOST, which trex attach takes, then a row for each host that

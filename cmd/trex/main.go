@@ -289,7 +289,7 @@ func (a *app) list(ctx context.Context, local bool) error {
 	var listings []hosts.Listing
 	var listErr error
 	if !local {
-		ctx, cancel := context.WithTimeout(ctx, lsTimeout)
+		ctx, cancel := context.WithTimeout(ctx, hostsTimeout)
 		listings, listErr = hosts.ListAll(ctx, conn, version)
 		cancel()
 	}
@@ -301,7 +301,7 @@ func (a *app) list(ctx context.Context, local bool) error {
 	}
 	for _, l := range listings {
 		if errors.Is(l.Err, hosts.ErrTimedOut) {
-			l.Err = fmt.Errorf("no answer within %v", lsTimeout)
+			l.Err = fmt.Errorf("no answer within %v", hostsTimeout)
 		}
 		if l.Err != nil {
 			fmt.Fprintf(os.Stderr, "trex: %s: %s\n", safeText(l.Host), safeText(l.Err.Error()))
