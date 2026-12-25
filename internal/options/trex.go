@@ -43,7 +43,6 @@ var trexOptions = map[string]struct {
 	"status-bg":       {},
 	"status-fg":       {},
 	// The status line's format (internal/client/bar.go).
-	// TODO: status-format's lines after the first aren't drawn.
 	"status-format":                {},
 	"status-justify":               {},
 	"status-interval":              {},

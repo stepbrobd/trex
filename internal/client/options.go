@@ -218,7 +218,6 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		c.barTimerChanged()
 	case "status":
 		if v := c.opt.String("status"); v != "on" && v != "off" {
-			// TODO: tmux's 2 to 5 lines (status-format's other lines).
 			c.skip(x, "status "+v+": only one status line")
 		}
 		fallthrough

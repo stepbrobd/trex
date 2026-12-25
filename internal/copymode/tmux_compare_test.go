@@ -3,7 +3,7 @@
 // The tmux comparison: runs copyCases, and random command sequences,
 // through a real tmux and checks this package does the same. It generated
 // the expectations in copyCases. It needs tmux 3.8 on PATH and never runs
-// in the default make test:
+// in the default go test:
 //
 //	go test -tags tmuxcompare -run TmuxCompare -timeout 30m ./internal/copymode
 //

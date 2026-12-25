@@ -464,7 +464,6 @@ Re-read, in the new version's Unicode Character Database:
   - HangulSyllableType.txt: hangulTypes (and joinsLeft's and endsInL's ranges);
 and update scanMissed in renderer_test.go, and the version named in celltext.go's
 comments and here. Then run every check of the classes, the scan of every code point included:
-  TREX_SCAN_ALL=1 go test ./internal/render -run 'TestOuterScan|TestClassesAgainstOracle|TestHandWrittenClasses|TestMayExtend|TestJoinsLeftHangul|TestExtendsLeft|TestPrependShifts'
-(with PKG_CONFIG and PKG_CONFIG_PATH set for libghostty-vt, as make test sets them).`, unicode.Version)
+  TREX_SCAN_ALL=1 go test ./internal/render -run 'TestOuterScan|TestClassesAgainstOracle|TestHandWrittenClasses|TestMayExtend|TestJoinsLeftHangul|TestExtendsLeft|TestPrependShifts'`, unicode.Version)
 	}
 }
