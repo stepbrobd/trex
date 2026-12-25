@@ -445,7 +445,8 @@ func (p *condParser) eachWindow(s string) (string, error) {
 }
 
 // substitute is #{s/pattern/text/flags:...}: every match of a regular
-// expression in v replaced, \1 to \9 in text being its groups.
+// expression in v replaced, \1 to \9 in text being its groups and \0 all
+// of it.
 func (p *condParser) substitute(v string, args []string) (string, error) {
 	if len(args) < 2 {
 		return "", unsupportedf("#{s/...} takes a pattern and a replacement")
@@ -456,7 +457,7 @@ func (p *condParser) substitute(v string, args []string) (string, error) {
 		return v, nil // tmux leaves the value as it is
 	}
 	text := strings.ReplaceAll(args[1], "$", "$$")
-	for n := 1; n <= 9; n++ {
+	for n := range 10 {
 		d := strconv.Itoa(n)
 		text = strings.ReplaceAll(text, `\`+d, "${"+d+"}")
 	}

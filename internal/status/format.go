@@ -20,17 +20,6 @@ type Format struct {
 	// (a colour or an attribute, lower case) to st, or reports false for
 	// one it doesn't know.
 	Word func(st *render.Style, word string) bool
-	// Drawn, if set, is where the row is kept to be drawn again while Text,
-	// the row's style and its width stay the same.
-	Drawn *Drawn
-}
-
-// Drawn is a row as last drawn from a format. The zero value holds none.
-type Drawn struct {
-	text   string
-	base   render.Style
-	cells  []render.Cell
-	ranges []Range
 }
 
 // MessageStyle is how a message or an indicator is drawn when message-style
@@ -65,7 +54,10 @@ func DrawBar(f *render.Frame, y int, m Model) Layout {
 	if msg != "" && m.MessageStyle == nil {
 		return Draw(f, y, m)
 	}
-	m.Message = ""
+	alert := m.Alert
+	if m.Message = ""; msg != "" {
+		m.Alert = nil // it goes before the message
+	}
 	var lay Layout
 	if m.Format == nil {
 		lay = Draw(f, y, m)
@@ -79,7 +71,7 @@ func DrawBar(f *render.Frame, y int, m Model) Layout {
 		f.Fill(0, y, f.W, 1, render.Cell{Text: " ", Width: 1, Style: render.Style{Bg: *c}})
 	}
 	l := line{f: f, y: y, end: f.W}
-	if a := pickAlert(m.Alert, f.W, false); a != "" {
+	if a := pickAlert(alert, f.W, false); a != "" {
 		l.text(a+" ", m.MessageStyle.Style)
 	}
 	l.text(clip(msg, f.W), m.MessageStyle.Style)
@@ -94,18 +86,9 @@ func drawFormat(f *render.Frame, y int, m *Model) Layout {
 		base = *m.Style
 	}
 	lay := Layout{Formatted: true}
-	row := f.Cells[y*f.W : (y+1)*f.W]
-	if k := m.Format.Drawn; k != nil && len(k.cells) == f.W && k.base == base && k.text == m.Format.Text {
-		copy(row, k.cells)
-		lay.Ranges = k.ranges
-	} else {
-		d := formatter{word: m.Format.Word, base: base, def: base, cur: base, focus: -1}
-		d.read(m.Format.Text)
-		lay.Ranges = d.draw(f, y)
-		if k != nil {
-			*k = Drawn{m.Format.Text, base, append(k.cells[:0], row...), lay.Ranges}
-		}
-	}
+	d := formatter{word: m.Format.Word, base: base, def: base, cur: base, focus: -1}
+	d.read(m.Format.Text)
+	lay.Ranges = d.draw(f, y)
 	end := f.W
 	alert := pickAlert(m.Alert, f.W, true)
 	aw := widthUpTo(alert, f.W)
@@ -270,38 +253,18 @@ func Trim(s string, n int, marker string) string {
 }
 
 // Pad fills an expanded format with spaces to n columns on its right, or
-// to -n on its left, as tmux's #{pn:...} does.
+// to -n on its left, as tmux's #{pn:...} does, which counts the text of
+// its styles.
 func Pad(s string, n int) string {
+	w := widthUpTo(s, max(n, -n))
 	if n < 0 {
-		return strings.Repeat(" ", max(-n-Width(s), 0)) + s
+		return strings.Repeat(" ", max(-n-w, 0)) + s
 	}
-	return s + strings.Repeat(" ", max(n-Width(s), 0))
+	return s + strings.Repeat(" ", max(n-w, 0))
 }
 
-// Escape makes s show as it is in a format: a [ after a # starts no style.
-func Escape(s string) string {
-	if !strings.Contains(s, "#[") {
-		return s
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		n := 0
-		for i+n < len(s) && s[i+n] == '#' {
-			n++
-		}
-		if n == 0 {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		b.WriteString(s[i : i+n])
-		if i+n < len(s) && s[i+n] == '[' {
-			b.WriteString(s[i : i+n])
-		}
-		i += n
-	}
-	return b.String()
-}
+// Escape makes s show as it is in a format.
+func Escape(s string) string { return strings.ReplaceAll(s, "#", "##") }
 
 // region is a part of the row that is laid out on its own.
 type region int

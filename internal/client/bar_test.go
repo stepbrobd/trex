@@ -277,6 +277,15 @@ func TestBarNamesAreText(t *testing.T) {
 	if h := c.hit(15, c.barRow()); h.Window != 0 {
 		t.Errorf("on the first window's name: %+v", h)
 	}
+	// Nor do its last # and the format after it make one.
+	c.view.Windows[0].Label = "C#"
+	mustRun(t, c, "set -g status-left ''", "setw -g window-status-current-format '#W#[fg=red]x'")
+	if f, err = c.frame(); err != nil {
+		t.Fatal(err)
+	}
+	if got := barText(barRow(f, c.barRow())); !strings.HasPrefix(got, "C#x ") {
+		t.Errorf("%q", got)
+	}
 }
 
 // What trex doesn't have is empty, runs nothing and is said once.
@@ -383,6 +392,15 @@ func TestBarMessageStyle(t *testing.T) {
 	if text, first, last := show(); !strings.HasPrefix(text, ":work] 0:one*") || first != red || last != statusDefault {
 		t.Errorf("prompt: %q %+v %+v", text, first, last)
 	}
+	// Without a status line there is nothing under them.
+	mustRun(t, c, "set -g status off")
+	if text, _, last := show(); text != ":" || last.Bg != red.Bg {
+		t.Errorf("prompt, status off: %q %+v", text, last)
+	}
+	c.flash("hi")
+	if text, _, last := show(); text != "hi" || last.Bg != red.Bg {
+		t.Errorf("message over the prompt, status off: %q %+v", text, last)
+	}
 }
 
 // mode-style goes over what a selected cell has: its attributes stay but
@@ -400,6 +418,7 @@ func TestModeStyleOver(t *testing.T) {
 		{"fg=green,bg=blue,italics", render.Style{Fg: pal(2), Bg: pal(4), Attrs: cell.Attrs | render.AttrItalic}},
 		{"bg=blue", render.Style{Fg: pal(1), Bg: pal(4), Attrs: cell.Attrs}},
 		{"noattr,bg=blue", render.Style{Fg: pal(1), Bg: pal(4)}},
+		{"none,bg=blue", render.Style{Fg: pal(1), Bg: pal(4), Attrs: cell.Attrs}},
 	} {
 		if tc.set != "" {
 			mustRun(t, c, "set -g mode-style "+tc.set)
@@ -442,7 +461,7 @@ func TestBarFormatMeasured(t *testing.T) {
 		{"#{=3:session_name}", "pro"}, {"#{=-3:session_name}", "obe"}, {"#{=/3:session_name}", "pro"}, {"#{=/3/..:session_name}", "pro.."}, {"#{=/-3/..:session_name}", "..obe"},
 		{"#{=|3|..:session_name}", "pro.."}, {"#{=3:@style}", "#[fg=red]ab#[fg=blue]c"}, {"#{=-3:@style}", "#[fg=red]b#[fg=blue]cd"}, {"#{T;=/3:@style}", "#[fg=red]ab#[fg=blue]c"},
 		{"#{=/3;E:@style}", "#[fg=red]ab#[fg=blue]c"}, {"#{=0:session_name}|", "probe|"}, {"#{=99:session_name}", "probe"}, {"#{=3:@wide}|", "日|"}, {"#{=4:@wide}|", "日本|"}, {"#{=-3:@wide}|", "語|"},
-		{"#{=3:@hash}|", "a##b|"}, {"#{p8:session_name}|", "probe   |"}, {"#{p-8:session_name}|", "   probe|"}, {"#{p2:session_name}|", "probe|"}, {"#{=3;p6:session_name}|", "pro   |"},
+		{"#{=3:@hash}|", "a##b|"}, {"#{p8:session_name}|", "probe   |"}, {"#{p-8:session_name}|", "   probe|"}, {"#{p2:session_name}|", "probe|"}, {"#{p-5:@style}|", "#[fg=red]ab#[fg=blue]cd|"}, {"#{=3;p6:session_name}|", "pro   |"},
 		{"#{=/#{status-left-length}:session_name}", "probe"}, {"#{=3:@long}", "#[fg=red]abc"}, {"#{=-3:@long}", "#[fg=red]#[fg=blue]ghi#[bg=green]"},
 		{"#{=/-3/..:@long}", "..#[fg=red]#[fg=blue]ghi#[bg=green]"}, {"#{w:@long}", "9"}, {"#{n:@long}", "39"}, {"#{=abc}|", "|"}, {"#{=3;l:abcdef}", "abc"},
 		// Escapes and styles.
@@ -459,7 +478,7 @@ func TestBarFormatMeasured(t *testing.T) {
 		{"#S #I #W #F #P", "probe 1 two * 0"}, {"#{session_windows}", "3"}, {"#{window_panes}", "1"},
 		// Strings and numbers.
 		{"#{b:@path}", "c.txt"}, {"#{d:@path}", "/a/b"}, {"#{b:#{d:@path}}", "/a/b"}, {"#{b:d:@path}", ""}, {"#{n:session_name}", "5"}, {"#{w:@wide}", "6"}, {"#{n:@wide}", "9"},
-		{"#{s/o/0/:session_name}", "pr0be"}, {"#{s/a|b/X/:session_name}", "proXe"}, {`#{s/(r)(o)/\2\1/:session_name}`, "porbe"}, {"#{s/O/0/i:session_name}", "pr0be"}, {"#{s|/|_|:@path}", "_a_b_c.txt"},
+		{"#{s/o/0/:session_name}", "pr0be"}, {"#{s/a|b/X/:session_name}", "proXe"}, {`#{s/(r)(o)/\2\1/:session_name}`, "porbe"}, {"#{s/O/0/i:session_name}", "pr0be"}, {`#{s/b/[\0]/:session_name}`, "pro[b]e"}, {"#{s|/|_|:@path}", "_a_b_c.txt"},
 		{"#{s/[/x/:session_name}", "probe"}, {"#{=2;s/r/X/:session_name}", "pX"}, {"#{b;=1:@path}", "c"}, {"#{=1;b:@path}", "c"},
 		{"#{<:a,b}", "1"}, {"#{>:a,b}", "0"}, {"#{<=:a,a}", "1"}, {"#{>=:a,b}", "0"}, {"#{<:10,9}", "1"},
 		{"#{e|+:1,2}", "3"}, {"#{e|-:5,3}", "2"}, {"#{e|*:2,3}", "6"}, {"#{e|/:7,2}", "3"}, {"#{e|/:-7,2}", "-3"}, {"#{e|m:7,2}", "1"}, {"#{e|m:-7,3}", "-1"}, {"#{e|>:10,9}", "1"}, {"#{e|==:07,7}", "1"},
@@ -490,6 +509,10 @@ func TestDisplayFormatsShown(t *testing.T) {
 		if c.message != want {
 			t.Errorf("%s: %q, want %q", s, c.message, want)
 		}
+	}
+	c.view.Windows[0].Label = "a##b#"
+	if mustRun(t, c, "display '#W|#{=4:window_name}'"); c.message != "a##b#|a##b" {
+		t.Errorf("a name with #: %q", c.message)
 	}
 }
 

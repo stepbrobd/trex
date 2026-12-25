@@ -1262,3 +1262,17 @@ func TestDrawStyle(t *testing.T) {
 		t.Errorf("a message's style: %+v", h.At(0, 0).Style)
 	}
 }
+
+// The alert shows once with a message drawn over the status line.
+func TestMessageStyleAlertOnce(t *testing.T) {
+	f := render.NewFrame(60, 1)
+	DrawBar(f, 0, Model{Session: "s", Message: "hi", Alert: []string{"focus: hidden pane"}, MessageStyle: &MessageStyle{},
+		Windows: []Window{{Label: "one", Active: true}}})
+	var b strings.Builder
+	for x := range f.W {
+		b.WriteString(f.At(x, 0).Text)
+	}
+	if got := b.String(); strings.Count(got, "focus:") != 1 || !strings.HasPrefix(got, "focus: hidden pane hi") {
+		t.Errorf("%q", got)
+	}
+}

@@ -47,7 +47,6 @@ type barKept struct {
 	windows []status.Window
 	live    bool
 	text    string
-	drawn   status.Drawn
 }
 
 // barKey is what a line that isn't live depends on, with the windows. The
@@ -84,7 +83,7 @@ func (c *Client) barFormat(m *status.Model) *status.Format {
 		k.key, k.windows, k.live, k.text = key, m.Windows, run.live, run.text
 		c.bar.timed = run.clock
 	}
-	return &status.Format{Text: k.text, Word: applyBarStyle, Drawn: &k.drawn}
+	return &status.Format{Text: k.text, Word: applyBarStyle}
 }
 
 // armBarTimer has the status line drawn again after status-interval, if it
@@ -113,7 +112,11 @@ func (c *Client) messageStyle() *status.MessageStyle {
 	if c.messageOpt.cur == nil {
 		return nil
 	}
-	return &status.MessageStyle{Style: *c.messageOpt.cur, Fill: c.messageOpt.fill}
+	ms := &status.MessageStyle{Style: *c.messageOpt.cur, Fill: c.messageOpt.fill}
+	if ms.Fill == nil && !c.statusOn() {
+		ms.Fill = &ms.Style.Bg // no status line for the rest of the row to show
+	}
+	return ms
 }
 
 // promptStyle is the prompt's style, and the background of the rest of its
@@ -151,7 +154,7 @@ func (c *Client) modeStyle() modeStyle {
 		return modeStyle{styleSelection, true}
 	}
 	v := c.opt.String("mode-style")
-	return modeStyle{*c.modeOpt.cur, strings.Contains(v, "noattr") || strings.Contains(v, "none")}
+	return modeStyle{*c.modeOpt.cur, strings.Contains(v, "noattr")}
 }
 
 // modeStyle is a style put over cells that have their own: a colour it

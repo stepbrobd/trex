@@ -142,10 +142,6 @@ func (c *Client) frame() (*render.Frame, error) {
 		case over && dm.Message == "":
 			dm.Message = " " // the alert alone, on a row like a message's
 		}
-		if ms := dm.MessageStyle; over && ms != nil && ms.Fill == nil {
-			// There is no status line for the rest of the row to show.
-			dm.MessageStyle = &status.MessageStyle{Style: ms.Style, Fill: &ms.Style.Bg}
-		}
 		lay = status.DrawBar(f, row, dm)
 	}
 	c.mouse.statusY, c.mouse.drawn = row, true
