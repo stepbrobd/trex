@@ -46,7 +46,7 @@ func TestLsHosts(t *testing.T) {
 			t.Errorf("%s: stdout\n%s\nstderr %q, status %d", args, out, errOut, code)
 		}
 	}
-	if _, _, code = runLocal(t, local.socket, "-", "ls -x"); code != 2 {
+	if _, _, code = runLocal(t, local.socket, "-", "ls -x"); code != 1 {
 		t.Errorf("ls -x: status %d", code)
 	}
 }

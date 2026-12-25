@@ -13,17 +13,41 @@ Status: proof of concept. Works on Linux and macOS against a local Rex server.
 ## Usage
 
 ```sh
-trex              # attach to the first session
-trex attach work  # attach by label, ID, or ID suffix
+trex                     # attach to the first session, or create one
+trex attach -t work      # attach by label, the start of one, ID, or ID suffix
 trex attach work@studio  # attach to work on the host studio (below)
-trex new [LABEL]  # create a session and attach
-trex ls           # list sessions, here and on each host
+trex new -s work         # create a session called work and attach
+trex new -A -s work      # the same, or attach to it if it exists
+trex ls                  # list sessions, here and on each host
 ```
+
+The commands are tmux's, with its names, aliases, unique prefixes and flags:
+
+| Command | |
+| --- | --- |
+| `attach-session` (`attach`) `[-t session]` | the first session without `-t`, and `-t` itself may be left out |
+| `new-session` (`new`) `[-Ad] [-c dir] [-n window] [-s session]` | runs a shell, and takes no command |
+| `list-sessions` (`ls`) `[-l]` | `-l` leaves the hosts out |
+| `has-session` (`has`) `[-t session]` | |
+| `kill-session [-a] -t session` | `-t` is required, there being no current session |
+| `rename-session` (`rename`) `-t session name` | the same |
+
+Of tmux's own flags there are `-f`, `-S` and `-V`. trex's others are long
+(`trex --help`), and they and `-S` may follow the command. What tmux does
+to windows and panes from a shell (`split-window`, `send-keys`,
+`capture-pane`), `rex` does. In trex itself, `prefix :` takes tmux's
+commands.
+
+`trex completion SHELL` prints a completion script for bash, fish, zsh or
+PowerShell, which completes sessions and hosts too. For
+[carapace](https://carapace.sh), write `trex/cobra@bridge` to
+`~/.config/carapace/choices/trex`.
 
 `trex`, `trex attach` and `trex new` refuse to run inside a pane of the
 server they connect to, as tmux does (`sessions should be nested with
 care, unset $REX_BLOCK to force`, exit status 1); a pane of another
-server is not refused, and `trex ls` works anywhere.
+server is not refused, and the other commands and `trex new -d` work
+anywhere.
 
 trex finds the server through `$REX_SERVER`, or the default socket
 (`$XDG_RUNTIME_DIR/rex/server.sock` on Linux). Pass `-S PATH` to use another.
@@ -129,7 +153,7 @@ nowhere if that cell is empty; others haven't been checked.
 
 Keys go straight to the focused pane (through Rex, so `init.lua` bindings
 apply). trex's own commands follow tmux's defaults, after the prefix
-`C-b` (change it with `-prefix` or `set -g prefix`, below):
+`C-b` (change it with `--prefix` or `set -g prefix`, below):
 
 | Key | Command |
 | --- | --- |
@@ -568,13 +592,13 @@ prefix C-a` then `bind C-a send-prefix` works as in tmux, and
 key), `word-separators`, `automatic-rename`, `set-clipboard` (`on`,
 trex's default: programs' copies and copy mode's reach your terminal;
 `external`, tmux's default: copy mode's only; `off`: neither) and
-`set-titles` (unless `-title=false`), `base-index` and `pane-base-index`
+`set-titles` (unless `--title=false`), `base-index` and `pane-base-index`
 (see targets below), `bell-action` (see bells below),
 `display-panes-time`, `display-panes-colour` and
 `display-panes-active-colour` (see `prefix q` below), and `mouse`, which turns the mouse on or off at
 once (`set -g mouse` toggles; a gesture in progress ends as if the
 pointer had left the terminal: the program gets its release, a
-copy-mode drag stops where it was; `-mouse=false` keeps it off whatever
+copy-mode drag stops where it was; `--mouse=false` keeps it off whatever
 config files say, and `set -gu mouse` goes back to that), and the
 status line's `status`, `status-position`, `status-style`, `status-bg`,
 `status-fg` and what its line shows (`status-format`, `status-left` and
@@ -593,9 +617,9 @@ name for one option.
 As in tmux, `set -g prefix` changes no binding: after `set -g prefix
 C-a`, the default `C-b send-prefix` stays, so `C-a C-b` sends `C-a`, and
 `C-a` pressed twice sends nothing until you `bind C-a send-prefix`.
-`-prefix X` (`-prefix None` for none) stands in for tmux's default
+`--prefix X` (`--prefix None` for none) stands in for tmux's default
 instead: `X` pressed twice sends `X`, and a default binding on `X`, such
-as `d`'s detach for `-prefix d`, is set aside; that binding follows a
+as `d`'s detach for `--prefix d`, is set aside; that binding follows a
 later `set -g prefix` until you bind the key to something else or unbind it (a `-N` note or `-r` alone doesn't count). A prefix key
 pressed while the prefix is pending, with nothing bound to it there,
 keeps it pending, as in tmux: after `unbind C-b`, `C-b C-b c` makes a
@@ -621,18 +645,18 @@ trex reads tmux's config syntax at startup, before it connects: each of
 then its own,
 `$XDG_CONFIG_HOME/trex/trex.conf` or `~/.config/trex/trex.conf`, so
 trex's file can change what tmux's did. Never the system's tmux file.
-`-tmux-conf=false` skips tmux's files; `-f FILE` (repeatable) reads the
+`--tmux-conf=false` skips tmux's files; `-f FILE` (repeatable) reads the
 files named instead of all of these, and one that doesn't exist stops
 trex; `-f /dev/null` reads nothing. Only a regular file is read (a FIFO,
 a device or a socket is refused, never opened); a default file that
 doesn't exist is passed over silently; one that is a directory,
 unreadable or larger than 1 MiB is reported, and startup goes on. The
-files run over the default bindings, and then `-prefix`, `-mouse` and
-`-title`, if given, are applied over them. They keep winning over config
+files run over the default bindings, and then `--prefix`, `--mouse` and
+`--title`, if given, are applied over them. They keep winning over config
 files later too: a file run by `source-file` that sets `prefix`, `mouse`
-or `set-titles` against a flag given is skipped (`mouse: -mouse=false
+or `set-titles` against a flag given is skipped (`mouse: --mouse=false
 was given`), while the same `set` at the prompt or from a key applies.
-An explicit `-mouse=true` or `-title=true` counts as given too: a file's
+An explicit `--mouse=true` or `--title=true` counts as given too: a file's
 `set -g mouse off` is then skipped.
 
 The syntax is tmux's: one command per line or several joined with `;`,
@@ -828,7 +852,7 @@ from a key in trex ask trex, as do those run some other way, such as
 key bound to a Lua function ask at all.
 
 The mouse is on, as with tmux's `mouse` option (on by default in tmux
-3.8); `-mouse=false` leaves it to your terminal, and `set -g mouse
+3.8); `--mouse=false` leaves it to your terminal, and `set -g mouse
 off` or `on` changes it at any time. A click on a pane, with
 the left, right or middle button, focuses it, a click on a border
 focuses the pane on its left or above it, dragging a border with the
@@ -1179,7 +1203,7 @@ keyboard is ESC /); keys such as ß and é go as before. With ctrl, a key
 that types a non-Latin letter acts as the key at that position on a US
 keyboard (ctrl+с on a Russian keyboard is ctrl+c, and fires a `C-c`
 binding, or the prefix `C-b`; with shift too, a legacy program gets
-what it did before); a binding or `-prefix` on the key's own name
+what it did before); a binding or `--prefix` on the key's own name
 (`C-с`) still fires where nothing is bound to the US one. The prefix
 is recognised by either name of the key, before any key table. A program
 that asked for the protocol gets the key, its shifted key and the
@@ -1408,7 +1432,7 @@ stays as trex last set it. So does a title after a forced exit (a stuck
 trex ending itself after a stop signal). A pane's terminal in Rex has no
 title stack, so with trex running inside a pane, the outer title quotes
 the inner trex's title as the pane's, and keeps showing the inner trex's
-last title after it exits. `-title=false` leaves your terminal's
+last title after it exits. `--title=false` leaves your terminal's
 title alone, as tmux does by default (its `set-titles` is off).
 
 A bell in a pane in another window marks that window in the status line

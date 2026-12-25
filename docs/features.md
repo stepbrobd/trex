@@ -274,7 +274,7 @@ feature request.
 
 ### #26 Config file
 
-**Status Quo:** Only `-prefix` and `-truecolor` flags.
+**Status Quo:** Only `--prefix` and `--truecolor` flags.
 
 **Proposed Change:** `~/.config/trex/trex.conf` read at startup, in tmux's syntax for a supported subset (`set -g prefix`, `bind`, `unbind`, `set -g status-*`).
 

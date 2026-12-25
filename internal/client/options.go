@@ -331,11 +331,11 @@ func (c *Client) titles() bool {
 func (c *Client) flagGiven(name string) string {
 	switch {
 	case name == "prefix" && c.opts.Prefix != "":
-		return "-prefix was given"
+		return "--prefix was given"
 	case name == "mouse" && c.opts.MouseGiven:
-		return fmt.Sprintf("-mouse=%v was given", c.opts.Mouse)
+		return fmt.Sprintf("--mouse=%v was given", c.opts.Mouse)
 	case name == "set-titles" && c.opts.TitleGiven:
-		return fmt.Sprintf("-title=%v was given", c.opts.Titles)
+		return fmt.Sprintf("--title=%v was given", c.opts.Titles)
 	}
 	return ""
 }

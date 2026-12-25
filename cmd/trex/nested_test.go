@@ -38,8 +38,12 @@ type fakeRex struct {
 	hostID   string
 	// resolveErr, if set, is the error code target.resolve fails with.
 	resolveErr string
-	methods    []string
-	queries    [][]string
+	// takes, if set, has the calls that change a session succeed, once the
+	// connection is attached to it. sent is their methods and payloads.
+	takes   bool
+	sent    []string
+	methods []string
+	queries [][]string
 }
 
 func newFakeRex(t *testing.T, blocks ...string) *fakeRex {
@@ -89,6 +93,7 @@ func (f *fakeRex) control(w http.ResponseWriter, r *http.Request) {
 	if c.Write(ctx, websocket.MessageText, welcome) != nil {
 		return
 	}
+	attached := map[string]bool{}
 	for {
 		_, data, err := c.Read(ctx)
 		if err != nil {
@@ -98,11 +103,16 @@ func (f *fakeRex) control(w http.ResponseWriter, r *http.Request) {
 			ID      string `json:"id"`
 			Method  string `json:"method"`
 			Payload struct {
-				Kinds   []string `json:"kinds"`
-				Queries []string `json:"queries"`
+				Kinds     []string `json:"kinds"`
+				Queries   []string `json:"queries"`
+				SessionID string   `json:"session_id"`
 			} `json:"payload"`
 		}
 		json.Unmarshal(data, &req)
+		var raw struct {
+			Payload json.RawMessage `json:"payload"`
+		}
+		json.Unmarshal(data, &raw)
 		f.mu.Lock()
 		f.methods = append(f.methods, req.Method)
 		f.mu.Unlock()
@@ -142,6 +152,19 @@ func (f *fakeRex) control(w http.ResponseWriter, r *http.Request) {
 			f.mu.Lock()
 			resp["payload"] = map[string]any{"host_id": f.hostID}
 			f.mu.Unlock()
+		case "session.create", "session.attach", "session.destroy", "session.set_label":
+			f.mu.Lock()
+			takes := f.takes
+			f.sent = append(f.sent, req.Method+" "+string(raw.Payload))
+			f.mu.Unlock()
+			if req.Method == "session.attach" {
+				attached[req.Payload.SessionID] = true
+			}
+			if !takes || req.Method != "session.create" && !attached[req.Payload.SessionID] {
+				fail("conflict")
+				break
+			}
+			resp["payload"] = map[string]any{"session_id": "session:new", "revision": 1}
 		default:
 			fail("conflict")
 		}
@@ -166,7 +189,7 @@ func runLocal(t *testing.T, socket, block, args string) (stdout, stderr string, 
 	t.Helper()
 	dir := t.TempDir()
 	cmd := exec.Command(os.Args[0])
-	env := append(testEnv(), "HOME="+dir, "XDG_CONFIG_HOME=", "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=-tmux-conf=false "+args)
+	env := append(testEnv(), "HOME="+dir, "XDG_CONFIG_HOME=", "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=--tmux-conf=false "+args)
 	if socket != "" {
 		env = append(slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "REX_SERVER=") }), "REX_SERVER=unix://"+socket)
 	}
@@ -192,7 +215,7 @@ const nestedLine = "trex: sessions should be nested with care, unset $REX_BLOCK 
 // creates: tmux's message on stderr, exit status 1.
 func TestNestedKnownBlock(t *testing.T) {
 	const block = "block:0000-pane"
-	for _, args := range []string{"", "attach", "a work", "new", "new label"} {
+	for _, args := range []string{"", "attach", "a work", "attach -t work", "new", "new -s label"} {
 		f := newFakeRex(t, "block:other", block)
 		stdout, stderr, code := runMain(t, f.socket, block, args)
 		if stdout != "" || stderr != nestedLine || code != 1 {

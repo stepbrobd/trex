@@ -31,12 +31,12 @@ func testEnv() []string {
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "REX_BLOCK=") })
 }
 
-// A bad -prefix fails before trex dials the server, so "new" creates
+// A bad --prefix fails before trex dials the server, so "new" creates
 // nothing. The socket doesn't exist: reaching it would fail differently.
 func TestBadPrefixBeforeServer(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "none.sock")
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(testEnv(), "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=-S "+sock+" -prefix junk new")
+	cmd.Env = append(testEnv(), "TREX_TEST_MAIN=1", "TREX_TEST_ARGS=-S "+sock+" --prefix junk new")
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatalf("succeeded: %s", out)
@@ -136,7 +136,7 @@ func TestPrintSessions(t *testing.T) {
 }
 
 // Without -f: every one of tmux's files that exists, in tmux's order, each
-// once (unless -tmux-conf=false), then trex's own.
+// once (unless --tmux-conf=false), then trex's own.
 func TestDefaultConfigFiles(t *testing.T) {
 	have := map[string]bool{}
 	exists := func(p string) bool { return have[p] }
@@ -164,13 +164,7 @@ func TestDefaultConfigFiles(t *testing.T) {
 	have["/h/.tmux.conf"] = true
 	check("all three", paths("/h", "/x", true), "/h/.tmux.conf", "/x/tmux/tmux.conf", "/h/.config/tmux/tmux.conf", "/x/trex/trex.conf")
 	check("XDG is ~/.config: once", paths("/h", "/h/.config/", true), "/h/.tmux.conf", "/h/.config/tmux/tmux.conf", "/h/.config/trex/trex.conf")
-	check("-tmux-conf=false", paths("/h", "/x", false), "/x/trex/trex.conf")
-	var l fileList
-	l.Set("a.conf")
-	l.Set("b.conf")
-	if len(l) != 2 || !l[0].Required || l.String() != "a.conf,b.conf" {
-		t.Errorf("-f list %+v", l)
-	}
+	check("--tmux-conf=false", paths("/h", "/x", false), "/x/trex/trex.conf")
 }
 
 // A tmux config reached by two of tmux's paths, through a symbolic link,

@@ -192,7 +192,7 @@ func TestMouseSendRetried(t *testing.T) {
 func TestMouseFlagAndUnset(t *testing.T) {
 	home := configHome(t, map[string]string{".tmux.conf": "set -g mouse on\n"})
 	c, _ := configClient(t, Options{Mouse: false, MouseGiven: true}, defaultPaths(home)...)
-	if got := msgTexts(c, true); !slices.Equal(got, []string{"~/.tmux.conf:1: mouse: -mouse=false was given"}) {
+	if got := msgTexts(c, true); !slices.Equal(got, []string{"~/.tmux.conf:1: mouse: --mouse=false was given"}) {
 		t.Errorf("skips %q", got)
 	}
 	c.r = &fakeScreen{}
@@ -244,9 +244,9 @@ func TestFlagsOverConfigReload(t *testing.T) {
 	c, _ := configClient(t, Options{Mouse: false, MouseGiven: true, Prefix: "C-x", Titles: false, TitleGiven: true}, defaultPaths(home)...)
 	c.r = &fakeScreen{}
 	want := []string{
-		"~/.tmux.conf:1: mouse: -mouse=false was given",
-		"~/.tmux.conf:2: prefix: -prefix was given",
-		"~/.tmux.conf:3: set-titles: -title=false was given",
+		"~/.tmux.conf:1: mouse: --mouse=false was given",
+		"~/.tmux.conf:2: prefix: --prefix was given",
+		"~/.tmux.conf:3: set-titles: --title=false was given",
 	}
 	if got := msgTexts(c, true); !slices.Equal(got, want) {
 		t.Errorf("startup skips %q", got)
@@ -262,7 +262,7 @@ func TestFlagsOverConfigReload(t *testing.T) {
 	c.confMsgs = nil
 	mustRun(t, c, "source r.conf")
 	check("reload", false, "C-x", false)
-	if got := msgTexts(c, true); len(got) != 3 || got[0] != "~/r.conf:1: mouse: -mouse=false was given" {
+	if got := msgTexts(c, true); len(got) != 3 || got[0] != "~/r.conf:1: mouse: --mouse=false was given" {
 		t.Errorf("reload skips %q", got)
 	}
 	mustRun(t, c, "set -g mouse on", "set -g prefix C-a", "set -g set-titles on")
