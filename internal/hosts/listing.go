@@ -100,4 +100,3 @@ func QuietTunnel(ctx context.Context, target tunnel.Target) (string, func(), err
 	}
 	return t.Socket, t.Close, nil
 }
-
