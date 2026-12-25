@@ -70,12 +70,6 @@ func (c *Client) feedInput(r rawInput) {
 	st.timer.Stop()
 	st.timer = nil
 	if r.eof {
-		if tr := c.tr; tr != nil {
-			// TODO: cur isn't set here, so the events Close settles are
-			// numbered as inputs of their own (tracedInput), not this one.
-			tr.inputs++
-			tr.begin(time.Now(), "in").u("i", tr.inputs).i("n", 0).i("eof", 1).end()
-		}
 		c.handleEvents(st.p.Close())
 		if c.quit == nil {
 			c.quit = errDetached
@@ -85,14 +79,6 @@ func (c *Client) feedInput(r rawInput) {
 	at := r.at
 	if at.IsZero() {
 		at = time.Now()
-	}
-	if tr := c.tr; tr != nil {
-		now := time.Now()
-		tr.inputs++
-		tr.cur.Store(tr.inputs)
-		tr.readAt, tr.cause = at, "input"
-		tr.begin(now, "in").u("i", tr.inputs).i("n", int64(len(r.data))).d("q", now.Sub(at)).end()
-		defer tr.cur.Store(0)
 	}
 	c.handleEvents(st.p.Feed(r.data, at))
 	c.armInput()
@@ -209,15 +195,6 @@ func (c *Client) releaseInput() {
 
 // takeInput handles ev now.
 func (c *Client) takeInput(ev uv.Event) {
-	if c.tr != nil {
-		c.tracedInput(ev)
-		return
-	}
-	c.handleInputNow(ev)
-}
-
-// handleInputNow is handleInput, untraced.
-func (c *Client) handleInputNow(ev uv.Event) {
 	defer c.endHolds(c.mouse.freeze.on) // a release may end a gesture and a drag that held them
 	if r, ok := ev.(rawInput); ok {
 		c.feedInput(r)
@@ -225,7 +202,6 @@ func (c *Client) handleInputNow(ev uv.Event) {
 	}
 	k, isKey := ev.(uv.KeyPressEvent)
 	if isKey && k.Code == -1 {
-		c.traceAct("detach")
 		c.quit = errDetached
 		return
 	}
@@ -265,7 +241,6 @@ func (c *Client) handleInputNow(ev uv.Event) {
 	// A pending key table takes the next key before the overlay, so the
 	// prefix works over an overlay that lets the prefix key through.
 	if o := c.overlay; o != nil && !(isKey && c.table != "root") && o.Event(c, ev) {
-		c.traceAct("overlay")
 		c.dirty = true
 		return
 	}
@@ -277,11 +252,9 @@ func (c *Client) handleInputNow(ev uv.Event) {
 		// table stays pending (trex's choice: tmux 3.8 cancels the
 		// prefix). A pane mode drops it.
 		if block := c.focused(); block != "" && c.paneModes[block] == nil {
-			c.traceAct("fwd")
 			c.use()
 			c.sendPaste(block, e.Content)
 		} else {
-			c.traceAct("drop")
 		}
 	}
 }
@@ -437,7 +410,6 @@ func (c *Client) isPrefix(k uv.Key) bool { return c.prefixOf(k) != "" }
 // swallowed.
 func (c *Client) handleKey(k uv.Key) {
 	if c.table == "root" && c.isPrefix(k) {
-		c.traceAct("prefix")
 		c.enterPrefix(k)
 		return
 	}
@@ -446,7 +418,6 @@ func (c *Client) handleKey(k uv.Key) {
 		table, again := c.table, c.repeating()
 		b := c.binding(table, name)
 		if b == nil && c.isPrefix(k) {
-			c.traceAct("prefix")
 			c.enterPrefix(k)
 			return
 		}
@@ -457,36 +428,29 @@ func (c *Client) handleKey(k uv.Key) {
 			// tmux 3.8: a key the pending table doesn't bind runs the
 			// root table's binding, in a pane mode or not; one neither
 			// binds is swallowed, with no message.
-			c.traceAct("drop")
 			if rb := c.binding("root", c.keyName(k, func(n string) bool { return c.binding("root", n) != nil })); rb != nil {
-				c.traceAct("bind")
 				c.runBinding(SrcKey, rb, k)
 			}
 			return
 		}
-		c.traceAct("bind")
 		c.runTableBinding(table, b, k, again)
 		return
 	}
 	if m := c.paneModes[c.focused()]; m != nil {
 		if b := c.binding(m.Table(), name); b != nil {
-			c.traceAct("mode")
 			c.runBinding(SrcModeKey, b, k)
 			return
 		}
 		// tmux 3.8 (measured): a key the mode's table doesn't bind runs
 		// the root table's binding (bind -n M-Left select-pane -L works
 		// in copy mode); one neither binds is swallowed, never sent.
-		c.traceAct("drop")
 		rootName := c.keyName(k, func(n string) bool { return c.binding("root", n) != nil })
 		if b := c.binding("root", rootName); b != nil {
-			c.traceAct("bind")
 			c.runBinding(SrcKey, b, k)
 		}
 		return
 	}
 	if b := c.binding("root", name); b != nil {
-		c.traceAct("bind")
 		c.runBinding(SrcKey, b, k)
 		return
 	}
@@ -494,12 +458,10 @@ func (c *Client) handleKey(k uv.Key) {
 		// Rex binds the key to a named Lua action, which client.key
 		// wouldn't run (keymap.go).
 		// TODO: holding the key runs the action once per auto-repeat; the keymap's repeats flag is unused.
-		c.traceAct("rexact")
 		c.dirty = true
 		c.newCtx(SrcKey).runRexAction(b)
 		return
 	}
-	c.traceAct("fwd")
 	c.use()
 	c.sendKey(k)
 }
@@ -521,7 +483,6 @@ func (c *Client) sendKey(k uv.Key) {
 	ev, ok := keys.Translate(k, "press")
 	if !ok {
 		log.Printf("untranslatable key %q", k.String())
-		c.traceAct("drop")
 		return
 	}
 	ev = c.forKitty(c.focused(), k, ev)

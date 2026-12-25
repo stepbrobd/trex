@@ -553,36 +553,6 @@ func TestEchoWindowRunsOut(t *testing.T) {
 	}
 }
 
-// In trace mode, a frame an echo draws before the pacing would have
-// says echo=1; frames the pacing let through at once don't.
-func TestTraceEchoFrame(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		c, f, buf, stop := traceLoopClient(t)
-		b0, b2 := f.mustStream(t, "b0", 0), f.mustStream(t, "b2", 0)
-		c.inputCh <- rawInput{data: []byte("a"), at: time.Now()}
-		settle(time.Millisecond)
-		b0.data <- []byte("a") // after a quiet spell: at once anyway
-		settle(time.Second)
-		c.inputCh <- rawInput{data: []byte("b"), at: time.Now()}
-		settle(time.Millisecond)
-		b2.data <- []byte("tick")
-		settle(time.Millisecond)
-		b0.data <- []byte("b") // just after the other pane's frame
-		settle(time.Second)
-		stop()
-		c.tr.close()
-		var echo []string
-		for _, l := range parseTrace(t, buf.String()) {
-			if l.kind == "frame" {
-				echo = append(echo, l.fields["echo"])
-			}
-		}
-		if want := []string{"", "", "", "1"}; !slices.Equal(echo[len(echo)-4:], want) {
-			t.Errorf("frames' echo fields %q, want the last %q", echo, want)
-		}
-	})
-}
-
 // Typing into a pane whose own spinner ticks every 30 ms: an echo that
 // comes just after a tick (and its frame) is drawn at once, since one
 // output within the gap isn't printing continuously.

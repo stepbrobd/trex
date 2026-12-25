@@ -57,9 +57,6 @@ type borderStyles struct {
 // TODO: pane-border-indicators arrows and both draw arrows on the
 // active pane's borders in tmux; trex takes only their colouring.
 func (c *Client) frameBorders() borderStyles {
-	if tr := c.tr; tr != nil {
-		defer func(t0 time.Time) { tr.styleNs += time.Since(t0) }(time.Now())
-	}
 	c.liveStyleOpt(&c.borderOpt)
 	c.liveStyleOpt(&c.activeOpt)
 	ind := c.opt.String("pane-border-indicators")
@@ -83,15 +80,6 @@ func (c *Client) draw() error {
 	c.queueTitle()
 	c.armBarTimer()
 	c.syncMotion()
-	if tr := c.tr; tr != nil {
-		t0 := time.Now()
-		err := c.flushOOB(t0)
-		tr.oobNs += time.Since(t0)
-		if err != nil {
-			return err
-		}
-		return c.r.Draw(f)
-	}
 	if err := c.flushOOB(time.Now()); err != nil {
 		return err
 	}

@@ -101,7 +101,6 @@ type chunk struct {
 	stream stream
 	data   []byte
 	err    error
-	at     time.Time // when it was read, in trace mode only
 }
 
 type size struct{ w, h int }
@@ -362,8 +361,6 @@ type Client struct {
 		r   *listRun
 		cmd uint64
 	}
-	// tr is the trace (trace.go), nil unless TREX_TRACE is set.
-	tr *tracer
 }
 
 var errDetached = errors.New("detached")
@@ -490,9 +487,6 @@ func attach(l link, clientID, session string, in, out *os.File, opts Options) (e
 	if err != nil {
 		return err
 	}
-	// Deferred first, so it runs last: after leave.
-	c.tr = openTrace(os.Getenv("TREX_TRACE"))
-	defer c.tr.close()
 	c.in, c.out = inputOf(in), out
 	// Before session.attach, so that no signal after it succeeds can end
 	// trex without leaving: one during it waits for the loop (or for
@@ -535,9 +529,6 @@ func attach(l link, clientID, session string, in, out *os.File, opts Options) (e
 	defer restoreTerm(fd, state)
 
 	t := newTerminal(out, opts.Truecolor, c.mouseReporting)
-	if r, ok := t.(*render.Renderer); ok && c.tr != nil {
-		r.Timed = true
-	}
 	if err := t.Enter(); err != nil {
 		return err
 	}
@@ -901,41 +892,22 @@ func (c *Client) loop(winch, stop <-chan os.Signal) error {
 			now := time.Now()
 			if c.dirtyAt.IsZero() {
 				c.dirtyAt = now
-				if tr := c.tr; tr != nil {
-					tr.begin(now, "dirty").s("why", tr.cause).end()
-				}
 			}
 			due := c.dirtyAt
-			if c.dirtyAt.Sub(c.lastFrame) < frameGap {
-				if !c.echo.dirty {
-					due = c.dirtyAt.Add(frameGap)
-				} else if c.tr != nil {
-					// TODO: a key to another block during the drain
-					// clears echo.dirty (forwarded), so the frame is
-					// paced yet its trace line says echo=1.
-					c.tr.echo = true
-				}
+			if c.dirtyAt.Sub(c.lastFrame) < frameGap && !c.echo.dirty {
+				due = c.dirtyAt.Add(frameGap)
 			}
 			if wait := due.Sub(now); wait > 0 {
 				if !armed {
 					frame.Reset(wait)
 					armed = true
-					if tr := c.tr; tr != nil {
-						tr.begin(now, "wait").s("why", "gap").d("d", wait).end()
-					}
 				}
 			} else {
 				if drainFrom.IsZero() {
 					drainFrom = now
 				}
 				if now.Sub(drainFrom) < drainMax && c.handleReady(winch, stop) {
-					if c.tr != nil {
-						c.tr.drained++
-					}
 					continue
-				}
-				if tr := c.tr; tr != nil {
-					tr.drain, tr.cut = now.Sub(drainFrom), now.Sub(drainFrom) >= drainMax
 				}
 				drainFrom = time.Time{}
 				if armed {
@@ -1006,12 +978,6 @@ func (c *Client) handleReady(winch, stop <-chan os.Signal) bool {
 
 // onEvent handles what the connection's event channel gave.
 func (c *Client) onEvent(ev rex.Event, ok bool) {
-	if tr := c.tr; tr != nil {
-		tr.cause = "sev"
-		if ok {
-			tr.begin(time.Now(), "sev").s("t", ev.Type).end()
-		}
-	}
 	if !ok {
 		c.connLost(c.link.Err())
 		return
@@ -1021,7 +987,6 @@ func (c *Client) onEvent(ev rex.Event, ok bool) {
 
 // onWinch handles SIGWINCH.
 func (c *Client) onWinch() {
-	c.traceCause("winch")
 	c.resize()
 	c.retryFailed()
 	c.applyView()
@@ -1043,10 +1008,6 @@ type wroteReporter interface{ Wrote() bool }
 // coming are paced (see loop). An outer terminal that hung up
 // detaches the client.
 func (c *Client) drawFrame() error {
-	var start, dirtyAt time.Time
-	if c.tr != nil {
-		start, dirtyAt = time.Now(), c.dirtyAt
-	}
 	c.dirty = false
 	c.dirtyAt = time.Time{}
 	echo := c.echo.dirty
@@ -1074,12 +1035,6 @@ func (c *Client) drawFrame() error {
 			if c.echo.owed--; c.echo.owed <= 0 {
 				c.echo = echoState{}
 			}
-		}
-	}
-	if c.tr != nil {
-		c.traceFrame(start, now, dirtyAt)
-		if c.dirty {
-			c.tr.cause = "links"
 		}
 	}
 	return nil
@@ -1122,7 +1077,6 @@ func (c *Client) flashErr(err error) {
 // too, so that the status line shows "reconnecting…" rather than an
 // error about a call made on the connection that is gone.
 func (c *Client) handleAsyncErr(err error) {
-	c.traceCause("asyncerr")
 	var ce *rex.CallError
 	if errors.As(err, &ce) && ce.Method == "session.own_block" {
 		log.Printf("async: %v", err)
@@ -2330,7 +2284,6 @@ func (x *Ctx) goViewThen(method string, payload any, then func(result json.RawMe
 	}
 	c.link.GoThen(method, payload, func(result json.RawMessage, err error) {
 		c.post(func() {
-			c.traceCause("reply")
 			r, e := result, err
 			if !errors.Is(err, rex.ErrConnLost) && (c.gen != gen || c.sessionState != sess) {
 				r, e = nil, errViewReplaced
@@ -2409,7 +2362,7 @@ func (c *Client) takeOwed() bool {
 func (c *Client) open(block string) {
 	c.opening[block] = true
 	l, session, sess, gen, ctx := c.link, c.session, c.sessionState, c.gen, c.ctx
-	openedCh, chunkCh, tr := c.openedCh, c.chunkCh, c.tr
+	openedCh, chunkCh := c.openedCh, c.chunkCh
 	go func() {
 		send := func(o opened) bool {
 			o.block, o.gen, o.sess = block, gen, sess
@@ -2441,12 +2394,8 @@ func (c *Client) open(block string) {
 		// The loop has the stream now, and closes it.
 		for {
 			data, err := s.Read(context.Background())
-			var at time.Time
-			if tr != nil {
-				at = time.Now()
-			}
 			select {
-			case chunkCh <- chunk{block: block, stream: s, data: data, err: err, at: at}:
+			case chunkCh <- chunk{block: block, stream: s, data: data, err: err}:
 			case <-ctx.Done():
 				return
 			}
@@ -2464,7 +2413,6 @@ func (c *Client) open(block string) {
 // A failed open leaves a paneState with the error, like a stream that
 // ended for good (see handleChunk).
 func (c *Client) handleOpened(o opened) {
-	c.traceCause("opened")
 	stale := o.sess != c.sessionState || o.gen != c.gen
 	if stale {
 		if o.stream != nil {
@@ -2501,9 +2449,6 @@ func (c *Client) handleOpened(o opened) {
 // opened again on the current one at once, since it may have failed only
 // because its connection was gone; that happens once per connection.
 func (c *Client) handleChunk(ch chunk) {
-	if c.tr != nil {
-		c.traceChunk(ch)
-	}
 	ps := c.panes[ch.block]
 	if ps == nil || ps.p == nil || ps.stream != ch.stream {
 		return
@@ -2561,9 +2506,6 @@ func (c *Client) handleChunk(ch chunk) {
 		// reading the mirror redrawn, until the hold ends or something
 		// else draws. Repro: a program that sets its title inside a
 		// long synchronized update.
-		if tr := c.tr; tr != nil {
-			tr.begin(now, "wait").s("why", "hold").b("f", ch.block == c.focusedBlock()).end()
-		}
 		return
 	}
 	c.dirty = true

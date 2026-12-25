@@ -17,8 +17,6 @@ var errConnReplaced = errors.New("connection replaced")
 func (c *Client) setLink(l link, clientID string) {
 	if l == nil {
 		l, clientID = noLink{}, ""
-	} else if _, traced := l.(traceLink); c.tr != nil && !traced {
-		l = traceLink{l, c.tr}
 	}
 	c.link, c.clientID = l, clientID
 	c.gen++
@@ -56,7 +54,6 @@ func (c *Client) runPosted() {
 		if c.quit != nil {
 			return
 		}
-		c.traceCause("posted")
 		fn()
 	}
 	c.resumeSizes() // an answer may end what held them
@@ -75,7 +72,6 @@ func (c *Client) after(d time.Duration, fn func()) *timer {
 		c.post(func() {
 			if !t.stopped {
 				t.stopped = true
-				c.traceCause("timer")
 				fn()
 			}
 		})
@@ -115,7 +111,6 @@ func request[T any](c *Client, method string, payload any, done func(T, error)) 
 			if c.sessionState != sess {
 				return
 			}
-			c.traceCause("reply")
 			c.dirty = true // whatever done changes shows
 			if c.gen != gen {
 				var zero T

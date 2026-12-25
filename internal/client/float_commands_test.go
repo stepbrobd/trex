@@ -6,9 +6,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	uv "github.com/charmbracelet/ultraviolet"
 	"strings"
 	"testing"
+
+	uv "github.com/charmbracelet/ultraviolet"
 
 	"github.com/RESPRiT/trex/internal/layout"
 	"github.com/RESPRiT/trex/internal/rex"
