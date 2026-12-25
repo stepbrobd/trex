@@ -262,7 +262,7 @@ func TestBoxControlClick(t *testing.T) {
 				t.Errorf("prompt %q", got)
 			}
 			press(c, "y")
-			if got, want := ctlCalls(rec.calls), []string{`block.close {"block_id":"` + blkA + `","session_id":"sess","undoable":true}`}; !slices.Equal(got, want) {
+			if got, want := ctlCalls(rec.calls), []string{`block.close {"block_id":"` + blkA + `","session_id":"sess"}`}; !slices.Equal(got, want) {
 				t.Errorf("after y: %v, want %v", got, want)
 			}
 		})
@@ -517,7 +517,7 @@ func TestBoxControlKillAfterFocusMoves(t *testing.T) {
 	c.applyView()
 	rec.calls = nil
 	press(c, "y")
-	if got, want := ctlCalls(rec.calls), []string{`block.close {"block_id":"` + blkA + `","session_id":"sess","undoable":true}`}; !slices.Equal(got, want) {
+	if got, want := ctlCalls(rec.calls), []string{`block.close {"block_id":"` + blkA + `","session_id":"sess"}`}; !slices.Equal(got, want) {
 		t.Errorf("after focus moved to B1, y: %v, want %v", got, want)
 	}
 }

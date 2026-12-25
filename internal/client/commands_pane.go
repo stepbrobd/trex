@@ -524,7 +524,7 @@ func cmdKillPane(x *Ctx, a *command.Args) error {
 	if err != nil || block == "" {
 		return err
 	}
-	x.goView("block.close", map[string]any{"session_id": x.c.session, "block_id": block, "undoable": true})
+	x.goView("block.close", map[string]any{"session_id": x.c.session, "block_id": block})
 	return nil
 }
 

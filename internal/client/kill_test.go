@@ -181,7 +181,8 @@ func TestConfirmBeforeInjection(t *testing.T) {
 }
 
 // kill-window closes the window -t names, the current one without it,
-// with one undoable session.close_window through goView; with no window
+// with one session.close_window through goView, not undoable, as Rex would
+// keep its programs running until trex detaches; with no window
 // it does nothing.
 func TestKillWindowCommand(t *testing.T) {
 	for _, tc := range []struct{ line, want, err string }{
@@ -204,7 +205,7 @@ func TestKillWindowCommand(t *testing.T) {
 		}
 		var want []call
 		if tc.want != "" {
-			want = []call{{"session.close_window", `{"session_id":"sess","undoable":true,"window_id":"` + tc.want + `"}`}}
+			want = []call{{"session.close_window", `{"session_id":"sess","window_id":"` + tc.want + `"}`}}
 		}
 		checkCalls(t, tc.line, rec.calls, want...)
 		if tc.want != "" && len(rec.thenMethods()) != 1 {
@@ -303,8 +304,8 @@ func TestPrefixXAndAmpersand(t *testing.T) {
 		key, label string
 		want       call
 	}{
-		{"x", "kill-pane 0? (y/n) ", call{"block.close", `{"block_id":"b0","session_id":"sess","undoable":true}`}},
-		{"&", "kill-window one? (y/n) ", call{"session.close_window", `{"session_id":"sess","undoable":true,"window_id":"w0"}`}},
+		{"x", "kill-pane 0? (y/n) ", call{"block.close", `{"block_id":"b0","session_id":"sess"}`}},
+		{"&", "kill-window one? (y/n) ", call{"session.close_window", `{"session_id":"sess","window_id":"w0"}`}},
 	} {
 		c, rec := testClient(t, "ctrl+b")
 		press(c, "C-b", tc.key)

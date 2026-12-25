@@ -350,7 +350,7 @@ func TestCommandArgs(t *testing.T) {
 		{"select-pane -U -D", nil, "select-pane: only one of -U, -D, -L, -R, or -t"},
 		{"select-pane -L -t :.+", nil, "select-pane: only one of -U, -D, -L, -R, or -t"},
 		{"resize-pane", nil, ""},
-		{"kill-pane; next-window", []call{{"block.close", `{"block_id":"b0","session_id":"sess","undoable":true}`}, resizeB1}, ""},
+		{"kill-pane; next-window", []call{{"block.close", `{"block_id":"b0","session_id":"sess"}`}, resizeB1}, ""},
 		{"select-pane -t 3; next-window", nil, "can't find pane: 3"},
 	}
 	for _, tt := range tests {

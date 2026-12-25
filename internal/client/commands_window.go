@@ -340,8 +340,7 @@ func cmdSwapWindow(x *Ctx, a *command.Args) error {
 }
 
 // cmdKillWindow closes the window -t names (the current one without it)
-// and every pane in it, with one session.close_window, undoable as
-// kill-pane's block.close is. If it was trex's window, trex shows the
+// and every pane in it, with one session.close_window. If it was trex's window, trex shows the
 // window tmux would make current (settleWin). With no window it does
 // nothing. Closing the session's last window empties it, and
 // trex then exits (sessionEmptied).
@@ -350,6 +349,6 @@ func cmdKillWindow(x *Ctx, a *command.Args) error {
 	if err != nil || w == nil {
 		return err
 	}
-	x.goView("session.close_window", map[string]any{"session_id": x.c.session, "window_id": w.WindowID, "undoable": true})
+	x.goView("session.close_window", map[string]any{"session_id": x.c.session, "window_id": w.WindowID})
 	return nil
 }
