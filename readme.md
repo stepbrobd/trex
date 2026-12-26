@@ -32,7 +32,13 @@ trex ls                  # Sessions here and on each host
 
 The session commands take tmux's names, aliases, unique prefixes and flags:
 `attach-session`, `new-session`, `list-sessions`, `has-session`, `kill-session`
-and `rename-session`. Windows and panes are scripted from a shell with `rex`.
+and `rename-session`. Script windows and panes with `rex`. Each shell pane is a
+Rex block. Scripts and
+[agents](https://www.superlogical.com/rex/docs/automate/agent-skill) can use
+`$REX_BLOCK` to target their own pane.
+
+Trex also displays Rex blocks with a terminal UI. For example, run
+`rex block new com.superlogical.fs.browser` in a pane to open the file browser.
 
 Trex connects to `$REX_SERVER` or the default socket. `-S` takes another server
 as a socket path, a label from `rex hosts`, an `http://` or `https://` URL, or
@@ -61,6 +67,27 @@ behind that script sourced directly:
 source-file ~/.config/tmux/plugins/nord/src/nord.conf
 source-file ~/.config/tmux/plugins/nord/src/nord-status-content.conf
 ```
+
+### Program status
+
+To show
+[Rex program status](https://www.superlogical.com/rex/docs/build/program-status)
+on inactive windows, add this to your tmux configuration.
+
+```tmux
+setw -g window-status-format '#I:#W#F#{?window_program_status, [#{window_program_status}],}'
+```
+
+`#{window_program_status}` covers all panes in the window.
+`#{pane_program_status}` covers one pane. The states, in descending priority,
+are `blocked`, `error`, `working`, `done`, `idle`. Ties in a pane go to the
+first record by ID, root first. For that record, `#{pane_program_kind}` gives
+the reason for blocking (`permission`, `question` or `auth`) and
+`#{pane_program_progress}` gives a percentage from 0 to 100.
+
+Missing values are empty. Trex requests status on first use and redraws when Rex
+replies. A one-time expansion in `display-message` or `if-shell -F` can see an
+empty value before the reply.
 
 ## Differences from tmux
 
