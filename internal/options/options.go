@@ -222,6 +222,16 @@ func resolve(name string, quiet bool) (t target, ignored bool, err error) {
 	return t, false, nil
 }
 
+// LookupTarget resolves an option and its optional array index. With
+// quiet, an unknown or ambiguous name returns a nil definition.
+func LookupTarget(name string, quiet bool) (*Def, *uint64, error) {
+	t, _, err := resolve(name, quiet)
+	if !t.hasIndex || t.d == nil {
+		return t.d, nil, err
+	}
+	return t.d, &t.index, nil
+}
+
 // CheckSet is what set-option with these arguments can be judged on
 // without any values: the option's name, and a value given for its type
 // (check), or no value for an option that doesn't toggle ("empty
@@ -304,7 +314,7 @@ func (v *Values) Set(name, value string, hasValue bool, f Flags) (Result, error)
 			case d.Choices[1]:
 				value = d.Choices[0]
 			default:
-				return r, nil // tmux leaves a later choice as it is (measured)
+				value = cur // a later choice stays put but overrides its parent
 			}
 		default:
 			return Result{}, fmt.Errorf("empty value")
@@ -354,8 +364,13 @@ func (v *Values) setArray(t target, r Result, value string, hasValue bool, f Fla
 		}
 		value = nv
 	}
-	if _, ok := v.elems(d)[t.index]; f.Unset && !ok {
-		return r, nil
+	if f.Unset {
+		if v.parent != nil && v.arrays[d.Name] == nil {
+			return r, nil
+		}
+		if _, ok := v.elems(d)[t.index]; !ok {
+			return r, nil
+		}
 	}
 	a := v.mutable(d)
 	switch {
@@ -401,12 +416,18 @@ func (v *Values) setArray(t target, r Result, value string, hasValue bool, f Fla
 	return r, nil
 }
 
-// mutable returns d's set array, made from what it reads as the first time.
+// A local array replaces the whole inherited array. Only the global
+// array starts with the defaults.
 func (v *Values) mutable(d *Def) *array {
 	if a, ok := v.arrays[d.Name]; ok {
 		return a
 	}
-	a := &array{elems: maps.Clone(v.elems(d))}
+	a := &array{}
+	if v.parent == nil {
+		a.elems = v.elems(d)
+	} else {
+		a.elems = make(map[uint64]string)
+	}
 	v.arrays[d.Name] = a
 	return a
 }

@@ -823,7 +823,7 @@ func (f format) paneVar(name string) (string, bool) {
 	case "pane_index":
 		if w := c.windowOf(block); w != nil {
 			if i := slices.Index(paneOrder(w), block); i >= 0 {
-				return strconv.Itoa(c.paneNumbers().shown(i)), true
+				return strconv.Itoa(c.paneNumbersIn(w.WindowID).shown(i)), true
 			}
 		}
 		return "", true

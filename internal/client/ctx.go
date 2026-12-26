@@ -194,7 +194,7 @@ func (x *Ctx) targetEnv() *targetEnv {
 		lastWindow: x.c.lastWindow,
 		lastPane:   x.c.lastPane,
 		windowNums: x.c.windowNumbers(),
-		paneNums:   x.c.paneNumbers(),
+		paneNums:   x.c.paneNumbersIn,
 	}
 	if x.pane != "" {
 		if e.cur = x.c.windowOf(x.pane); e.cur != nil {

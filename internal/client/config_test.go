@@ -611,9 +611,93 @@ func TestConfigAllowlist(t *testing.T) {
 	}
 }
 
-// show-options prints what tmux 3.8 prints (measured), in help's viewer.
+func TestWindowOptionTargets(t *testing.T) {
+	c, _ := testClient(t, "")
+	mustRun(t, c, "show -qw -t :99 window-size", "setw -q -t :99 main-pane-width 20")
+	mustRun(t, c, "setw -g pane-colours[2] red", "show -Aw pane-colours")
+	if !hasLine(openedHelp(t, c), "pane-colours[2]*", "red") {
+		t.Error("missing inherited array element")
+	}
+	mustRun(t, c, "setw -u pane-colours[2]", "show -Aw pane-colours")
+	if !hasLine(openedHelp(t, c), "pane-colours[2]*", "red") {
+		t.Error("unsetting an absent element hid the inherited array")
+	}
+	mustRun(t, c, "setw pane-colours[3] blue", "showw pane-colours")
+	if h := openedHelp(t, c); hasLine(h, "pane-colours[2]", "red") || !hasLine(h, "pane-colours[3]", "blue") {
+		t.Errorf("local array: %+v", h.raw)
+	}
+	mustRun(t, c, "setw window-size", "setw -g window-size manual", "showw window-size")
+	if !hasLine(openedHelp(t, c), "window-size", "latest") {
+		t.Error("setting the same choice did not create an override")
+	}
+	x := c.newCtx(SrcPrompt, withPane("b2"))
+	l, err := commands.Parse("setw -F window-status-format '#P'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.runList(x, l); err != nil || c.winOpt().String("window-status-format") != "1" {
+		t.Errorf("pinned pane: %q, %v", c.winOpt().String("window-status-format"), err)
+	}
+	mustRun(t, c, "setw -t :0 main-pane-width 20", "showw -t :0 main-pane-width")
+	if !hasLine(openedHelp(t, c), "main-pane-width", "20") || c.opt.String("main-pane-width") == "20" {
+		t.Error("main-pane-width did not stay local to window 0")
+	}
+	mustRun(t, c, "setw -t :1 pane-base-index 1", "set -t :1.1 window-size manual",
+		"setw -F -t :1 window-status-format '#P'", "showw -t :1")
+	if h := openedHelp(t, c); !hasLine(h, "window-status-format", "1") || !hasLine(h, "window-size", "manual") {
+		t.Errorf("window 1 options: %+v", h.raw)
+	}
+	c.view.Windows[1].Label = "0.1-prod"
+	mustRun(t, c, "setw -gF -t :0.1 window-status-format '#P'")
+	if got := c.opt.String("window-status-format"); got != "1" {
+		t.Errorf("dotted pane target: %q", got)
+	}
+	c.view.Windows[0].Label = "work"
+	c.view.Windows[1].Label = "work.1"
+	mustRun(t, c, "setw -t =work.1 synchronize-panes on")
+	if c.winOpt().Flag("synchronize-panes") || !c.windowOpt("w1").Flag("synchronize-panes") {
+		t.Error("dotted window name was taken for a pane")
+	}
+	duplicate := c.view.Windows[1]
+	duplicate.WindowID = "duplicate"
+	c.view.Windows = append(c.view.Windows, duplicate)
+	for _, name := range []string{"work.1", "=work.1"} {
+		if err := runCmd(c, SrcPrompt, "setw -t "+name+" synchronize-panes on"); err == nil {
+			t.Errorf("ambiguous %q accepted as a pane", name)
+		}
+	}
+}
+
 func TestShowOptions(t *testing.T) {
 	c, _ := testClient(t, "")
+	mustRun(t, c, "set -g window-size latest", "set -t :0.0 window-size manual")
+	for line, want := range map[string]string{
+		"showw": "manual", "show window-size": "manual", "showw -t :0 window-size": "manual",
+		"show -g window-size": "latest", "show -t :0.0 window-size": "manual",
+		"show -t 1 window-size": "manual", "showw -t :0.0 window-size": "manual",
+	} {
+		mustRun(t, c, line)
+		if !hasLine(openedHelp(t, c), "window-size", want) {
+			t.Errorf("%s: want window-size %s", line, want)
+		}
+	}
+	for _, line := range []string{"showw -t 1", "showw -t 1 window-size"} {
+		mustRun(t, c, line)
+		if h := openedHelp(t, c); !hasLine(h, "", "No options set") {
+			t.Errorf("%s included inherited options: %+v", line, h.raw)
+		}
+	}
+	mustRun(t, c, "show -Aw -t :1 window-size")
+	if h := openedHelp(t, c); !hasLine(h, "window-size*", "latest") {
+		t.Error("show -A omitted an inherited option")
+	}
+	mustRun(t, c, "set -gF status-format[1] '#{session_name}'", "show -g status-format[01]")
+	if h := openedHelp(t, c); len(h.raw) != 2 || !hasLine(h, "status-format[1]", "work") {
+		t.Errorf("indexed option: %+v", h.raw)
+	}
+	if err := runCmd(c, SrcPrompt, "show -g 'status-format['"); err == nil || err.Error() != "invalid option: status-format[" {
+		t.Errorf("malformed index: %v", err)
+	}
 	mustRun(t, c,
 		"set -g @plain abc", "set -g @sp 'a b'", `set -g @dq 'say "hi"'`, `set -g @sq "it's"`,
 		"set -g @hash '#{x}'", `set -g @dollar '$HOME'`, `set -g @tilde '~/x'`, "set -g @semi 'a;b'",

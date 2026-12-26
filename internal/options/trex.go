@@ -33,6 +33,12 @@ var trexOptions = map[string]struct {
 	// from pane-base-index (internal/client/index.go).
 	"base-index":      {},
 	"pane-base-index": {},
+	// layout.Arrange reads these from the window being arranged
+	"main-pane-width":          {},
+	"main-pane-height":         {},
+	"other-pane-width":         {},
+	"other-pane-height":        {},
+	"tiled-layout-max-columns": {},
 	// Which bells ring the outer terminal (internal/client's bellRings).
 	"bell-action": {},
 	// The status line (internal/client/statusopts.go): on or off (2 to 5

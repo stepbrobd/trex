@@ -7,40 +7,86 @@ import (
 
 	"ysun.co/trex/internal/command"
 	"ysun.co/trex/internal/options"
+	"ysun.co/trex/internal/rex"
 )
 
 func init() {
 	commands.Register(command.Spec{Name: "set-option", Alias: "set", Flags: "aFgopqst:uUw", MinArgs: 1, MaxArgs: 2,
 		Usage: "[-aFgopqsuUw] [-t target-pane] option [value]", Check: checkSetOption, Config: true}, cmdSetOption)
 	commands.Register(command.Spec{Name: "set-window-option", Alias: "setw", Flags: "aFgoqt:u", MinArgs: 1, MaxArgs: 2,
-		Usage: "[-aFgoqu] [-t target-window] option [value]", Check: checkSetOption, Config: true}, cmdSetOption)
+		Usage: "[-aFgoqu] [-t target-window] option [value]", Check: checkSetOption, Config: true}, cmdSetWindowOption)
 }
 
-// cmdSetOption is set-option and set-window-option: it sets an option
-// (internal/options has the rules and tmux's error messages), and applies
-// a supported option's new value (optionChanged). A window option without
-// -g is set for the target window; every other option has one value, as
-// trex has one client, so the other scope flags don't matter. A value trex
-// refuses (mode-keys emacs, say), and an option that has no effect in
-// trex, are logged. -F expands the value's formats for the target.
-//
-// TODO: set -p sets a pane option for the whole window.
-func cmdSetOption(x *Ctx, a *command.Args) error {
-	name, value, hasValue, f := setArgs(a)
-	if a.Has('F') {
-		block, err := x.Pane(a)
-		if err != nil {
-			return err
+// set and show take pane targets. For setw and showw a bare number
+// names a window, even if a pane with that number exists.
+func optionTarget(x *Ctx, a *command.Args, windowTarget bool) (*rex.Window, string, error) {
+	t, explicit := a.Get('t')
+	if windowTarget && explicit && !isMouseTarget(t) {
+		name := t
+		if _, rest, ok := strings.Cut(t, ":"); ok {
+			name = rest
 		}
-		value = x.c.newFormat(block).expand(value)
+		// Prefer a complete window name over a pane, and a pane over
+		// a prefix match on a different window.
+		if strings.Contains(name, ".") && !strings.HasPrefix(name, "=") && !x.c.hasWindowName(name) {
+			if b, err := x.Pane(a); err == nil && b != "" {
+				return x.c.windowOf(b), b, nil
+			}
+		}
+		w, err := x.Window(a)
+		if err != nil || w == nil {
+			return nil, "", err
+		}
+		return w, w.FocusedBlockID, nil
+	}
+	b, err := x.Pane(a)
+	if err != nil {
+		return nil, "", err
+	}
+	if b == "" {
+		return x.c.activeWindow(), "", nil
+	}
+	return x.c.windowOf(b), b, nil
+}
+
+func (c *Client) hasWindowName(name string) bool {
+	for i := range c.view.Windows {
+		if c.windowLabel(&c.view.Windows[i]) == name {
+			return true
+		}
+	}
+	return false
+}
+
+func cmdSetWindowOption(x *Ctx, a *command.Args) error {
+	return setOption(x, a, true)
+}
+
+func cmdSetOption(x *Ctx, a *command.Args) error {
+	return setOption(x, a, false)
+}
+
+// Pane options still apply to the whole window.
+func setOption(x *Ctx, a *command.Args, windowTarget bool) error {
+	name, value, hasValue, f := setArgs(a)
+	d, _, err := options.LookupTarget(name, f.Quiet)
+	if err != nil {
+		return err
 	}
 	vals := x.c.opt
-	if d, err := options.Lookup(name); err == nil && d.Scope == options.Window && d.Class == options.Supported && !a.Has('g') {
-		w, err := x.Window(a)
+	local := d != nil && d.Scope == options.Window && !a.Has('g')
+	if local || a.Has('F') {
+		w, block, err := optionTarget(x, a, windowTarget)
 		if err != nil {
+			if f.Quiet {
+				return nil
+			}
 			return err
 		}
-		if w != nil {
+		if a.Has('F') {
+			value = x.c.newFormat(block).expand(value)
+		}
+		if local && w != nil {
 			vals = x.c.ownWindowOpt(w.WindowID)
 		}
 	}
@@ -97,10 +143,8 @@ func checkSetOption(a *command.Args) error {
 		return nil // the spec's argument count refuses it first
 	}
 	if a.Has('F') && strings.Contains(value, "#") {
-		if _, err := options.Lookup(name); err != nil && !f.Quiet {
-			return err
-		}
-		return nil
+		_, _, err := options.LookupTarget(name, f.Quiet)
+		return err
 	}
 	if err := options.CheckSet(name, value, hasValue, f); err != nil {
 		return err

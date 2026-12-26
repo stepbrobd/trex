@@ -121,9 +121,8 @@ func cmdShowMessages(x *Ctx, _ *command.Args) error {
 	return nil
 }
 
-// cmdShowWindowOptions is show-options -w.
 func cmdShowWindowOptions(x *Ctx, a *command.Args) error {
-	return showOptions(x, a, options.Window)
+	return showOptions(x, a, options.Window, true)
 }
 
 func cmdShowOptions(x *Ctx, a *command.Args) error {
@@ -134,44 +133,17 @@ func cmdShowOptions(x *Ctx, a *command.Args) error {
 	case a.Has('w') || a.Has('p'):
 		scope = options.Window
 	}
-	return showOptions(x, a, scope)
+	return showOptions(x, a, scope, false)
 }
 
-// showOptions is show-options, in help's viewer, printing what tmux 3.8
-// prints (measured): name value per line, the value quoted as tmux quotes
-// it (showValue), an array as name[N] value per element, -v the values
-// alone. trex keeps one value per option, so the scopes are the options'
-// own (-s server, -w or -p window and pane, else session, with the user
-// options): with -g every option of the scope, at its default or not;
-// without, only those set. A named option (an unambiguous prefix too, or
-// name[N]) is shown whatever the scope; an unknown one is tmux's
-// "invalid option", and so is an unset user option, unless -q.
-func showOptions(x *Ctx, a *command.Args, scope options.Scope) error {
+// a named option selects its own scope
+func showOptions(x *Ctx, a *command.Args, scope options.Scope, windowTarget bool) error {
 	c := x.c
-	values := a.Has('v')
-	var lines []helpLine
-	add := func(name, value string) {
-		if values {
-			for l := range strings.SplitSeq(value, "\n") {
-				lines = append(lines, helpLine{text: l})
-			}
-			return
-		}
-		lines = append(lines, helpLine{key: name, text: showValue(value)})
-	}
-	addDef := func(d *options.Def) {
-		if d.Array {
-			for _, e := range c.opt.Elems(d.Name) {
-				add(fmt.Sprintf("%s[%d]", d.Name, e.Index), e.Value)
-			}
-			return
-		}
-		add(d.Name, c.opt.String(d.Name))
-	}
+	var named *options.Def
+	var index *uint64
 	if len(a.Positional) == 1 {
 		name := a.Positional[0]
-		base, index, hasIndex := strings.Cut(name, "[")
-		d, err := options.Lookup(base)
+		d, i, err := options.LookupTarget(name, false)
 		if err == nil && d.Class == options.User && !c.opt.IsSet(d.Name) {
 			err = fmt.Errorf("invalid option: %s", name)
 		}
@@ -181,19 +153,54 @@ func showOptions(x *Ctx, a *command.Args, scope options.Scope) error {
 			}
 			return err
 		}
-		switch {
-		case hasIndex && d.Array:
-			idx := strings.TrimSuffix(index, "]")
-			for _, e := range c.opt.Elems(d.Name) {
-				if fmt.Sprint(e.Index) == idx {
-					add(fmt.Sprintf("%s[%s]", d.Name, idx), e.Value)
-				}
+		named, index, scope = d, i, d.Scope
+	}
+	opt := c.opt
+	local := scope == options.Window && !a.Has('g')
+	if local {
+		w, _, err := optionTarget(x, a, windowTarget)
+		if err != nil {
+			if a.Has('q') {
+				return nil
 			}
-		case d.Class == options.User:
-			add(d.Name, c.opt.String(d.Name))
-		default:
-			addDef(d)
+			return err
 		}
+		if w != nil {
+			opt = c.windowOpts[w.WindowID]
+		} else {
+			opt = nil
+		}
+	}
+	var lines []helpLine
+	add := func(name, value string) {
+		if a.Has('v') {
+			for l := range strings.SplitSeq(value, "\n") {
+				lines = append(lines, helpLine{text: l})
+			}
+			return
+		}
+		lines = append(lines, helpLine{key: name, text: showValue(value)})
+	}
+	addDef := func(d *options.Def) {
+		suffix, vals := "", opt
+		if local && !opt.IsSet(d.Name) {
+			if !a.Has('A') {
+				return
+			}
+			suffix, vals = "*", c.opt
+		}
+		if !d.Array {
+			add(d.Name+suffix, vals.String(d.Name))
+			return
+		}
+		for _, e := range vals.Elems(d.Name) {
+			if index == nil || e.Index == *index {
+				add(fmt.Sprintf("%s[%d]%s", d.Name, e.Index, suffix), e.Value)
+			}
+		}
+	}
+	if named != nil {
+		addDef(named)
 	} else {
 		if scope == options.Session {
 			for _, n := range c.opt.UserNames() {
@@ -201,7 +208,7 @@ func showOptions(x *Ctx, a *command.Args, scope options.Scope) error {
 			}
 		}
 		for _, d := range options.Defs() {
-			if d.Scope == scope && (a.Has('g') || c.opt.IsSet(d.Name)) {
+			if d.Scope == scope && (local || a.Has('g') || opt.IsSet(d.Name)) {
 				addDef(d)
 			}
 		}

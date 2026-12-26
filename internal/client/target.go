@@ -75,7 +75,7 @@ type targetEnv struct {
 	lastWindow func() *rex.Window         // nil if none
 	lastPane   func(w *rex.Window) string // "" if none
 	windowNums numbering                  // window digits (base-index)
-	paneNums   numbering                  // pane digits (pane-base-index)
+	paneNums   func(string) numbering     // pane-base-index of the target window
 }
 
 // findWindow resolves a window target (see Targets above) to a window of
@@ -329,7 +329,11 @@ func (e *targetEnv) paneIn(w *rex.Window, s string) (*rex.Window, string, error)
 	}
 	if isDigits(s) {
 		i, err := strconv.Atoi(s)
-		p, ok := e.paneNums.pos(i, len(order))
+		var nums numbering
+		if e.paneNums != nil {
+			nums = e.paneNums(w.WindowID)
+		}
+		p, ok := nums.pos(i, len(order))
 		if err != nil || !ok {
 			return nil, "", nf
 		}

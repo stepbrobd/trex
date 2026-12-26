@@ -424,7 +424,7 @@ func (c *Client) switchTo(session string, v *rex.View) {
 // attached session, else v's active one, which trex shows first there.
 func (c *Client) findIn(v *rex.View, session, rest string) (*rex.Window, string, error) {
 	e := &targetEnv{view: v, session: session, label: c.windowLabel,
-		windowNums: c.windowNumbers(), paneNums: c.paneNumbers()}
+		windowNums: c.windowNumbers(), paneNums: c.paneNumbersIn}
 	cur := v.ActiveWindowID
 	if session == c.session {
 		e.lastWindow, e.lastPane = c.lastWindow, c.lastPane
