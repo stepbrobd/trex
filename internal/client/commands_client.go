@@ -58,7 +58,7 @@ func cmdSendPrefix(x *Ctx, a *command.Args) error {
 	if name == "" {
 		return nil
 	}
-	if ev, ok := x.Event.(uv.KeyPressEvent); ok && x.c.keyIs(uv.Key(ev), name) {
+	if ev, ok := x.Event.(uv.KeyPressEvent); ok && keyIs(uv.Key(ev), name) {
 		k = uv.Key(ev)
 	}
 	if x.Src.isUse() {

@@ -13,57 +13,8 @@ import (
 	"ysun.co/trex/internal/render"
 )
 
-// Options (#26): trex keeps tmux's options (internal/options), set with
-// set-option. The ones trex supports take effect here (optionChanged);
-// the rest of tmux's are kept with no effect.
-//
-//   - prefix, prefix2: the keys that switch to the prefix table (None
-//     for no key), matched by either of a key's names (keys.Name or
-//     keys.OwnName). They are shown, in the status line, help and
-//     messages, by keys.Name's spelling (C-a), however they were set.
-//     The pending prefix shows the one pressed.
-//
-//     The default tables bind C-b to send-prefix, as tmux's do, and
-//     set -g prefix changes no binding, as in tmux 3.8 (measured).
-//   - repeat-time, initial-repeat-time: bind-key -r (repeat.go).
-//   - display-time: how long a message shows (flash). 0 shows it until a
-//     key is pressed.
-//   - word-separators: copy mode's word motions.
-//   - automatic-rename: off stops naming windows after their programs.
-//   - set-clipboard: on forwards programs' copies (#30) and copies copy
-//     mode's to the outer terminal; external, the default, only copy
-//     mode's; off neither.
-//   - mode-keys: vi only (emacs is refused and logged); renumber-windows:
-//     on only (off is refused and logged); set-titles: #31's title.
-//   - mouse: turned on or off at once (setMouse).
-//   - base-index, pane-base-index: the numbers windows and panes show and
-//     are named by (index.go); a change renumbers at once.
-//   - bell-action: which bells ring the outer terminal (bellRings): any,
-//     none, current (the active window's) or other (the other windows').
-//     The status line's bell mark doesn't depend on it.
-//   - window-size: latest or manual, read at each claim (claimMode);
-//     largest and smallest are refused.
-//   - status, status-position, status-style, status-bg, status-fg: the
-//     status line's row and colours (statusopts.go).
-//   - status-format, status-left, status-right, status-justify,
-//     window-status-* and the like: the status line as tmux draws it, once
-//     one of them is set (bar.go); status-interval: how often it is drawn
-//     again if it shows the time.
-//   - message-style: messages and prompts; mode-style: copy mode's
-//     selection and position (bar.go).
-//   - pane-border-style, pane-active-border-style: the borders' styles
-//     (draw.go, frameBorders).
-//   - pane-border-indicators: colour and both split the line between
-//     two panes (layout's ActiveBorder); arrows aren't drawn.
-//   - pane-border-status: floating panes' status lines and controls
-//     (floatctl.go); top and bottom draw no tiled pane's.
-//   - synchronize-panes: keys and pastes go to all of a window's panes
-//     (input.go, synced).
-//   - display-panes-time, display-panes-colour,
-//     display-panes-active-colour: display-panes (displaypanes.go); a
-//     colour trex can't draw (a format, an X11 name) is the default's.
-//
-// The option values belong to the loop.
+// internal/options owns defaults and validation. The loop applies live
+// changes in optionChanged or reads the value when it next needs it.
 
 func init() { commands.UseTmuxNames() }
 
@@ -166,9 +117,6 @@ func keyIs(k uv.Key, name string) bool {
 	return name != "" && (keys.Name(k) == name || keys.OwnName(k) == name)
 }
 
-// keyIs is the package's keyIs, for commands.
-func (c *Client) keyIs(k uv.Key, name string) bool { return keyIs(k, name) }
-
 // prefixHelpName is how help and messages name the prefix in front of a
 // prefix table key: the prefix key's name, or prefix2's if prefix is
 // None ("" if both are).
@@ -226,11 +174,7 @@ func (c *Client) optionChanged(x *Ctx, name string) {
 		if c.sessionState != nil {
 			c.applyView() // the panes get or give up the row
 		}
-		// TODO: help scrolled to its end stays one line off after status
-		// is toggled (its top isn't clamped to the new rows until the
-		// next scroll).
 	case "pane-border-status":
-		// TODO: tiled panes' status lines (floatctl.go).
 		if v := c.winOpt().String(name); v == "top" || v == "bottom" {
 			c.skip(x, "pane-border-status "+v+": floating panes only")
 		}
