@@ -105,7 +105,8 @@ func (c *Client) connLost(err error) {
 	c.forgetClipboardReads("the connection was lost")
 	c.mouse.clear() // nothing of a gesture is owed across a drop
 	c.mouse.hover = hoverOut{}
-	c.dropLists("")  // nothing waiting runs on another connection (waitView)
+	c.dropLists("") // nothing waiting runs on another connection (waitView)
+	c.focusFailed()
 	c.sw.queue = nil // switches waiting behind one in flight (switch.go)
 	c.setLink(nil, "")
 	c.rc.down = true
@@ -275,11 +276,15 @@ func (c *Client) reattach(a attempt) {
 	lostResize := c.rc.lostResize
 	c.rc.lostResize = false
 	if !a.link.Resumed() {
+		clear(c.sw.leaving)
 		closePanes(c.sessionState)
 		clear(c.sizes)
 		clear(c.othersSize)
 		c.claimWhy = claimReconnect
 	} else {
+		for id := range c.sw.leaving {
+			c.detachSession(id)
+		}
 		if lostResize {
 			clear(c.sizes)
 		}

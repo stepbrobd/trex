@@ -1,12 +1,56 @@
 package client
 
 import (
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
 
 	"ysun.co/trex/internal/keys"
+	"ysun.co/trex/internal/rex"
 )
+
+func TestSyncAfterRefusedChange(t *testing.T) {
+	for _, tc := range []struct{ method, command string }{
+		{"session.set_label", "rename-session dev"},
+		{"session.resize_pane", "resize-pane -R"},
+		{"session.move_window", "move-window -d -t :1"},
+		{"session.new_window", "new-window -d"},
+		{"session.new_split", "split-window -d"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			c, _, l := ownClient(t)
+			hold(l, tc.method)
+			onLoop(t, c, func() {
+				mustRun(t, c, "setw synchronize-panes on", tc.command)
+				c.feedInput(rawInput{data: []byte("x")})
+			})
+			l.refuseHeld(&rex.APIError{Code: "bad_request", Message: "refused"})
+			settle(time.Second)
+			if !keysSent(l.sent()) {
+				t.Errorf("%s refusal discarded unrelated input", tc.command)
+			}
+		})
+	}
+}
+
+func TestSyncAfterNewWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, l := ownClient(t)
+		onLoop(t, c, func() {
+			mustRun(t, c, "setw synchronize-panes on")
+			c.feedInput(rawInput{data: []byte("\x02cx")})
+		})
+		settle(time.Second)
+		for _, cl := range l.sent() {
+			if cl.Method == "block.event" && strings.Contains(cl.Payload, "b2") {
+				t.Errorf("typed in the previous window: %v", cl)
+			}
+		}
+	})
+}
 
 // synchronize-panes is one window's: what is typed or pasted there goes to
 // each pane that shows and isn't in a mode.

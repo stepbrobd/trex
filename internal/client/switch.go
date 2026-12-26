@@ -57,6 +57,8 @@ type switchState struct {
 	// switched away from, by ID, given back when trex switches to it
 	// again, as tmux keeps a session's last window.
 	tracks map[string]focusTrack
+	// Rex preserves attachments across a resumed connection
+	leaving map[string]*pendingLeave
 	// busy is set while a switch waits for the server; the switches run
 	// meanwhile wait in queue, in order, each deciding where to go once
 	// the one before it has ended, so prefix ) pressed twice moves two
@@ -107,13 +109,23 @@ func cmdSwitchClient(x *Ctx, a *command.Args) error {
 		}
 		req.target = t
 	}
+	if !c.input.at.IsZero() || len(c.input.queued) != 0 || c.input.switches > 0 {
+		if c.input.switches >= maxLists {
+			c.dropInput()
+			return errListsFull
+		}
+		c.input.switches++
+	}
+	// runRest clears x.run on return. Keep the list for a focus call
+	// made by the attach callback, which may have to hold its remainder.
+	pending := *x
 	if c.sw.busy {
 		if len(c.sw.queue) >= maxLists {
 			return errListsFull
 		}
 		resume := x.suspendSwitch()
 		c.sw.queue = append(c.sw.queue, func() {
-			async, err := c.startSwitch(x, req, resume)
+			async, err := c.startSwitch(&pending, req, resume)
 			if err != nil {
 				if x.onErr != nil {
 					x.onErr(err)
@@ -125,7 +137,10 @@ func cmdSwitchClient(x *Ctx, a *command.Args) error {
 		})
 		return nil
 	}
-	_, err := c.startSwitch(x, req, nil)
+	_, err := c.startSwitch(&pending, req, nil)
+	if err != nil {
+		c.dropInput()
+	}
 	return err
 }
 
@@ -147,7 +162,11 @@ func (x *Ctx) suspendSwitch() (resume func(ok bool)) {
 		if !ok || c.quit != nil {
 			return
 		}
-		x.pane, x.untilView = "", false
+		r.x.pane, r.x.untilView = "", false
+		if r.calls > 0 {
+			c.waitView(r)
+			return
+		}
 		if err := c.startList(r, r.rest); err != nil && x.onErr != nil {
 			x.onErr(err)
 		}
@@ -172,16 +191,14 @@ func (c *Client) startSwitch(x *Ctx, req switchReq, resume func(bool)) (async bo
 		return false, errNoLastSession
 	case req.target != "":
 		if strings.HasPrefix(req.target, "$") {
-			// TODO: tmux's $N session IDs have no counterpart in Rex's IDs
-			// (session:<uuid>); a full Rex ID works instead.
+			// Rex assigns UUIDs instead of tmux's numeric session IDs
 			return false, &notFoundError{"session", req.target}
 		}
-		e := x.targetEnv()
-		if e.checkSession(req.target) == nil {
+		if req.target == c.session {
 			return false, nil // the attached session, whole
 		}
-		if s, rest, ok := strings.Cut(req.target, ":"); ok && e.checkSession(s) == nil {
-			return false, c.selectIn(x, c.view, c.session, rest)
+		if rest, ok := strings.CutPrefix(req.target, ":"); ok {
+			return false, c.selectIn(x, rest)
 		}
 	}
 	if resume == nil {
@@ -205,6 +222,9 @@ func (c *Client) startSwitch(x *Ctx, req switchReq, resume func(bool)) (async bo
 // drops the rest of its list, and starts the next switch waiting.
 func (c *Client) endSwitch(x *Ctx, resume func(bool), ok bool, err error) {
 	c.sw.busy = false
+	if !ok {
+		c.dropInput()
+	}
 	if err != nil {
 		if errors.Is(err, errConnReplaced) {
 			err = errSwitchLost
@@ -237,6 +257,11 @@ func (c *Client) pickSession(x *Ctx, req switchReq, sessions []rex.SessionInfo, 
 	if c.emptied {
 		return errSwitchEmptied // emptied while the list was out: no attach
 	}
+	for id := range c.sw.tracks {
+		if !slices.ContainsFunc(sessions, func(s rex.SessionInfo) bool { return s.SessionID == id }) {
+			delete(c.sw.tracks, id)
+		}
+	}
 	var to *rex.SessionInfo
 	rest, hasRest := "", false
 	switch {
@@ -251,8 +276,6 @@ func (c *Client) pickSession(x *Ctx, req switchReq, sessions []rex.SessionInfo, 
 		}
 		to = &sorted[wrap(i, req.dir, len(sorted))]
 	case req.last:
-		// TODO: prune sw.tracks of sessions no longer in sessions: the
-		// last-window memory of destroyed sessions is kept while trex runs.
 		i := slices.IndexFunc(sessions, func(s rex.SessionInfo) bool { return s.SessionID == c.sw.last })
 		if i < 0 {
 			return errNoLastSession
@@ -268,7 +291,7 @@ func (c *Client) pickSession(x *Ctx, req switchReq, sessions []rex.SessionInfo, 
 	if to.SessionID == c.session {
 		var err error
 		if hasRest {
-			err = c.selectIn(x, c.view, c.session, rest)
+			err = c.selectIn(x, rest)
 		}
 		c.endSwitch(x, resume, err == nil, err)
 		return nil
@@ -283,14 +306,6 @@ func (c *Client) pickSession(x *Ctx, req switchReq, sessions []rex.SessionInfo, 
 // part before t's first :, by its label or a prefix of one label only, as
 // tmux takes a session name. No fnmatch patterns.
 func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest string, hasRest bool, err error) {
-	exact := func(name string) *rex.SessionInfo {
-		for i := range sessions {
-			if sessions[i].Label == name || sessions[i].SessionID == name {
-				return &sessions[i]
-			}
-		}
-		return nil
-	}
 	prefix := func(name string) *rex.SessionInfo {
 		var match *rex.SessionInfo
 		for i := range sessions {
@@ -303,8 +318,8 @@ func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest
 		}
 		return match
 	}
-	if s := exact(t); s != nil {
-		return s, "", false, nil
+	if s, err := rex.ExactSession(sessions, t); s != nil || err != nil {
+		return s, "", false, err
 	}
 	for i := range sessions {
 		if rest, ok := strings.CutPrefix(t, sessions[i].SessionID+":"); ok {
@@ -312,8 +327,8 @@ func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest
 		}
 	}
 	name, rest, hasRest := strings.Cut(t, ":")
-	if s := exact(name); s != nil {
-		return s, rest, hasRest, nil
+	if s, err := rex.ExactSession(sessions, name); s != nil || err != nil {
+		return s, rest, hasRest, err
 	}
 	if s := prefix(name); s != nil && name != "" {
 		return s, rest, hasRest, nil
@@ -321,72 +336,72 @@ func findSession(sessions []rex.SessionInfo, t string) (s *rex.SessionInfo, rest
 	return nil, "", false, &notFoundError{"session", name}
 }
 
-// attachSwitch attaches the connection to session to, and once the
-// server has answered, switches to it (switchTo) and selects the window
-// or pane rest names, if hasRest; a rest that names nothing in the new
-// session's view fails as tmux does, without a switch, leaving the
-// session again. If the attach fails (the session has gone, say), trex
-// stays where it is, with a message.
+// Validate the full target against the attached view before giving up
+// the old session. A failed lookup must leave the client where it was.
 func (c *Client) attachSwitch(x *Ctx, to rex.SessionInfo, rest string, hasRest bool, resume func(bool)) {
+	id := to.SessionID
+	returning := c.sw.leaving[id] != nil
+	c.pendingLeave(id) // an interrupted attach may have succeeded
 	request(c, "session.attach", map[string]any{"session_id": to.SessionID}, func(att struct {
-		ClientID string   `json:"client_id"`
-		View     rex.View `json:"view"`
+		View rex.View `json:"view"`
 	}, err error) {
+		if errors.Is(err, errConnReplaced) {
+			c.endSwitch(x, resume, false, err)
+			return
+		}
 		var apiErr *rex.APIError
 		if errors.As(err, &apiErr) && apiErr.Code == "session_not_found" {
 			log.Printf("switch: %v", err)
 			err = &notFoundError{"session", to.Label}
 		}
 		if err != nil {
+			if returning || apiErr == nil {
+				c.detachSession(id)
+			} else {
+				delete(c.sw.leaving, id)
+			}
 			c.endSwitch(x, resume, false, err)
 			return
 		}
-		v := &att.View
 		if c.emptied {
-			// The old session emptied while the attach was out: trex
-			// exits for it (sessionEmptied), and leaves the new one alone.
-			c.link.Go("session.detach", map[string]any{"session_id": to.SessionID})
+			c.detachSession(id)
 			c.endSwitch(x, resume, false, nil)
 			return
 		}
+		s := newSessionState(id, &att.View)
+		s.win, s.track = s.view.ActiveWindowID, c.sw.tracks[id]
+		// the attach can overtake our last focus_window
+		if returning && s.view.Window(s.track.active) != nil {
+			s.win = s.track.active
+		}
+		var w *rex.Window
+		var block string
 		if hasRest {
-			if _, _, err := c.findIn(v, to.SessionID, rest); err != nil {
-				c.link.Go("session.detach", map[string]any{"session_id": to.SessionID})
+			w, block, err = c.findIn(s, rest)
+			if err != nil {
+				c.detachSession(id)
 				c.endSwitch(x, resume, false, err)
 				return
 			}
 		}
-		c.switchTo(to.SessionID, v)
-		if hasRest {
-			err = c.selectIn(x, c.view, c.session, rest)
+		delete(c.sw.leaving, id)
+		c.switchTo(s)
+		if returning {
+			c.sessWin = "" // order the next key after the outstanding focus
 		}
-		c.endSwitch(x, resume, err == nil, err)
+		x.selectTarget(w, block)
+		c.endSwitch(x, resume, true, nil)
 	})
 }
 
-// switchTo leaves the attached session for session, whose view the
-// connection's session.attach just gave, as an attach at startup does:
-// what the client holds of the old session goes (the overlay, a mouse
-// gesture, the lists waiting for its view, its pane streams, closed off
-// the loop, and with the session state its pane modes, such as copy
-// mode, its panes and its pending calls), the connection detaches from
-// it (session.detach), so that the blocks trex owned there pass on, and
-// the new session state takes its place, claimed and sized as at attach
-// (claimAttach). The old session's last window and panes are kept for a
-// switch back. The prefix, a repeat and the key table are the client's
-// and stay, as in tmux.
-//
-// TODO: keys for the pane that arrive while a switch is in flight (in
-// the same burst as the switch's key: a paste, a macro, scripted keys)
-// go to the old session's pane; tmux, synchronous, sends them to the
-// new one. Hold pane-bound input while a switch is in flight and replay
-// it afterwards.
+// Only the focus history survives a switch back. The key table and
+// repeat belong to the client and stay in effect across sessions.
 //
 // TODO: the old session destroyed between session.list and the attach's
 // answer ends trex ([exited], sessionGone) rather than switching.
-func (c *Client) switchTo(session string, v *rex.View) {
+func (c *Client) switchTo(s *sessionState) {
 	old := c.sessionState
-	log.Printf("switch: from %s (%s) to %s (%s)", old.view.Label, old.session, v.Label, session)
+	log.Printf("switch: from %s (%s) to %s (%s)", old.view.Label, old.session, s.view.Label, s.session)
 	c.abandonGesture(nil) // the releases it owes go to the old session's panes
 	c.mouse.stale = nil
 	c.mouse.hover.waiting = nil // the old session's pane's
@@ -404,11 +419,7 @@ func (c *Client) switchTo(session string, v *rex.View) {
 		c.sw.tracks = map[string]focusTrack{}
 	}
 	c.sw.tracks[old.session] = old.track
-	s := newSessionState(session, v)
-	if t, ok := c.sw.tracks[session]; ok {
-		s.track = t
-		delete(c.sw.tracks, session)
-	}
+	delete(c.sw.tracks, s.session)
 	c.setSession(s)
 	c.leaveSession(old)
 	c.sw.last = old.session
@@ -418,19 +429,14 @@ func (c *Client) switchTo(session string, v *rex.View) {
 	c.fetchView()
 }
 
-// findIn resolves rest, the window or pane part of a target (after the
-// session's :), in view v of session: a window, or with a . a pane, as
-// findWindow and findPane do, the current window being trex's own in the
-// attached session, else v's active one, which trex shows first there.
-func (c *Client) findIn(v *rex.View, session, rest string) (*rex.Window, string, error) {
-	e := &targetEnv{view: v, session: session, label: c.windowLabel,
+// Resolve a switch target relative to the window trex will display.
+func (c *Client) findIn(s *sessionState, rest string) (*rex.Window, string, error) {
+	e := &targetEnv{view: s.view, session: s.session, label: c.windowLabel,
 		windowNums: c.windowNumbers(), paneNums: c.paneNumbersIn}
-	cur := v.ActiveWindowID
-	if session == c.session {
+	if s == c.sessionState {
 		e.lastWindow, e.lastPane = c.lastWindow, c.lastPane
-		cur = c.win
 	}
-	if e.cur = v.Window(cur); e.cur != nil {
+	if e.cur = s.view.Window(s.win); e.cur != nil {
 		e.pane = e.cur.FocusedBlockID
 	}
 	if strings.Contains(rest, ".") {
@@ -440,21 +446,19 @@ func (c *Client) findIn(v *rex.View, session, rest string) (*rex.Window, string,
 	return w, "", err
 }
 
-// selectIn selects the window or pane rest names in the attached
-// session (see findIn), as switch-client -t session:window.pane does: a
-// window is trex's to show (selectWindow), a pane is focused, its window
-// shown (follow). v is c.view, and session c.session.
-func (c *Client) selectIn(x *Ctx, v *rex.View, session, rest string) error {
-	w, b, err := c.findIn(v, session, rest)
+func (c *Client) selectIn(x *Ctx, rest string) error {
+	w, b, err := c.findIn(c.sessionState, rest)
 	if err != nil {
 		return err
 	}
+	x.selectTarget(w, b)
+	return nil
+}
+
+func (x *Ctx) selectTarget(w *rex.Window, b string) {
 	if b != "" {
-		x.goViewThen("session.focus_block", map[string]any{"session_id": session, "block_id": b}, x.follow(b))
-		return nil
-	}
-	if w != nil {
+		x.goViewThen("session.focus_block", map[string]any{"session_id": x.c.session, "block_id": b}, x.follow(b))
+	} else if w != nil {
 		x.selectWindow(w.WindowID)
 	}
-	return nil
 }

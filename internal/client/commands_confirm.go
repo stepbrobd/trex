@@ -73,10 +73,6 @@ func parseConfirmed(src string) (command.List, error) {
 // answer and runs after the command, or after a cancel, as in tmux;
 // with -b it runs at once, the prompt staying open. A prompt already
 // open is left alone, as command-prompt leaves it.
-//
-// TODO: prefix c then prefix & y in one burst kills the old window,
-// pinned before new-window's view arrives, where tmux kills the new one
-// (repro: send-keys C-b c C-b '&' y in one call).
 func cmdConfirmBefore(x *Ctx, a *command.Args) error {
 	c := x.c
 	if _, open := c.overlay.(*Prompt); open {

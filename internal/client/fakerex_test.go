@@ -343,7 +343,7 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 		if err != nil {
 			return err
 		}
-		return json.Unmarshal([]byte(reply), out)
+		return decodeReply(reply, out)
 	}
 	reply, ok := l.replies[method]
 	l.mu.Unlock()
@@ -366,11 +366,6 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 			}
 		case processMethod:
 			return l.srv.process(b, out)
-		// TODO: this decodes {} into leave's nil out and fails, so every
-		// test exit with a focus logs "session.focus_window at exit:
-		// json: Unmarshal(nil)" and no test can tell an answered exit
-		// focus from a failed one (rex.Conn.Call accepts a nil out):
-		// repro: TestOwnWindowLeaveDetach's log.
 		case "session.focus_window": // at exit (leaveFocus)
 			l.srv.handleGo(l, method, b)
 			reply, ok = `{}`, true
@@ -407,6 +402,13 @@ func (l *fakeLink) Call(ctx context.Context, method string, payload, out any) er
 	}
 	if !ok {
 		return errors.New("no reply for " + method)
+	}
+	return decodeReply(reply, out)
+}
+
+func decodeReply(reply string, out any) error {
+	if out == nil {
+		return nil
 	}
 	return json.Unmarshal([]byte(reply), out)
 }
@@ -994,7 +996,7 @@ func (f *fakeRex) process(payload []byte, out any) error {
 	if !ok {
 		return &rex.APIError{Code: "not_found", Message: "not a terminal"}
 	}
-	return json.Unmarshal([]byte(processJSON(name)), out)
+	return decodeReply(processJSON(name), out)
 }
 
 // processJSON is a process reply whose foreground is called name (null

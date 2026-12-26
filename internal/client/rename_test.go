@@ -248,8 +248,7 @@ func TestRenamePromptInjection(t *testing.T) {
 				t.Errorf("%s %q: sent %v (%d calls), message %q", k, name, got, len(rec.calls), c.message)
 			}
 
-			// Typed rather than shown.
-			rec.calls = nil
+			c, rec = testClient(t, "ctrl+b")
 			press(c, "C-b", k, "C-u")
 			typeText(c, name)
 			press(c, "Enter")
@@ -541,11 +540,9 @@ func TestRenamePromptPin(t *testing.T) {
 		runOnLoop(t, c, SrcKey, "new-window ; split-window")
 		l.sent()
 		send(t, c, "ctrl+b", ",")
-		onLoop(t, c, func() {
-			if p, _ := c.overlay.(*Prompt); p == nil || p.Text() != "one-10" {
-				t.Errorf("prompt %v", c.overlay)
-			}
-		})
+		if promptOpen(t, c) {
+			t.Error("rename prompt opened on the previous window")
+		}
 		send(t, c, "ctrl+u", "x", "Enter")
 		if got := labelCalls(t, l.sent()); len(got) != 0 {
 			t.Errorf("sent %v before its turn", got)
@@ -703,38 +700,18 @@ func TestRenameSessionColonLabel(t *testing.T) {
 	}
 }
 
-// prefix , opened right after prefix c, before its reply, finds no
-// list waiting (a list's last command holds nothing started after it):
-// it is pinned to the pane it opened on, so accepted unchanged it gives
-// the old window its own name. Opened while a list waits (new-window ;
-// split-window), it opens at once on the view as it is, its input the
-// current window's name, but its template takes its turn unpinned:
-// accepted unchanged, the old window's name goes to the window current
-// then, the list's new one. This pins the documented behaviour
-// (cmdCommandPrompt).
 func TestRenamePromptWhileListWaits(t *testing.T) {
-	for _, tc := range []struct {
-		list string
-		want labelCall
-	}{
-		{"new-window", labelCall{"w0", "one-10"}},
-		{"new-window ; split-window", labelCall{"nw1", "one-10"}},
-	} {
+	for _, list := range []string{"new-window", "new-window ; split-window"} {
 		synctest.Test(t, func(t *testing.T) {
 			c, _, l := renameClient(t)
 			hold(l, "session.new_window")
-			runOnLoop(t, c, SrcKey, tc.list)
-			send(t, c, "ctrl+b", ",")
-			onLoop(t, c, func() {
-				if p, _ := c.overlay.(*Prompt); p == nil || p.Text() != "one-10" {
-					t.Errorf("%s: prompt %v", tc.list, c.overlay)
-				}
-			})
-			send(t, c, "Enter")
+			runOnLoop(t, c, SrcKey, list)
+			send(t, c, "ctrl+b", ",", "Enter")
 			l.releaseHeld()
 			settle(time.Second)
-			if got := labelCalls(t, l.sent()); !slices.Equal(got, []labelCall{tc.want}) {
-				t.Errorf("%s: sent %v, want %v", tc.list, got, tc.want)
+			want := []labelCall{{"nw1", "window"}}
+			if got := labelCalls(t, l.sent()); !slices.Equal(got, want) {
+				t.Errorf("%s: sent %v, want %v", list, got, want)
 			}
 		})
 	}

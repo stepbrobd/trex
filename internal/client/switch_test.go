@@ -1,10 +1,5 @@
 package client
 
-// TODO: the fake server is not session-aware beyond session.list,
-// session.attach and session.view: claims, resizes, focus calls and the
-// rest act on the first session ("sess") whatever they name, so effects
-// in the session switched to are checked only by the calls sent.
-
 import (
 	"encoding/json"
 	"slices"
@@ -29,10 +24,8 @@ func sessionView(id, label string, blocks ...string) rex.View {
 	return v
 }
 
-// switchClient is a loopClient attached to "sess" (label work) on a
-// server with two more sessions, listed in the order they were made:
-// work, zeta (s-z, windows z0 and z1) and alpha (s-a, window a0). By
-// name: alpha, work, zeta.
+// switchClient starts on work. Only list, attach and view distinguish
+// sessions in fakeRex, so check the session ID on outgoing calls.
 func switchClient(t *testing.T) (*Client, *fakeRex, *fakeLink) {
 	t.Helper()
 	c, f, l := loopClient(t, func(f *fakeRex) {
@@ -105,6 +98,176 @@ func TestSwitchKeys(t *testing.T) {
 		onSession(t, c, "prefix (", "sess", "work")
 		send(t, c, "ctrl+b", "L")
 		onSession(t, c, "prefix L", "s-z", "zeta")
+	})
+}
+
+func TestSwitchInput(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, l := switchClient(t)
+		startLoop(t, c)
+		synctest.Wait()
+		l.sent()
+		onLoop(t, c, func() {
+			c.feedInput(rawInput{data: []byte("\x02)a\x1b[200~text\x1b[201~b\x02)c")})
+		})
+		synctest.Wait()
+		var got []string
+		for _, cl := range l.sent() {
+			if cl.Method != "client.key" && cl.Method != "block.event" {
+				continue
+			}
+			var p struct {
+				Session string `json:"session_id"`
+				Block   string `json:"block_id"`
+			}
+			if err := json.Unmarshal([]byte(cl.Payload), &p); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, cl.Method+" "+p.Session+" "+p.Block)
+		}
+		want := []string{"client.key s-z ", "block.event s-z z0", "client.key s-z ", "client.key s-a "}
+		if !slices.Equal(got, want) {
+			t.Errorf("sent %q, want %q", got, want)
+		}
+	})
+}
+
+func TestSwitchPromptPastes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, _ := switchClient(t)
+		startLoop(t, c)
+		synctest.Wait()
+		onLoop(t, c, func() {
+			c.feedInput(rawInput{data: []byte("\x02)\x02:\x1b[200~foo\nbar\x1b[201~\x1b[200~baz\x1b[201~")})
+		})
+		synctest.Wait()
+		onLoop(t, c, func() {
+			if p, ok := c.overlay.(*Prompt); !ok || p.Text() != "foobaz" {
+				t.Errorf("prompt %v, want foobaz", p)
+			}
+		})
+	})
+}
+
+func TestSwitchBurstBound(t *testing.T) {
+	const chained = "rename-session work ; switch-client -n"
+	const paste = "\x1b[200~text\x1b[201~"
+	for _, tc := range []struct{ binding, suffix string }{
+		{"switch-client -n", paste}, {chained, paste}, {chained, ""},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			c, _, l := switchClient(t)
+			// the fake tracks revisions only for the initial session
+			l.noRevision["session.set_label"] = true
+			l.replies["session.set_label"] = `{"revision":1}`
+			startLoop(t, c)
+			synctest.Wait()
+			onLoop(t, c, func() {
+				mustBind(t, c, "prefix", "j", tc.binding)
+				c.feedInput(rawInput{data: []byte("\x02)" + strings.Repeat("\x02j", maxLists+1) + tc.suffix)})
+			})
+			settle(time.Second)
+			if got := len(l.requestsOf("session.attach")); got != 1+maxLists {
+				t.Errorf("%+v: %d attaches for one burst", tc, got)
+			}
+			if got := pastes(l.sent()); got != 0 {
+				t.Errorf("%d pastes after rejected switch", got)
+			}
+		})
+	}
+}
+
+func TestFailedSwitchDuringPaste(t *testing.T) {
+	const paste = "\x1b[200~textmore\x1b[201~"
+	for _, cut := range []int{1, 5, 6, 10} {
+		synctest.Test(t, func(t *testing.T) {
+			c, _, l := switchClient(t)
+			l.errs["session.attach"] = errNoLastSession
+			startLoop(t, c)
+			synctest.Wait()
+			onLoop(t, c, func() {
+				c.feedInput(rawInput{data: []byte("\x02)" + paste[:cut])})
+			})
+			synctest.Wait()
+			onLoop(t, c, func() {
+				c.feedInput(rawInput{data: []byte(paste[cut:])})
+			})
+			if keysSent(l.sent()) {
+				t.Errorf("cut at %d: sent paste to the original session", cut)
+			}
+		})
+	}
+}
+
+func TestSwitchDuplicateLabels(t *testing.T) {
+	ss := []rex.SessionInfo{
+		{SessionID: "session:1", Label: "work"},
+		{SessionID: "session:2", Label: "work"},
+	}
+	for _, target := range []string{"work", "work:1"} {
+		if s, _, _, err := findSession(ss, target); err == nil || s != nil {
+			t.Errorf("ambiguous %q: got %v, %v", target, s, err)
+		}
+	}
+	ss[0].Label = ss[1].SessionID
+	if s, _, _, err := findSession(ss, "session:2"); err != nil || s != &ss[1] {
+		t.Errorf("full ID: got %v, %v", s, err)
+	}
+}
+
+func TestSwitchPaneBeforeKill(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := switchClient(t)
+		paneCalls(f)
+		startLoop(t, c)
+		synctest.Wait()
+		switchRun(t, c, "switch-client -t zeta")
+		switchRun(t, c, "setw pane-base-index 1")
+		hold(l, "session.focus_block")
+		l.sent()
+		switchRun(t, c, "switch-client -t work:0.1 ; kill-pane")
+		if got := viewCallsOf(l.sent()); !slices.Contains(got, "session.focus_block b2") || slices.Contains(got, "block.close b0") {
+			t.Errorf("before focus: %v", got)
+		}
+		l.releaseHeld()
+		settle(time.Second)
+		if got := viewCallsOf(l.sent()); !slices.Contains(got, "block.close b2") {
+			t.Errorf("kill after switch: %v", got)
+		}
+	})
+}
+
+func TestSwitchBackRelativeTarget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, l := switchClient(t)
+		startLoop(t, c)
+		synctest.Wait()
+		hold(l, "session.focus_window")
+		send(t, c, "ctrl+b", "1", "ctrl+b", ")")
+		switchRun(t, c, "switch-client -t work:.1")
+		onSession(t, c, "no pane 1 in w1", "s-z", "zeta")
+		l.releaseHeld()
+	})
+}
+
+func TestSwitchBackBeforeLeaveFocus(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, l := switchClient(t)
+		startLoop(t, c)
+		synctest.Wait()
+		hold(l, "session.focus_window")
+		send(t, c, "ctrl+b", "1", "ctrl+b", ")", "ctrl+b", "L")
+		onSession(t, c, "back", "sess", "work")
+		l.releaseHeld()
+		settle(2 * leaveTimeout)
+		onLoop(t, c, func() {
+			if c.win != "w1" || c.lastWindow() == nil || c.lastWindow().WindowID != "w0" {
+				t.Errorf("after return: current %s, last %v", c.win, c.lastWindow())
+			}
+		})
+		if calls := l.sent(); slices.Contains(calls, jcall(t, "session.detach", map[string]any{"session_id": "sess"})) {
+			t.Errorf("detached from work after switching back: %v", calls)
+		}
 	})
 }
 
@@ -280,6 +443,25 @@ func TestSwitchDropsState(t *testing.T) {
 	})
 }
 
+func TestSwitchResumePendingLeave(t *testing.T) {
+	for _, method := range []string{"session.focus_window", "session.detach"} {
+		synctest.Test(t, func(t *testing.T) {
+			c, f, l := switchClient(t)
+			startLoop(t, c)
+			synctest.Wait()
+			hold(l, method)
+			send(t, c, "ctrl+b", "1", "ctrl+b", ")")
+			l.drop()
+			settle(time.Minute)
+			onSession(t, c, "after resume", "s-z", "zeta")
+			next := f.newest()
+			if !next.Resumed() || !slices.Contains(next.sent(), jcall(t, "session.detach", map[string]any{"session_id": "sess"})) {
+				t.Errorf("disconnect during %s left work attached", method)
+			}
+		})
+	}
+}
+
 // A reconnect after a switch attaches the session switched to.
 func TestSwitchThenReconnect(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -439,7 +621,7 @@ func TestSwitchDuringEmptied(t *testing.T) {
 			}
 			// As if a switch had got through (startSwitch refuses one now).
 			v := sessionView("s-z", "zeta", "z0")
-			c.switchTo("s-z", &v)
+			c.switchTo(newSessionState("s-z", &v))
 		})
 		release()
 		settle(time.Second)

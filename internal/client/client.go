@@ -179,10 +179,6 @@ type sessionState struct {
 	bells map[string]bool
 	// focusing is select-pane's focus call in flight (pendingFocus).
 	focusing pendingFocus
-	// late is the input held behind a paste (holdInput), and lateTimer
-	// the most it waits.
-	late      []uv.Event
-	lateTimer *timer
 	// track is the last window and panes (last.go).
 	track focusTrack
 	// resizing is the session.resize_pane calls out, by split
@@ -556,6 +552,8 @@ func outcome(err error) error {
 // session, for leave to close (a stream's close waits on the server), and
 // the connection is left by leave.
 func (c *Client) cleanup() {
+	c.input.timer.Stop()
+	c.input.deadline.Stop()
 	// The releases a gesture in progress owes, kept for leave to send
 	// within its bound (mouseState.exiting).
 	c.mouse.exiting = true
@@ -2142,6 +2140,7 @@ func (x *Ctx) goViewThen(method string, payload any, then func(result json.RawMe
 		c.viewSent = time.Now()
 	}
 	gen, sess, epoch := c.gen, c.sessionState, c.viewEpoch
+	movesFocus := mayMoveFocus(method, payload, then != nil)
 	var cmd uint64
 	if hold != nil {
 		cmd = hold.cmd
@@ -2162,7 +2161,7 @@ func (x *Ctx) goViewThen(method string, payload any, then func(result json.RawMe
 				c.viewOutcome(hold, cmd, r, e)
 			}
 			if counted {
-				c.viewAnswered(gen, sess, epoch, result, err)
+				c.viewAnswered(gen, sess, epoch, movesFocus, result, err)
 			}
 		})
 	})
@@ -2185,12 +2184,15 @@ var errViewReplaced = errors.New("connection or session replaced")
 // counted: the connection has ended, and its loss may reach the loop
 // before connLost does, so reattach settles it, claiming once at a
 // resumed attach view (see reattach).
-func (c *Client) viewAnswered(gen uint64, sess *sessionState, epoch uint64, result json.RawMessage, err error) {
+func (c *Client) viewAnswered(gen uint64, sess *sessionState, epoch uint64, movesFocus bool, result json.RawMessage, err error) {
 	if c.gen != gen || c.sessionState != sess || c.viewEpoch != epoch || c.viewCalls == 0 || errors.Is(err, rex.ErrConnLost) {
 		return
 	}
 	c.viewCalls--
 	c.answeredAt = time.Now()
+	if err != nil && movesFocus {
+		c.focusFailed()
+	}
 	if err == nil {
 		var r struct {
 			Revision *uint64 `json:"revision"`
@@ -2206,6 +2208,21 @@ func (c *Client) viewAnswered(gen uint64, sess *sessionState, epoch uint64, resu
 		c.claimWhy = claimUse
 		c.applyView()
 	}
+}
+
+// Only a refused change of target invalidates input waiting for it.
+func mayMoveFocus(method string, payload any, chained bool) bool {
+	switch method {
+	case "session.move_window":
+		return chained // swap-window may change selection in its callback
+	case "session.set_label", "session.set_window_label", "session.set_block_label",
+		"session.resize_pane", "session.resize_layer", "session.set_split_ratio":
+		return false
+	case "session.new_window", "session.new_split", "session.new_layer":
+		p, _ := payload.(map[string]any)
+		return p["focus"] != false
+	}
+	return true
 }
 
 // takeOwed reports whether the claim owed is due: no goView call is

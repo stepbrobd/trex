@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -31,6 +32,7 @@ type repeatState struct {
 	active bool   // a repeat started in table and hasn't ended
 	table  string // the table it repeats
 	timer  *timer
+	until  time.Time
 }
 
 // repeating reports whether the next key is a repeat: a repeat started
@@ -69,10 +71,20 @@ func (c *Client) startRepeat(table string, again bool) {
 	}
 	c.table, c.dirty = table, true
 	c.rep.active, c.rep.table = true, table
-	c.rep.timer = c.after(time.Duration(ms)*time.Millisecond, func() {
+	c.rep.until = c.input.arrival().Add(time.Duration(ms) * time.Millisecond)
+	c.rep.timer = c.after(max(0, time.Until(c.rep.until)), func() {
 		c.rep.timer = nil
 		if !c.rep.active {
 			return
+		}
+		// the next key may already be waiting for a switch
+		for _, q := range c.input.queued {
+			if !q.at.Before(c.rep.until) {
+				break
+			}
+			if _, key := q.ev.(uv.KeyPressEvent); key {
+				return
+			}
 		}
 		c.rep.active = false
 		if c.table == c.rep.table && c.quit == nil {
@@ -81,14 +93,19 @@ func (c *Client) startRepeat(table string, again bool) {
 	})
 }
 
-// runTableBinding runs b, bound in table (not root), for the key k, and
-// starts a repeat, or another (again: k came in a repeat), if b is
-// repeatable and nothing it did replaced the keys' destination (an
-// overlay, a detach).
-func (c *Client) runTableBinding(table string, b *command.Binding, k uv.Key, again bool) {
+// Measure repeats between key presses, excluding any wait for the view.
+func (c *Client) runKeyBinding(table string, b *command.Binding, k uv.Key, again bool) {
+	if c.online() && c.focusMoving() && slices.ContainsFunc(b.Cmds, c.needsFocus) {
+		at := c.input.arrival()
+		c.waitForFocus(func() {
+			c.input.at = at
+			c.runKeyBinding(table, b, k, again)
+		})
+		return
+	}
 	overlay := c.overlay
 	c.runBinding(SrcKey, b, k)
-	if b.Repeat && c.quit == nil && c.overlay == overlay && c.table == "root" {
+	if table != "root" && b.Repeat && c.quit == nil && c.overlay == overlay && c.table == "root" {
 		c.startRepeat(table, again)
 	}
 }

@@ -17,11 +17,8 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-// A model check of waiting lists (waitView), from a review: random
-// lists of test commands, holds, releases, refusals, failing view
-// fetches, drops, prefix : presses and prompt answers, checking after every step and at
-// quiescence what waitView promises, and that the deadline is armed
-// exactly while the head waits, for it.
+// Check ordering and the head's deadline after each randomly chosen
+// command, reply, disconnect or prompt action, then drain the queue.
 
 type mcList struct {
 	n        int
@@ -271,8 +268,8 @@ func TestListsModel(t *testing.T) {
 				default:
 					switch rng.Intn(4) {
 					case 3:
-						// prefix :, then a line, through input: the prompt
-						// opens in the same turn, lists waiting or not.
+						// A waiting list queues the answer. A standalone
+						// focus change delays the prompt itself.
 						M, tn := len(s.lists), 1+rng.Intn(3)
 						var tp []string
 						for j := range tn {
@@ -281,12 +278,19 @@ func TestListsModel(t *testing.T) {
 						line := strings.Join(tp, " ; ")
 						log = append(log, "prefix : "+line)
 						onLoop(t, c, func() {
-							if c.overlay != nil {
+							if c.overlay != nil || c.input.deadline != nil {
+								return
+							}
+							delay := len(c.lists) == 0 && c.focusMoving()
+							c.handleInput(uv.KeyPressEvent(key("ctrl+b")))
+							c.handleInput(uv.KeyPressEvent(key(":")))
+							if delay {
+								if c.input.binding == nil || c.overlay != nil {
+									s.v("op %d: prefix : didn't wait for focus", op)
+								}
 								return
 							}
 							s.lists = append(s.lists, &mcList{n: tn, template: true, excused: true, typed: true, pinned: len(c.lists) == 0})
-							c.handleInput(uv.KeyPressEvent(key("ctrl+b")))
-							c.handleInput(uv.KeyPressEvent(key(":")))
 							if _, ok := c.overlay.(*Prompt); !ok {
 								s.v("op %d: prefix : opened no prompt (%d lists waiting)", op, len(c.lists))
 								return

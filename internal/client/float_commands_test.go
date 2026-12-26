@@ -376,6 +376,7 @@ func threeFloats(c *Client, order ...int) {
 // repro was tiled, F1, tiled, F2... once a raise reordered the layers.
 func TestStableFloatOrder(t *testing.T) {
 	c, rec := testClient(t, "ctrl+b")
+	rec.replies["session.focus_block"] = `{"revision":1}`
 	threeFloats(c, 3, 1, 2) // F3 at the back, F2 in front
 	if got := paneOrder(c.activeWindow()); strings.Join(got, " ") != "b0 F1 F2 F3" {
 		t.Fatalf("paneOrder %q", got)
@@ -521,6 +522,7 @@ func TestBreakPaneOnlyTiled(t *testing.T) {
 // does; .2 still reaches it, and from it the walk goes on.
 func TestNextPaneSkipsMinimized(t *testing.T) {
 	c, rec := testClient(t, "ctrl+b")
+	rec.replies["session.focus_block"] = `{"revision":1}`
 	threeFloats(c, 1, 2, 3)
 	c.view.Windows[0].Layers[2].State = "minimized" // F2
 	for _, step := range []struct{ from, to string }{{"b0", "F1"}, {"F1", "F3"}, {"F3", "b0"}, {"F2", "F3"}} {

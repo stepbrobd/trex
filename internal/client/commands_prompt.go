@@ -18,6 +18,7 @@
 package client
 
 import (
+	"slices"
 	"strings"
 
 	"ysun.co/trex/internal/command"
@@ -29,45 +30,9 @@ func init() {
 	bindDefault("prefix", ":", "command-prompt", "Prompt for a command")
 }
 
-// cmdCommandPrompt opens a prompt and runs template with the answers, as
-// tmux's command-prompt: -p gives the prompts (comma-separated, one per
-// answer), -I their starting inputs (likewise), -T the history type
-// ("command", "search", "target" or "window-target", each its own
-// history), -P draws it on the pane's row nearest the status line instead
-// of on that (the status line if there is no pane), -1 takes one key and
-// -N only digits. The default prompt is the template's first word
-// in parentheses, or ":" without a template.
-//
-// The answers go into the template (command.ExpandTemplate), which
-// is then parsed and run against the pane the prompt was opened on, even
-// if another pane has the focus by then, until a command that may change
-// the view has run (withPromptPane); but a prompt opened while lists
-// wait for the view runs its template as a binding's list, against the
-// view current when its turn comes (waitView). Without a template the answer
-// is the command line.
-//
-// Each -p and -I field, once split at commas (so a window named a,b is
-// one input, as in tmux), has its formats expanded for the prompt's pane
-// when the prompt opens (expandText). The template and the answers never are: an answer goes into the template
-// as typed, quoted for where it lands, when it is accepted, so a name
-// shown as the input and accepted can't add commands to it (prefix ,
-// and prefix $ put -- before it, so it can't be taken for a flag
-// either). The prompt opens at once even while lists wait, so its
-// fields show the view as it is; a template unpinned for those lists
-// then acts on the view current at its turn: prefix , opened while
-// new-window ; split-window waits shows the old window's name, and
-// accepted unchanged gives it to the new window. A lone new-window
-// isn't a list waiting, so prefix c, prefix , and Enter typed before
-// its reply rename the old window, pinned, to the name it shows (tmux
-// renames the new one). TestRenamePromptWhileListWaits pins both.
-//
-// The rest of the command list waits for the prompt, and runs after the
-// template has run, or after a cancel. When the rest may change the
-// view, the template's commands, its last included, wait for the view
-// theirs make, and the rest takes its turn behind them (waitView). If
-// the template itself waits for the user (a nested command-prompt), the
-// rest of the outer list doesn't wait for it: it runs once the template
-// has been started. A prompt already open is left alone.
+// Split fields before expanding formats so a comma in a window name
+// stays in one field. Only labels and initial inputs expand here.
+// ExpandTemplate quotes each answer where it lands in the command.
 func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	c := x.c
 	if _, open := c.overlay.(*Prompt); open {
@@ -109,13 +74,21 @@ func cmdCommandPrompt(x *Ctx, a *command.Args) error {
 	}
 	pr := x.promptRun(target, false)
 	o.Done = func(c *Client, answers []string) {
-		defer pr.resume()
 		l, err := commands.Parse(command.ExpandTemplate(template, answers))
 		if err != nil {
+			pr.resume()
 			c.flash(err.Error())
 			return
 		}
+		if x.Src != SrcModeKey && pr.opts == nil && c.online() && c.focusMoving() && slices.ContainsFunc(l, c.needsFocus) {
+			c.waitForFocus(func() {
+				pr.run(l)
+				pr.resume()
+			})
+			return
+		}
 		pr.run(l)
+		pr.resume()
 	}
 	o.Cancel = func(*Client) { pr.resume() }
 	c.OpenPrompt(o)

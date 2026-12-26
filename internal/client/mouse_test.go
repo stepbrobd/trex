@@ -474,6 +474,17 @@ func TestGestureAbandoned(t *testing.T) {
 	}
 }
 
+func TestReleaseAfterDiscardedInput(t *testing.T) {
+	c, rec := mouseClient(t)
+	c.handleInput(uv.MouseClickEvent{X: 5, Y: 3, Button: right})
+	c.sw.busy = true
+	c.handleInput(uv.MouseReleaseEvent{X: 5, Y: 3, Button: right})
+	c.dropInput()
+	if c.mouse.held != 0 || c.mouse.sent != 0 || len(blockEvents(rec.calls)) != 2 {
+		t.Errorf("held %b, sent %b, calls %v", c.mouse.held, c.mouse.sent, rec.calls)
+	}
+}
+
 // A release reaches its owner even once it isn't shown, or has entered
 // a mode; once its block is gone, nothing is sent and the state clears.
 func TestReleaseOwed(t *testing.T) {

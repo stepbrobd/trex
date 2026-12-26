@@ -57,6 +57,7 @@ func cmdNewWindow(x *Ctx, a *command.Args) error {
 	}
 	ws := x.c.view.Windows
 	next := windowIndex(ws, x.c.win) + 1
+	s := x.c.sessionState
 	then := func(result json.RawMessage, err error) {
 		var r struct {
 			WindowID string `json:"window_id"`
@@ -65,6 +66,7 @@ func cmdNewWindow(x *Ctx, a *command.Args) error {
 			x.goView("session.move_window", moveWindowPayload(x, r.WindowID, ws[next].WindowID))
 		}
 		if !a.Has('d') {
+			s.newWin.pending--
 			x.newWindowMade(result, err)
 		}
 	}
@@ -73,6 +75,7 @@ func cmdNewWindow(x *Ctx, a *command.Args) error {
 		x.goViewThen("session.new_window", p, then)
 		return nil
 	}
+	s.newWin.pending++
 	x.goViewAsserted("session.new_window", p, then)
 	return nil
 }

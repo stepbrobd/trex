@@ -329,11 +329,8 @@ func mayChangeView(l command.List) bool {
 // takes its turn when accepted (runListFollowed), and the prompt opens
 // at once (Spec.TakesInput). confirm-before, and any later command that
 // opens an overlay or enters a mode, must be marked TakesInput likewise.
-// TODO(#26): a known limit: a binding that reaches a prompt or a mode
-// through if-shell, such as bind [ if -F … copy-mode, takes its turn
-// like any list that may change the view, so the keys typed meanwhile
-// go to the pane. With user bindings, decide whether if-shell should
-// look at its branches' first commands.
+// A queued if-shell resolves its branch only when its turn comes.
+// A prompt in that branch cannot take input before then.
 var runsLists = map[string]bool{
 	"if-shell": true,
 }
@@ -432,10 +429,8 @@ var listWait = 10 * time.Second
 // Lists wait in order (Client.lists): no list that may change the view
 // (mayChangeView) starts while an earlier one is in Client.lists, unless
 // a mouse event ran it; it waits its turn, and past maxLists it is
-// refused (errListsFull). Any other list runs at once. A list's last
-// command holds nothing started after it, as a single command holds
-// nothing: prefix c then prefix % before the reply splits the old
-// window, and two bindings pressed in a row don't wait for each other.
+// refused (errListsFull). Any other list runs at once. Input dispatch
+// delays bindings that need a pending focus change (needsFocus).
 // A list that opens a prompt leaves Client.lists while the prompt is
 // open, so lists queued behind it run before its rest, which takes its
 // turn again when the prompt ends.
@@ -461,8 +456,7 @@ var listWait = 10 * time.Second
 // its targets when its turn comes, unpinned, since the prompt's pane is
 // from a view those lists are replacing (cmdCommandPrompt). The other
 // way round, keys a list sends (send-prefix, send-keys) after a command
-// that changes the view wait their turn in it, by design: only keys the
-// user types are never held.
+// that changes the view wait their turn in it.
 //
 // The list at the head of Client.lists waits at most listWait for each
 // command; a waiting list's rest is dropped, never run:

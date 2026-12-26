@@ -133,6 +133,7 @@ type Parser struct {
 	markRest []byte
 
 	pasting    bool
+	skipPaste  bool
 	paste      []byte    // the piece being collected
 	pieceSince time.Time // when its first byte arrived
 	heldOnly   bool      // paste holds only a cut-short character or CR kept back at a delivery
@@ -322,6 +323,9 @@ func (p *Parser) inString() bool {
 // flush settles what waits at its deadline, now.
 func (p *Parser) flush(now time.Time) []uv.Event {
 	var evs []uv.Event
+	if !p.pasting {
+		p.skipPaste = false // any partial start marker expired
+	}
 	switch {
 	case p.pasting && !now.Before(p.last.Add(p.pasteLost())):
 		// The bytes held because they may begin the end marker are
@@ -374,7 +378,7 @@ func (p *Parser) flush(now time.Time) []uv.Event {
 		case k == 0:
 			p.logf(now, "input: dropped an incomplete UTF-8 character (%d bytes)", len(b))
 		case len(rest) == 1 && rest[0] < utf8.RuneSelf:
-			// alt+[, alt+O, alt+]… When mouse reporting is enabled (#8),
+			// alt+[, alt+O, alt+]... When mouse reporting is enabled,
 			// ESC [ wants a longer wait here, so a report split right
 			// after its introducer isn't typed; the price is alt+[
 			// taking that long.
@@ -499,6 +503,9 @@ func (p *Parser) scanFrame(evs []uv.Event, now time.Time) ([]uv.Event, bool) {
 		}
 		evs = p.decode(evs, p.buf[:n], now)
 	}
+	if !p.pasting {
+		p.skipPaste = false
+	}
 	p.buf, p.scanned = p.buf[n:], 0
 	p.escSince, p.seqSince = time.Time{}, time.Time{}
 	return evs, true
@@ -553,10 +560,19 @@ func (p *Parser) scanPaste(evs []uv.Event, now time.Time) ([]uv.Event, bool) {
 	return evs, false
 }
 
+// DiscardPaste consumes an interrupted paste through its end marker.
+func (p *Parser) DiscardPaste() {
+	// the read may have ended in the opening marker
+	if p.pasting || p.run == 1 || len(p.buf) > 0 && bytes.HasPrefix([]byte("\x1b[200~"), p.buf) {
+		p.skipPaste = true
+		p.paste = nil
+	}
+}
+
 // addPaste adds b, read at now, to the paste, emitting a piece whenever
 // it reaches MaxPaste.
 func (p *Parser) addPaste(evs []uv.Event, b []byte, now time.Time) []uv.Event {
-	if len(b) == 0 {
+	if p.skipPaste || len(b) == 0 {
 		return evs
 	}
 	if len(p.paste) == 0 || p.heldOnly {
@@ -575,6 +591,7 @@ func (p *Parser) addPaste(evs []uv.Event, b []byte, now time.Time) []uv.Event {
 
 // endPaste ends the paste, emitting what it holds unless that is nothing.
 func (p *Parser) endPaste(evs []uv.Event) []uv.Event {
+	p.skipPaste = false
 	if len(p.paste) > 0 {
 		evs = append(evs, uv.PasteEvent{Content: string(p.paste)})
 	}

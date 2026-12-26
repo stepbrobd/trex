@@ -682,7 +682,7 @@ func TestOwnWindowForwardedPressAsserts(t *testing.T) {
 func TestOwnWindowFindIn(t *testing.T) {
 	c, _ := testClient(t, "ctrl+b")
 	c.win = "w1" // the session shows w0
-	w, _, err := c.findIn(c.view, c.session, "+")
+	w, _, err := c.findIn(c.sessionState, "+")
 	if err != nil || w == nil || w.WindowID != "w0" {
 		t.Errorf("+ from w1: %v, %v, want w0", w, err)
 	}

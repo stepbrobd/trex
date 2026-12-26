@@ -24,11 +24,28 @@ type rawInput struct {
 	eof  bool
 }
 
-// inputState is the loop's parser of the terminal's bytes, and the timer
-// that settles input waiting at its deadline (a lone ESC, say).
 type inputState struct {
 	p     input.Parser
 	timer *timer
+
+	// parse on arrival even when dispatch must wait for the server
+	binding  func()
+	deadline *timer
+	queued   []queuedEvent
+	switches int       // switches replayed from the current input backlog
+	at       time.Time // arrival time during replay, zero for live input
+}
+
+type queuedEvent struct {
+	ev uv.Event
+	at time.Time
+}
+
+func (s *inputState) arrival() time.Time {
+	if !s.at.IsZero() {
+		return s.at
+	}
+	return time.Now()
 }
 
 // readInput reads the terminal and hands the bytes to the loop as they
@@ -141,66 +158,130 @@ func (c *Client) handleEvents(evs []uv.Event) {
 }
 
 func (c *Client) handleInput(ev uv.Event) {
-	if !c.holdInput(ev) {
-		c.takeInput(ev)
-	}
-}
-
-// focusMoving reports whether a call that may move the focus is out, or
-// the view after it: the focus the view shows may be the one before.
-func (c *Client) focusMoving() bool { return c.viewCalls > 0 || c.owed }
-
-// holdInput holds ev for settleInput, and reports whether it did. A paste
-// names its pane, where a key goes to whichever has the focus on the
-// server, so while the focus moves a paste waits for the view that shows
-// where, for listWait at most, and all input after it waits too, to stay
-// in order.
-func (c *Client) holdInput(ev uv.Event) bool {
-	if _, paste := ev.(uv.PasteEvent); len(c.late) == 0 {
-		if !paste || !c.focusMoving() {
-			return false
-		}
-		c.lateTimer = c.after(listWait, c.releaseInput)
-	}
-	c.late = append(c.late, ev)
-	return true
-}
-
-// settleInput handles the input held, once the focus is known. The loop
-// calls it after each event, so whatever ends the wait does (the view, a
-// refusal, a reconnect).
-func (c *Client) settleInput() {
-	if len(c.late) > 0 && !c.focusMoving() {
-		c.releaseInput()
-	}
-}
-
-// releaseInput handles the input held: the paste it began with now, the
-// rest as it comes, which may hold it again behind another paste.
-func (c *Client) releaseInput() {
-	late := c.late
-	c.late = nil
-	c.lateTimer.Stop()
-	c.lateTimer = nil
-	for i, ev := range late {
-		if c.quit != nil {
-			return
-		}
-		if i == 0 {
-			c.takeInput(ev)
-		} else {
-			c.handleInput(ev)
-		}
-	}
-}
-
-// takeInput handles ev now.
-func (c *Client) takeInput(ev uv.Event) {
-	defer c.endHolds(c.mouse.freeze.on) // a release may end a gesture and a drag that held them
 	if r, ok := ev.(rawInput); ok {
 		c.feedInput(r)
 		return
 	}
+	if !c.online() {
+		// keep local commands available without replaying keys on redial
+		if c.input.deadline != nil {
+			c.dropInput()
+		}
+		c.takeInput(ev)
+		return
+	}
+	if c.inputReady(ev) {
+		c.takeInput(ev)
+		return
+	}
+	c.input.queued = append(c.input.queued, queuedEvent{ev, c.input.arrival()})
+}
+
+func (c *Client) inputReady(ev uv.Event) bool {
+	if c.sw.busy || c.input.deadline != nil {
+		return false
+	}
+	if _, paste := ev.(uv.PasteEvent); paste && c.focusMoving() {
+		c.waitForFocus(nil)
+		return false
+	}
+	return true
+}
+
+// the view can lag both the call and its reply
+func (c *Client) focusMoving() bool { return c.viewCalls > 0 || c.owed }
+
+// client.key follows the server's focus, but a paste or a command
+// that pins a target needs its ID from the next view
+func (c *Client) waitForFocus(run func()) {
+	c.input.binding = run
+	c.input.deadline = c.after(listWait, func() {
+		c.dropInput()
+		c.flash("Input discarded (the server didn't answer)")
+	})
+}
+
+func (c *Client) dropInput() {
+	if len(c.input.queued) != 0 {
+		c.endStaleGesture(nil) // the queue may hold the release
+	}
+	c.input.p.DiscardPaste()
+	c.input.deadline.Stop()
+	c.input.deadline = nil
+	c.input.binding = nil
+	c.input.queued = nil
+	c.input.switches = 0
+	if c.repeating() {
+		c.endRepeat()
+		c.table = "root"
+	}
+}
+
+// A refused focus change leaves the paste on the current pane. Commands
+// behind it, including confirmations, must not act on that pane.
+func (c *Client) focusFailed() {
+	st := &c.input
+	if st.deadline == nil {
+		return
+	}
+	if st.binding != nil {
+		c.dropInput()
+		return
+	}
+	for i, q := range st.queued {
+		ev := q.ev
+		if _, piece := ev.(uv.PasteEvent); piece {
+			continue
+		}
+		if _, end := ev.(input.PasteEnd); end {
+			i++
+		}
+		if i < len(st.queued) {
+			c.endStaleGesture(nil)
+		}
+		st.queued = st.queued[:i]
+		st.p.DiscardPaste()
+		break
+	}
+}
+
+// replay can start another switch or wait for another view
+func (c *Client) settleInput() {
+	st := &c.input
+	if c.quit != nil || c.sw.busy || st.deadline != nil && c.focusMoving() {
+		return
+	}
+	run := st.binding
+	if run == nil && len(st.queued) == 0 {
+		if len(c.lists) == 0 {
+			st.switches = 0
+		}
+		return
+	}
+	st.deadline.Stop()
+	st.deadline, st.binding = nil, nil
+	if run != nil {
+		run()
+	}
+	for len(st.queued) > 0 && c.quit == nil && c.inputReady(st.queued[0].ev) {
+		q := st.queued[0]
+		st.queued[0] = queuedEvent{}
+		st.queued = st.queued[1:]
+		st.at = q.at
+		c.takeInput(q.ev)
+	}
+	if len(st.queued) == 0 {
+		st.queued = nil
+		// the last key can still have a switch waiting in its list
+		if st.binding == nil && len(c.lists) == 0 {
+			st.switches = 0
+		}
+	}
+	st.at = time.Time{}
+}
+
+func (c *Client) takeInput(ev uv.Event) {
+	defer c.endHolds(c.mouse.freeze.on) // a release may end a gesture and a drag that held them
 	k, isKey := ev.(uv.KeyPressEvent)
 	if isKey && k.Code == -1 {
 		c.quit = errDetached
@@ -237,7 +318,7 @@ func (c *Client) takeInput(ev uv.Event) {
 	c.clearMessage(ev)
 	// A key that doesn't repeat ends a repeat (repeat.go), and is then
 	// handled as any key with nothing pending: by an overlay first.
-	if isKey && c.repeating() && !c.repeatsKey(uv.Key(k)) {
+	if isKey && c.repeating() && (!c.input.arrival().Before(c.rep.until) || !c.repeatsKey(uv.Key(k))) {
 		c.endRepeat()
 		c.table = "root"
 		c.dirty = true
@@ -258,7 +339,6 @@ func (c *Client) takeInput(ev uv.Event) {
 		if block := c.focused(); block != "" && c.paneModes[block] == nil {
 			c.use()
 			c.sendPaste(block, e.Content)
-		} else {
 		}
 	}
 }
@@ -458,11 +538,11 @@ func (c *Client) handleKey(k uv.Key) {
 			// root table's binding, in a pane mode or not; one neither
 			// binds is swallowed, with no message.
 			if rb := c.binding("root", c.keyName(k, func(n string) bool { return c.binding("root", n) != nil })); rb != nil {
-				c.runBinding(SrcKey, rb, k)
+				c.runKeyBinding("root", rb, k, false)
 			}
 			return
 		}
-		c.runTableBinding(table, b, k, again)
+		c.runKeyBinding(table, b, k, again)
 		return
 	}
 	if m := c.paneModes[c.focused()]; m != nil {
@@ -475,22 +555,44 @@ func (c *Client) handleKey(k uv.Key) {
 		// in copy mode); one neither binds is swallowed, never sent.
 		rootName := c.keyName(k, func(n string) bool { return c.binding("root", n) != nil })
 		if b := c.binding("root", rootName); b != nil {
-			c.runBinding(SrcKey, b, k)
+			c.runKeyBinding("root", b, k, false)
 		}
 		return
 	}
 	if b := c.binding("root", name); b != nil {
-		c.runBinding(SrcKey, b, k)
+		c.runKeyBinding("root", b, k, false)
+		return
+	}
+	if c.online() && c.focusMoving() && c.winOpt().Flag("synchronize-panes") {
+		c.waitForFocus(func() { c.handleKey(k) })
 		return
 	}
 	c.use()
 	c.sendKey(k)
 }
 
-// runBinding runs a key binding's commands, from src (SrcKey, or
-// SrcModeKey for a pane mode's table), showing an error in the status
-// line. It always redraws, so a command that changes only its own state (a
-// pane mode's) needn't remember to.
+// a binding may refer to a pane the server just created or selected
+func (c *Client) needsFocus(cmd command.Command) bool {
+	switch cmd.Spec.Name {
+	case "confirm-before", "paste-buffer", "send-keys", "kill-pane", "kill-window":
+		return true
+	case "select-window", "last-window", "next-window", "previous-window":
+		// only a new window can still take over the local selection
+		return c.newWin.pending > 0 || c.newWin.id != ""
+	case "select-pane":
+		// Rex resolves directional moves and next-pane in request order
+		t, explicit := cmd.Args.Get('t')
+		return cmd.Args.Has('l') || explicit && (t != ":.+" || hasFloats(c.activeWindow()))
+	case "split-window", "if-shell", "last-pane":
+		return len(c.lists) == 0 // otherwise startList already queues the binding
+	case "switch-client":
+		return viewChanging(cmd)
+	case "command-prompt":
+		return len(c.lists) == 0 || len(cmd.Args.Positional) != 0
+	}
+	return false
+}
+
 func (c *Client) runBinding(src Source, b *command.Binding, k uv.Key) {
 	x := c.newCtx(src)
 	x.Key, x.Event = b.Key, uv.KeyPressEvent(k)
@@ -518,9 +620,9 @@ func (c *Client) sendKey(k uv.Key) {
 	for _, b := range c.synced(block) {
 		c.sendKeyEvent(b, k, ev)
 	}
-	// TODO: with no focused block this opens a window for block "",
-	// which no output matches: harmless, but it drops the echoes owed.
-	c.forwarded(block)
+	if block != "" {
+		c.forwarded(block)
+	}
 }
 
 // typeKey types k into block, past Rex's bindings.

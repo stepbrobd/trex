@@ -202,7 +202,9 @@ func TestBind(t *testing.T) {
 			t.Errorf("%s %s: %+v", tc.table, tc.key, b)
 		}
 	}
+	rec.replies["session.focus_next_window"] = `{"revision":1}`
 	press(c, "M-n")
+	pump(c)
 	checkCalls(t, "bind -n M-n", rec.calls, call{"session.focus_next_window", `{"session_id":"sess","wrap":true}`})
 	rec.calls = nil
 	press(c, "C-b", "|")

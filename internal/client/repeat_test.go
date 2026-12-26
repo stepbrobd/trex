@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -87,6 +88,51 @@ func TestRepeat(t *testing.T) {
 		repeatWait(c, 2*time.Second)
 		press(c, "a")
 		checkCalls(t, "late first key", rec.calls, nextCall)
+	})
+}
+
+func TestRepeatAfterFocusChange(t *testing.T) {
+	for _, gap := range []time.Duration{0, time.Second} {
+		synctest.Test(t, func(t *testing.T) {
+			c, _, l := ownClient(t)
+			hold(l, "session.new_window")
+			onLoop(t, c, func() {
+				mustRun(t, c, "bind -r k split-window")
+				c.feedInput(rawInput{data: []byte("\x02c\x02k")})
+			})
+			settle(gap)
+			send(t, c, "k")
+			settle(time.Second)
+			l.releaseHeld()
+			settle(time.Second)
+			want := []string{"session.new_window", "session.new_split n1"}
+			if gap == 0 {
+				want = append(want, "session.new_split n2")
+			}
+			if got := viewCallsOf(l.sent()); !slices.Equal(got, want) {
+				t.Errorf("gap %v: sent %v, want %v", gap, got, want)
+			}
+		})
+	}
+}
+
+func TestRepeatDuringSwitch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := switchClient(t)
+		release := gateMethod(f, l, "session.list", func([]byte) (string, error) {
+			reply, _ := f.listReply()
+			return reply, nil
+		})
+		startLoop(t, c)
+		synctest.Wait()
+		onLoop(t, c, func() {
+			mustRun(t, c, "bind -r j switch-client -n")
+			c.feedInput(rawInput{data: []byte("\x02jj")})
+		})
+		settle(time.Second)
+		release()
+		settle(time.Second)
+		onSession(t, c, "repeat", "s-a", "alpha")
 	})
 }
 

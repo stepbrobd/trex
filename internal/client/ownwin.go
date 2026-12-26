@@ -58,8 +58,9 @@ type ownWindow struct {
 	// holds it (it then becomes win) or a view at or past rev doesn't
 	// (it closed at once). A window change meanwhile drops it.
 	newWin struct {
-		id  string
-		rev uint64
+		pending int // non-detached creations awaiting a window ID
+		id      string
+		rev     uint64
 	}
 }
 
@@ -288,48 +289,61 @@ func (s *sessionState) leaveFocus() map[string]any {
 	return map[string]any{"session_id": s.session, "window_id": s.win}
 }
 
-// leaveSession detaches the connection from old, a session trex is
-// switching away from, after its leaveFocus, if any: session.detach
-// doesn't run in order with session.focus_window, so it goes once the
-// focus is answered, or after leaveTimeout without an answer, whichever
-// comes first, so a slow or failed focus never holds the detach up for
-// long.
-//
-// TODO: the delayed detach can detach the session trex has switched back
-// to: repro: hold the answer to session.focus_window, switch-client -t
-// other, switch-client -t work, release the answer: session.detach for
-// sess goes out while trex shows sess (needs a server slower than a whole
-// second switch). Fix: keep the pending leave per session and have
-// attachSwitch cancel it before it sends session.attach to that session
-// (a c.session == old.session check in once isn't enough). Related: a
-// connection drop while the focus is out sends the detach on the new
-// connection, which the server refuses (harmless; shows in AsyncErrs).
-func (c *Client) leaveSession(old *sessionState) {
-	detach := func() {
-		if c.online() {
-			c.link.Go("session.detach", map[string]any{"session_id": old.session})
-		}
+type pendingLeave struct {
+	timer *timer
+}
+
+// only the newest operation on a session may finish its detach
+func (c *Client) pendingLeave(id string) *pendingLeave {
+	if c.sw.leaving == nil {
+		c.sw.leaving = make(map[string]*pendingLeave)
 	}
-	p := old.leaveFocus()
-	if p == nil || !c.online() {
-		detach()
+	if prev := c.sw.leaving[id]; prev != nil {
+		prev.timer.Stop()
+	}
+	p := &pendingLeave{}
+	c.sw.leaving[id] = p
+	return p
+}
+
+// Rex can process a detach before the preceding focus
+func (c *Client) leaveSession(old *sessionState) {
+	if !c.online() {
 		return
 	}
-	done := false
-	once := func() {
-		if !done {
-			done = true
-			detach()
+	id := old.session
+	p := old.leaveFocus()
+	if p == nil {
+		c.detachSession(id)
+		return
+	}
+	leave := c.pendingLeave(id)
+	detach := func() {
+		if c.sw.leaving[id] == leave && c.online() {
+			c.detachSession(id)
 		}
 	}
-	t := c.after(leaveTimeout, once)
+	leave.timer = c.after(leaveTimeout, detach)
 	c.link.GoThen("session.focus_window", p, func(_ json.RawMessage, err error) {
-		if err != nil {
-			log.Printf("session.focus_window leaving %s: %v", old.session, err)
+		if errors.Is(err, rex.ErrConnLost) {
+			return
 		}
-		c.post(func() {
-			t.Stop()
-			once()
-		})
+		if err != nil {
+			log.Printf("session.focus_window leaving %s: %v", id, err)
+		}
+		c.post(detach)
+	})
+}
+
+func (c *Client) detachSession(id string) {
+	leave := c.pendingLeave(id)
+	c.link.GoThen("session.detach", map[string]any{"session_id": id}, func(_ json.RawMessage, err error) {
+		if !errors.Is(err, rex.ErrConnLost) {
+			c.post(func() {
+				if c.sw.leaving[id] == leave {
+					delete(c.sw.leaving, id)
+				}
+			})
+		}
 	})
 }

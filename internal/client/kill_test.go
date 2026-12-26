@@ -216,7 +216,7 @@ func TestKillSession(t *testing.T) {
 			if err, ended := finished(); !ended || err != ErrExited || f.destroys() != 1 {
 				t.Errorf("%s: ended %v with %v, %d destroys", line, ended, err, f.destroys())
 			}
-			if got := l.requested(); !slicesHave(got, "session.destroy") || slicesHave(got, "session.list_clients") {
+			if got := l.requested(); !slices.Contains(got, "session.destroy") || slices.Contains(got, "session.list_clients") {
 				t.Errorf("%s: requested %v", line, got)
 			}
 		})
@@ -238,10 +238,6 @@ func TestKillSession(t *testing.T) {
 			t.Errorf("message %q", s.message)
 		}
 	})
-}
-
-func slicesHave(s []string, v string) bool {
-	return slices.Contains(s, v)
 }
 
 // prefix x and prefix & ask first, with tmux's prompts; y kills the pane
@@ -287,6 +283,105 @@ func TestPrefixXAndAmpersand(t *testing.T) {
 	if !hasLine(h, "C-b x", `confirm-before -p 'kill-pane #P? (y/n)' kill-pane`) ||
 		!hasLine(h, "C-b &", `confirm-before -p 'kill-window #W? (y/n)' kill-window`) {
 		t.Errorf("lines %+v", h.lines)
+	}
+}
+
+func TestBindingAfterFocusChange(t *testing.T) {
+	for _, tc := range []struct{ keys, want string }{
+		{"\x02c\x02&y", "session.new_window,session.close_window nw1"},
+		{"\x02c\x020\x02&y", "session.new_window,session.close_window w0"},
+		{"\x02%\x02xy", "session.new_split b0,block.close n1"},
+		{"\x02c\x02%", "session.new_window,session.new_split n1"},
+		{"\x02%\x02k", "session.new_split b0,block.close n1"},
+		{"\x02%\x02:kill-pane\r", "session.new_split b0,block.close n1"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			c, _, l := ownClient(t)
+			onLoop(t, c, func() {
+				mustBind(t, c, "prefix", "k", "display-message ok ; kill-pane")
+				c.feedInput(rawInput{data: []byte(tc.keys)})
+			})
+			settle(time.Second)
+			if got := strings.Join(viewCallsOf(l.sent()), ","); got != tc.want {
+				t.Errorf("%q sent %q, want %q", tc.keys, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPasteDuringOfflineSelection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := ownClient(t)
+		hold(l, "session.new_split")
+		onLoop(t, c, func() {
+			c.feedInput(rawInput{data: []byte("\x02%\x1b[200~text\x1b[201~")})
+		})
+		l.drop()
+		synctest.Wait()
+		send(t, c, "ctrl+b", "1")
+		settle(time.Second)
+		if got := pastes(f.newest().sent()); got != 0 {
+			t.Errorf("%d pastes after changing windows offline", got)
+		}
+	})
+}
+
+func TestConfirmOffline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := ownClient(t)
+		hold(l, "session.new_split")
+		send(t, c, "ctrl+b", "%")
+		l.drop()
+		synctest.Wait()
+		send(t, c, "ctrl+b", "x", "y")
+		settle(time.Second)
+		for _, cl := range f.newest().sent() {
+			if cl.Method == "block.close" || cl.Method == "client.key" {
+				t.Errorf("replayed offline input: %v", cl)
+			}
+		}
+	})
+}
+
+func TestPromptAfterRefusedList(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, _, l := ownClient(t)
+		hold(l, "session.new_window")
+		onLoop(t, c, func() {
+			mustBind(t, c, "prefix", "k", "new-window ; split-window")
+			c.feedInput(rawInput{data: []byte("\x02k\x02:kill-pane\r")})
+		})
+		l.refuseHeld(&rex.APIError{Code: "bad_request", Message: "refused"})
+		settle(time.Second)
+		if got := viewCallsOf(l.sent()); !slices.Equal(got, []string{"session.new_window"}) {
+			t.Errorf("refused creation: %v", got)
+		}
+	})
+}
+
+func TestConfirmAfterFailedSplit(t *testing.T) {
+	for _, tc := range []struct {
+		drop  bool
+		paste string
+	}{{}, {drop: true}, {paste: "\x1b[200~text\x1b[201~"}, {true, "\x1b[200~text\x1b[201~"}} {
+		synctest.Test(t, func(t *testing.T) {
+			c, f, l := ownClient(t)
+			hold(l, "session.new_split")
+			onLoop(t, c, func() {
+				c.feedInput(rawInput{data: []byte("\x02%" + tc.paste + "\x02xy")})
+			})
+			if tc.drop {
+				l.drop()
+			} else {
+				l.refuseHeld(&rex.APIError{Code: "bad_request", Message: "split refused"})
+			}
+			settle(time.Second)
+			for _, cl := range f.newest().sent() {
+				if cl.Method == "block.close" || cl.Method == "client.key" {
+					t.Errorf("%+v: sent %v after failed split", tc, cl)
+				}
+			}
+		})
 	}
 }
 
