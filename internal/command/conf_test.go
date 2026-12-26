@@ -246,8 +246,14 @@ func TestBraceWords(t *testing.T) {
 // Directives are words, as tmux reads them: anywhere a word starts, one
 // line or several; %1 and %% start ordinary words.
 func TestDirectiveTokens(t *testing.T) {
-	r := &confRec{vars: map[string]string{}}
-	cmds, err := ParseConfig("%if 1 set -g @one yes %endif\n%if 0 a %else b %endif\n%1 hello\n%% x\nset -g @q '%endif'\n", r.opts())
+	r := &confRec{vars: map[string]string{"X": "%endif"}}
+	cmds, err := ParseConfig(`%if 1 set -g @one yes %endif
+%if 0 a %else b %endif
+%1 hello
+%% x
+set -g @q '%endif'
+'%if'
+$X`, r.opts())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +261,7 @@ func TestDirectiveTokens(t *testing.T) {
 	for _, c := range cmds {
 		got = append(got, strings.Join(c.Argv, " "))
 	}
-	want := []string{"set -g @one yes", "b", "%1 hello", "%% x", "set -g @q %endif"}
+	want := []string{"set -g @one yes", "b", "%1 hello", "%% x", "set -g @q %endif", "%if", "%endif"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}

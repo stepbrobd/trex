@@ -105,13 +105,14 @@ var targetTokens = map[string]bool{
 // time, so a config's assignments and directives (ParseConfig) can come
 // between them.
 type scanner struct {
-	src    string
-	i      int
-	line   int         // the line src[i] is on
-	st     []scanState // if not nil, each byte's state is recorded
-	exp    *Expand
-	depth  int   // blocks open
-	cmdErr error // the command being read failed (CommandError), but splits
+	src           string
+	i             int
+	line          int         // the line src[i] is on
+	st            []scanState // if not nil, each byte's state is recorded
+	exp           *Expand
+	depth         int    // blocks open
+	cmdErr        error  // the command being read failed (CommandError), but splits
+	directiveName string // only an unquoted directive in the source sets this
 	// blocks, if not nil, gets the source span of each outermost block's
 	// content (its word).
 	blocks *[][2]int
@@ -151,6 +152,7 @@ func (sc *scanner) command(directives bool) (argv []string, line int, err error)
 		open   int  // { written into the word, their } to come
 	)
 	sc.cmdErr = nil
+	sc.directiveName = ""
 	endWord := func() {
 		if inWord {
 			if word.Len() > maxWord && sc.cmdErr == nil {
@@ -384,6 +386,7 @@ func (sc *scanner) directive() ([]string, int, error) {
 		sc.i++
 	}
 	name := sc.src[start:sc.i]
+	sc.directiveName = name
 	switch name {
 	case "%else", "%endif", "%hidden":
 		return []string{name}, line, nil

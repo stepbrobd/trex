@@ -1,8 +1,6 @@
 package command
 
-import (
-	"strings"
-)
+import "strings"
 
 // ConfCmd is one command of a config file: its words, ~ and $VAR expanded,
 // and the line it starts on (from 1); or, with Err, a command that failed
@@ -110,7 +108,7 @@ func ParseConfig(src string, o ConfOptions) ([]ConfCmd, error) {
 			}
 			continue
 		}
-		switch argv[0] {
+		switch sc.directiveName {
 		case "%if":
 			f := frame{parent: active(), taken: true}
 			if f.parent {
