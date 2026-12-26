@@ -30,10 +30,8 @@ import (
 	"ysun.co/trex/internal/render"
 )
 
-// The prompt: tmux's status-line prompt (status.c, prompt.c), an Overlay
-// that edits a line with tmux's emacs keys and hands it to a callback.
-// command-prompt (commands_prompt.go) is built on it; so can rename
-// (#16), and confirm-before (#20) with Single.
+// The status-line prompt edits a line with tmux's emacs keys and hands
+// it to a callback. confirm-before uses the single-key form.
 //
 // Open one with OpenPrompt. While it is open it takes every event, so the
 // prefix and the key tables wait, as in tmux. Enter accepts the line (so

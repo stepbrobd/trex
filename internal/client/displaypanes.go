@@ -22,8 +22,7 @@ func init() {
 	bindDefault("prefix", "q", "display-panes", "Display pane numbers")
 }
 
-// DisplayPanes is display-panes' overlay (#25): each pane of the active
-// window shows its number (paneNumbers, so pane-base-index counts) in
+// DisplayPanes shows each pane's number in the active window using
 // display-panes-active-colour for the focused pane and
 // display-panes-colour for the others, and its size, as tmux 3.8 draws
 // them (measured): the size (WxH) on the pane's top row at its right

@@ -10,10 +10,8 @@ import (
 	"ysun.co/trex/internal/options"
 )
 
-// window-size tests (#40): latest takes on attach and use; manual only
-// requests unowned panes on attach and claims nothing on use.
-
-// claimMode under each window-size trex takes, for each reason.
+// latest takes on attach and use. manual only requests unowned panes
+// on attach and claims nothing on use.
 func TestClaimModePolicy(t *testing.T) {
 	for _, tc := range []struct {
 		why        claimReason

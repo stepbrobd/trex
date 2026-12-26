@@ -15,8 +15,7 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-// Config files (#26): trex reads tmux's syntax (command.ParseConfig) and
-// runs the commands it has, as tmux runs a config file:
+// Trex parses tmux configuration files with command.ParseConfig.
 //
 //   - A structural error (quotes, braces, an unknown %directive, an
 //     unbalanced %if) is reported at its line, and nothing in that file

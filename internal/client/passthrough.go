@@ -23,9 +23,9 @@ type outKind uint8
 const (
 	outMouse     outKind = iota // mouse reporting on or off (setMouse)
 	outMotion                   // motion without a button on or off (syncMotion), after outMouse
-	outClipboard                // OSC 52 from a program's copy (#30)
-	outTitle                    // the outer terminal's title (#31)
-	outBell                     // a bell (#32)
+	outClipboard                // OSC 52 from a program's copy
+	outTitle                    // the outer terminal's title
+	outBell
 	numOutKinds
 )
 

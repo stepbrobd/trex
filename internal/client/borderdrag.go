@@ -7,9 +7,8 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-// Dragging a border with the mouse resizes the panes on each side of it
-// (#10), as tmux's MouseDrag1Border binding, resize-pane -M, does: the
-// binding runs at the gesture's first drag and starts a drag handler
+// The MouseDrag1Border binding runs resize-pane -M on the gesture's
+// first drag and starts a drag handler
 // (mouseDrag) that takes the rest of the gesture. The handler moves the
 // lines the press picked up (layout.Result.FindBorders: the line pressed,
 // and at a junction or a line's end the line beside it too) by the

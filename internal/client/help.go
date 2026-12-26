@@ -14,15 +14,12 @@ import (
 	"ysun.co/trex/internal/render"
 )
 
-// Help is the key help overlay (#29) that list-keys opens: the key
-// bindings, one per line, over every row but the status line, scrolled
-// with the keys of a pager. It lists trex's tables (the prefix table,
-// the root table's keys, copy-mode-vi, any other table), then their
-// mouse bindings. A section with nothing to list is left out.
+// Help displays the key tables and their mouse bindings in a pager.
+// Empty sections are omitted.
 //
 // Within a table the bindings are in tmux's order (helpKeyLess). The
-// lines are built when help opens, through lineedit.Printable, and drawn a character at a time at lineedit's
-// widths, never past their column, so a wide character is always whole.
+// lines use lineedit's widths so column boundaries never split a wide
+// character.
 //
 // Keys: j, k, Up, Down, C-n, C-p, C-e and C-y scroll a line; Space, C-f,
 // NPage, C-b and PPage a page; C-d and C-u half a page; g or Home go to
