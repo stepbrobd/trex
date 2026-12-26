@@ -918,7 +918,7 @@ func (f *fakeRex) listClients() string {
 	var cs []string
 	for _, l := range f.links {
 		if !l.isEnded() {
-			cs = append(cs, fmt.Sprintf(`{"client_id":%q,"principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","name":"trex","version":"0.0.1-dev"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"connected"}`, l.clientID))
+			cs = append(cs, fmt.Sprintf(`{"client_id":%q,"principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","name":"Trex","version":"(0.0.1-dev)"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"connected"}`, l.clientID))
 		}
 	}
 	cs = append(cs, f.others...)

@@ -1425,7 +1425,7 @@ func (c *Client) installView(v *rex.View) {
 //
 // The rule: trex destroys the empty session, which Rex keeps, only if
 // every client session.list_clients lists is this one or another trex
-// (info.name rex.ClientName, connected or lost), and then
+// (info.name rex.ClientName in any case, connected or lost), and then
 // session.list_blocks lists no block. Another trex saw the same empty
 // view and is leaving too, so it doesn't keep the session: two trex
 // clients emptied together don't each leave it to the other, and both
@@ -1550,10 +1550,11 @@ type clientList struct {
 
 // othersLeaving reports whether every client listed is self or names
 // itself trex (rex.ClientName), so is leaving the emptied session too
-// (sessionEmptied). A client with no info or no name is not a trex.
+// (sessionEmptied). Case is ignored, as builds up to 2026.1225.1 say trex.
+// A client with no info or no name is not a trex.
 func (l clientList) othersLeaving(self string) bool {
 	for _, cl := range l.Clients {
-		if cl.ClientID != self && cl.Info.Name != rex.ClientName {
+		if cl.ClientID != self && !strings.EqualFold(cl.Info.Name, rex.ClientName) {
 			return false
 		}
 	}

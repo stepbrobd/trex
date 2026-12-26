@@ -3,6 +3,7 @@ package rex
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"strings"
 	"sync"
@@ -146,6 +147,21 @@ func TestReconnectNotResumed(t *testing.T) {
 		}
 		if !m.Resumed || m.ClientID != n.ClientID {
 			t.Errorf("then: resumed %v, client %q; want %q resumed", m.Resumed, m.ClientID, n.ClientID)
+		}
+	})
+}
+
+// The hello names the client so that rex client ls, which prints the name,
+// a space and the version, shows Trex (version).
+func TestHelloClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFakeServer(t, true)
+		dialControl(t, f)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		want := map[string]string{"kind": "app", "name": "Trex", "version": "(test)"}
+		if len(f.helloClients) != 1 || !maps.Equal(f.helloClients[0], want) {
+			t.Errorf("hellos named the client %v, want one %v", f.helloClients, want)
 		}
 	})
 }

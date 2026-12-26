@@ -24,7 +24,8 @@ import (
 func TestSessionEmptied(t *testing.T) {
 	const rexApp = `{"client_id":"client:app","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","platform":"macos","name":"Rex.app"},"connected_at":"2026-01-01T00:00:00Z"}`
 	const anon = `{"client_id":"client:anon","principal":{"kind":"anonymous","transport":"tcp","display":"anonymous"},"connected_at":"2026-01-01T00:00:00Z"}`
-	const lost = `{"client_id":"client:lost","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","name":"trex","version":"0.0.1-dev"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"lost","connection_lost_at":"2026-01-01T00:00:01Z"}`
+	const lost = `{"client_id":"client:lost","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","name":"Trex","version":"(0.0.1-dev)"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"lost","connection_lost_at":"2026-01-01T00:00:01Z"}`
+	const older = `{"client_id":"client:older","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","name":"trex","version":"2026.1225.1"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"connected"}`
 	const lostApp = `{"client_id":"client:lostapp","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app","platform":"macos","name":"Rex.app"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"lost","connection_lost_at":"2026-01-01T00:00:01Z"}`
 	const cli = `{"client_id":"client:cli","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"cli","name":"rex","version":"0.1.0"},"connected_at":"2026-01-01T00:00:00Z","connection_state":"connected"}`
 	const noName = `{"client_id":"client:noname","principal":{"kind":"peer","transport":"unix","display":"uid 1000"},"info":{"kind":"app"},"connected_at":"2026-01-01T00:00:00Z"}`
@@ -48,6 +49,7 @@ func TestSessionEmptied(t *testing.T) {
 		{"alone with a detached block", func(f *fakeRex, l *fakeLink) { f.detached = []string{"b7"} }, closeAll, true, 0},
 		{"another trex attached", func(f *fakeRex, l *fakeLink) { otherTrex(f) }, closeAll, true, 1},
 		{"a trex whose connection is lost", func(f *fakeRex, l *fakeLink) { f.others = []string{lost} }, closeAll, true, 1},
+		{"a trex from before it was named Trex", func(f *fakeRex, l *fakeLink) { f.others = []string{older} }, closeAll, true, 1},
 		{"Rex.app attached", func(f *fakeRex, l *fakeLink) { f.others = []string{rexApp} }, closeAll, false, 0},
 		{"a client that says nothing", func(f *fakeRex, l *fakeLink) { f.others = []string{anon} }, closeAll, false, 0},
 		{"a client with no name", func(f *fakeRex, l *fakeLink) { f.others = []string{noName} }, closeAll, false, 0},

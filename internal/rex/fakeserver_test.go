@@ -94,9 +94,10 @@ type fakeServer struct {
 	controlNormal  int      // control connections the client closed with status 1000
 	conns          []*websocket.Conn
 	controls       []*websocket.Conn
-	clients        map[string]string // live reconnect token -> client ID
-	helloTokens    []string          // the reconnect_token of every hello, "" if none
-	issued         []string          // every reconnect token a welcome carried
+	clients        map[string]string   // live reconnect token -> client ID
+	helloTokens    []string            // the reconnect_token of every hello, "" if none
+	helloClients   []map[string]string // the client of every hello
+	issued         []string            // every reconnect token a welcome carried
 	nextClient     int
 
 	pings         []time.Time // when each control ping arrived
@@ -350,8 +351,9 @@ func (f *fakeServer) control(w http.ResponseWriter, r *http.Request) {
 // the connection without one.
 func (f *fakeServer) hello(data []byte) ([]byte, bool) {
 	var h struct {
-		Type           string  `json:"type"`
-		ReconnectToken *string `json:"reconnect_token"`
+		Type           string            `json:"type"`
+		ReconnectToken *string           `json:"reconnect_token"`
+		Client         map[string]string `json:"client"`
 	}
 	if err := json.Unmarshal(data, &h); err != nil || h.Type != "hello" {
 		f.t.Errorf("first control message %s", data)
@@ -370,6 +372,7 @@ func (f *fakeServer) hello(data []byte) ([]byte, bool) {
 		token = *h.ReconnectToken
 	}
 	f.helloTokens = append(f.helloTokens, token)
+	f.helloClients = append(f.helloClients, h.Client)
 	if f.dropBeforeWelcome.Add(-1) >= 0 {
 		return nil, false // the token stays valid
 	}
