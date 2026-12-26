@@ -83,7 +83,7 @@ func TestSessionEmptied(t *testing.T) {
 				t.Errorf("%s: %d destroys, want %d", tc.name, f.destroys(), tc.destroy)
 			}
 			got := l.requested()
-			if !slicesHave(got, "session.list_clients") || slicesHave(got, "session.list_blocks") != tc.blocks {
+			if !slices.Contains(got, "session.list_clients") || slices.Contains(got, "session.list_blocks") != tc.blocks {
 				t.Errorf("%s: requested %v", tc.name, got)
 			}
 			if i, j := slices.Index(got, "session.list_blocks"), slices.Index(got, "session.destroy"); j >= 0 && (i < 0 || i > j) {
@@ -137,9 +137,25 @@ func TestSessionEmptied(t *testing.T) {
 	}
 }
 
-// The session emptied, given a window and emptied again before the
-// first session.list_clients answers is still one leaving: one list,
-// at most one destroy.
+func TestSessionEmptiedDisconnected(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, f, l := loopClient(t, oneWindow)
+		release := gateMethod(f, l, "session.list_clients", func([]byte) (string, error) { return f.listClients(), nil })
+		_, finished := startLoop(t, c)
+		synctest.Wait()
+		f.closeWindows()
+		synctest.Wait()
+		l.drop()
+		synctest.Wait()
+		release()
+		settle(time.Second)
+		if err, ended := finished(); !ended || err != ErrExited || f.destroys() != 0 {
+			t.Errorf("ended %v with %v, %d destroys", ended, err, f.destroys())
+		}
+	})
+}
+
+// A second empty view while list_clients is pending cannot start another destroy.
 func TestSessionEmptiedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t, oneWindow)
@@ -247,7 +263,7 @@ func TestSessionEmptiedSecondDestroy(t *testing.T) {
 				t.Errorf("client %d: ended %v with %v, message %q", i+1, ended, err, c.message)
 			}
 		}
-		if !slicesHave(l2.requested(), "session.destroy") || f.destroys() != 1 {
+		if !slices.Contains(l2.requested(), "session.destroy") || f.destroys() != 1 {
 			t.Errorf("second client requested %v; %d destroys", l2.requested(), f.destroys())
 		}
 	})

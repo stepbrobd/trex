@@ -1418,56 +1418,14 @@ func (c *Client) installView(v *rex.View) {
 	}
 }
 
-// sessionEmptied ends the client because its session has lost its last
-// window while attached (a kill-window, a kill-pane of the last pane, a
-// shell exiting, another client): trex exits with [exited], as tmux does
-// when its last window closes.
+// Trex exits when the last window closes. Rex keeps the empty session
+// unless a client destroys it. Other Trex clients may be leaving at the
+// same time, so each checks for non-Trex clients and detached blocks.
+// A missing session on the second destroy is harmless.
 //
-// The rule: trex destroys the empty session, which Rex keeps, only if
-// every client session.list_clients lists is this one or another trex
-// (info.name rex.ClientName in any case, connected or lost), and then
-// session.list_blocks lists no block. Another trex saw the same empty
-// view and is leaving too, so it doesn't keep the session: two trex
-// clients emptied together don't each leave it to the other, and both
-// may send session.destroy (the second's session_not_found, or the
-// session_destroyed before it, is only logged; sessionGone exits the
-// same way). A client of any other name, or with no info or no name
-// (Rex.app, rex attach, a rex command attached for the moment), keeps
-// the session, and so does a detached block, which runs in no window.
-//
-// The name is self-reported: any client can call itself trex. So the
-// name check only waives other clients, and the blocks check, made
-// after it whatever it found, still gates the destroy: a client named
-// trex can only ever cause the destroy of a session that is already
-// empty of windows and of blocks.
-//
-// If either call fails or times out, or the session has a window again
-// by an answer, the session stays; if session.destroy fails, it is only
-// logged. Either way trex exits, once the answers are in, or at once
-// without a connection: request's timeout bounds each, and the loop
-// ending (a detach meanwhile, the session destroyed under it) ends them.
-//
-// TODO: a trex without this rule (an older build), or one that attached
-// or switched to the already-empty session before the list answered,
-// stays attached and has the session destroyed under it, showing
-// [exited]; one that switched in doesn't go back to the session it came
-// from (repro: an older trex and this one on a one-window session,
-// prefix & y in this one).
-//
-// TODO: no test fails when one switched() check below is removed alone:
-// request already drops an answer once the session state is replaced,
-// and the check just before session.destroy repeats the one above it.
-//
-// TODO: a window created after the answers and before session.destroy
-// is destroyed with the session: one an unattached client creates
-// (repro: a script calling session.new_window in that gap), or the
-// user's own, since keys still run while the answers are awaited (repro:
-// prefix c right after the last window closes, against a slow server).
-//
-// TODO: no test drops the connection while an answer is awaited (the
-// callback gets errConnReplaced and must still set quit). Repro: hold
-// session.list_clients, close the windows, drop the link; expect
-// ErrExited and no destroy.
+// The checks and destroy are separate Rex calls. A new window or block
+// created after the last check can still be lost. On any failed check,
+// leave the session alone. request drops replies after a session switch.
 func (c *Client) sessionEmptied() {
 	if c.emptied {
 		return
@@ -1482,22 +1440,9 @@ func (c *Client) sessionEmptied() {
 		log.Printf(why+": the session stays", args...)
 		c.quit = ErrExited
 	}
-	// The session emptied, and its state: once trex has switched to
-	// another session (switch.go), an answer is for a session trex has
-	// left, and the chain ends there, exiting for nothing and destroying
-	// nothing. (request drops such answers too; this doesn't rely on it.)
-	sess, id := c.sessionState, c.session
-	switched := func() bool {
-		if c.sessionState != sess || c.session != id {
-			log.Printf("session %s: switched away while it emptied: not ended", id)
-			return true
-		}
-		return false
-	}
+	id := c.session
 	request(c, "session.list_clients", map[string]any{"session_id": id}, func(r clientList, err error) {
 		switch {
-		case switched():
-			return
 		case err != nil:
 			stay("session.list_clients: %v", err)
 			return
@@ -1510,8 +1455,6 @@ func (c *Client) sessionEmptied() {
 		}
 		request(c, "session.list_blocks", map[string]any{"session_id": id}, func(r blockList, err error) {
 			switch {
-			case switched():
-				return
 			case err != nil:
 				stay("session.list_blocks: %v", err)
 				return
@@ -1522,13 +1465,7 @@ func (c *Client) sessionEmptied() {
 				stay("the session holds %d blocks", len(r.Blocks))
 				return
 			}
-			if switched() {
-				return
-			}
 			request(c, "session.destroy", map[string]any{"session_id": id}, func(_ struct{}, err error) {
-				if switched() {
-					return
-				}
 				if err != nil {
 					log.Printf("session.destroy: %v", err)
 				}
