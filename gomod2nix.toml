@@ -10,8 +10,8 @@ schema = 3
     hash = 'sha256-/KQAc0bWcKBbNnu0Hfsh1yvsv1zVnPZeUW1HNQhFFMc='
 
   [mod.'github.com/charmbracelet/x/ansi']
-    version = 'v0.11.9'
-    hash = 'sha256-7ug55TWTkYcBZYeqMmrwZt8tnZexToF2+8z/oGoKV2A='
+    version = 'v0.12.2'
+    hash = 'sha256-QNb1mr8p4i+zcqR3LrfsDxhG+ys5sEBZMiU+zuNPOSU='
 
   [mod.'github.com/charmbracelet/x/term']
     version = 'v0.2.2'
@@ -42,12 +42,12 @@ schema = 3
     hash = 'sha256-XWlYH0c8IcxAwQTnIi6WYqq44nOKUylSWxWO/vi+8pE='
 
   [mod.'github.com/lucasb-eyer/go-colorful']
-    version = 'v1.4.1'
-    hash = 'sha256-nY4QB5g4wsf/BNjtNBxzAbgE40kHDhYYYQMAQUHic60='
+    version = 'v1.5.0'
+    hash = 'sha256-WWJKewkwjNwgsyUwRTVftRA1pQlmwGONb4ZE5shGbTc='
 
   [mod.'github.com/mattn/go-runewidth']
-    version = 'v0.0.30'
-    hash = 'sha256-2idyB8BVjqiwBOmBteKMTM9uBfr96g29k8hqJWjlndE='
+    version = 'v0.0.34'
+    hash = 'sha256-A1b6o49VivdDx0lWRfhwngzihPj36Sn1Wa8lbkgb9c0='
 
   [mod.'github.com/muesli/cancelreader']
     version = 'v0.2.2'
@@ -62,20 +62,20 @@ schema = 3
     hash = 'sha256-nbRCTFiDCC2jKK7AHi79n7urYCMP5yDZnWtNVJrDi+k='
 
   [mod.'github.com/spf13/pflag']
-    version = 'v1.0.9'
-    hash = 'sha256-YAjyYpq5BXCosVJtvYLWFG1t4gma2ylzc7ILLoj/hD8='
+    version = 'v1.1.0'
+    hash = 'sha256-B7mjsUWaV/ltrpt8mGFyqeLQBpRd7Xcif019pAjWv+w='
 
   [mod.'github.com/xo/terminfo']
-    version = 'v1.0.0'
-    hash = 'sha256-WRD2MrAHjXy2/DWPmUew1ojVQzamOJM3EEWmZedpYKs='
+    version = 'v1.3.2'
+    hash = 'sha256-/f83XQuwv4M40WIHftPiPJ4VG8NwBQgzd/b+ot6KQHU='
 
   [mod.'go.mitchellh.com/libghostty']
     version = 'v0.0.0-20261210190507-cb560b30038f'
     hash = 'sha256-QUk20qd4hsfyYAGmKBDTWK1JiLL2U6adv4MV3UINLiw='
 
   [mod.'golang.org/x/sync']
-    version = 'v0.22.0'
-    hash = 'sha256-VZjl0fAM0p/nI81zh+pdBjzxFupx0UcKYXBBpL2ZS7k='
+    version = 'v0.25.0'
+    hash = 'sha256-exsN7AZ9kxJ+V5TK5XewgUVKAu3L0FqmNe95mlPMMSI='
 
   [mod.'golang.org/x/sys']
     version = 'v0.51.0'
