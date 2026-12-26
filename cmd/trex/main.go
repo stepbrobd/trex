@@ -312,10 +312,9 @@ func (a *app) list(ctx context.Context, local bool) error {
 
 var errNoSessions = errors.New("no sessions")
 
-// resolve finds a session by label, ID, or ID suffix. An empty target picks
-// the first session.
-func resolve(conn *rex.Conn, target string) (string, error) {
-	sessions, err := hosts.Sessions(context.Background(), conn)
+// Exact matches take precedence over label prefixes and ID suffixes.
+func resolve(ctx context.Context, conn *rex.Conn, target string) (string, error) {
+	sessions, err := hosts.Sessions(ctx, conn)
 	if err != nil {
 		return "", err
 	}
@@ -325,8 +324,10 @@ func resolve(conn *rex.Conn, target string) (string, error) {
 	if target == "" {
 		return sessions[0].SessionID, nil
 	}
-	if id := exact(sessions, target); id != "" {
-		return id, nil
+	if s, err := rex.ExactSession(sessions, target); err != nil {
+		return "", err
+	} else if s != nil {
+		return s.SessionID, nil
 	}
 	var matches []rex.SessionInfo
 	for _, s := range sessions {

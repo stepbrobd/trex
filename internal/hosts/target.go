@@ -2,17 +2,9 @@ package hosts
 
 import "strings"
 
-// SplitTarget reads SESSION@HOST, a session on another server: HOST is a
-// host's label or an address, SESSION what trex attach takes there (empty
-// for the first session). It splits at the last @ before HOST, so that a
-// session's label may hold an @, as an address can only in
-// ssh://USER@HOST. ok is false if s has no @.
-//
-// Whether s is meant that way is the caller's to decide: a session
-// labelled s exactly is s, and not SESSION@HOST.
-//
-// TODO: the @ may read badly (an email-like label); SplitTarget and
-// JoinTarget are the only places that know the syntax.
+// SplitTarget splits SESSION@HOST at the last @ before a possible URL
+// scheme, preserving @ in labels and in ssh://user@host. An empty
+// session selects the first one. Callers give exact local labels priority.
 func SplitTarget(s string) (session, host string, ok bool) {
 	head := s
 	if before, _, ok := strings.Cut(s, "://"); ok {

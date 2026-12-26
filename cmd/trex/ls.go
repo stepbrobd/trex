@@ -49,15 +49,9 @@ func localSession(s string) bool {
 	}
 	defer conn.Close()
 	sessions, err := hosts.Sessions(ctx, conn)
-	return err == nil && exact(sessions, s) != ""
-}
-
-// exact is the ID of the session with the label or ID s, or "".
-func exact(sessions []rex.SessionInfo, s string) string {
-	for _, x := range sessions {
-		if x.Label == s || x.SessionID == s {
-			return x.SessionID
-		}
+	if err != nil {
+		return false
 	}
-	return ""
+	match, err := rex.ExactSession(sessions, s)
+	return match != nil || err != nil // ambiguous labels are still local
 }

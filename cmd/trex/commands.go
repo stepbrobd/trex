@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -156,6 +155,9 @@ func (a *app) killCmd() *cobra.Command {
 		Short: "Kill a session",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if target == "" {
+				return errors.New("empty session target")
+			}
 			return a.on(cmd.Context(), target, func(ctx context.Context, conn *rex.Conn, id string) error { return kill(ctx, conn, id, others) })
 		},
 	}
@@ -173,6 +175,9 @@ func (a *app) renameCmd() *cobra.Command {
 		Short:   "Rename a session",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if target == "" {
+				return errors.New("empty session target")
+			}
 			return a.on(cmd.Context(), target, func(ctx context.Context, conn *rex.Conn, id string) error {
 				return change(ctx, conn, "session.set_label", map[string]any{"session_id": id, "label": args[0]})
 			})
@@ -238,7 +243,7 @@ func (a *app) attach(ctx context.Context, target string, orCreate bool) error {
 	if err != nil {
 		return err
 	}
-	id, err := resolve(conn, session)
+	id, err := resolve(ctx, conn, session)
 	if errors.Is(err, errNoSessions) && orCreate {
 		id, err = a.newSession(ctx, conn, newSession{})
 	}
@@ -272,11 +277,15 @@ func (a *app) create(ctx context.Context, s newSession, detached, orAttach bool)
 		if err != nil {
 			return err
 		}
-		if i := slices.IndexFunc(sessions, func(x rex.SessionInfo) bool { return x.Label == s.name }); i >= 0 {
+		match, err := rex.SessionByLabel(sessions, s.name)
+		if err != nil {
+			return err
+		}
+		if match != nil {
 			if !orAttach {
 				return fmt.Errorf("duplicate session: %s", s.name)
 			}
-			id = sessions[i].SessionID
+			id = match.SessionID
 		}
 	}
 	if id == "" {
@@ -331,7 +340,7 @@ func (a *app) on(ctx context.Context, target string, do func(context.Context, *r
 		return err
 	}
 	defer conn.Close()
-	id, err := resolve(conn, session)
+	id, err := resolve(ctx, conn, session)
 	if err != nil {
 		return err
 	}

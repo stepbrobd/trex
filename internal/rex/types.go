@@ -1,6 +1,7 @@
 package rex
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -87,6 +88,33 @@ func (v *View) Window(id string) *Window {
 type SessionInfo struct {
 	SessionID string `json:"session_id"`
 	Label     string `json:"label"`
+}
+
+// ExactSession resolves an ID before considering labels, which Rex lets
+// multiple sessions share. No match returns nil without an error.
+func ExactSession(sessions []SessionInfo, name string) (*SessionInfo, error) {
+	for i := range sessions {
+		if sessions[i].SessionID == name {
+			return &sessions[i], nil
+		}
+	}
+	return SessionByLabel(sessions, name)
+}
+
+// SessionByLabel finds a unique label or returns nil if none matches.
+func SessionByLabel(sessions []SessionInfo, label string) (*SessionInfo, error) {
+	var match *SessionInfo
+	n := 0
+	for i := range sessions {
+		if sessions[i].Label == label {
+			match = &sessions[i]
+			n++
+		}
+	}
+	if n > 1 {
+		return nil, fmt.Errorf("%q matches %d sessions", label, n)
+	}
+	return match, nil
 }
 
 // DefaultSocket finds the local server's unix socket: $REX_SERVER when it is

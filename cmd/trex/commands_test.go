@@ -79,6 +79,36 @@ func TestSessionCommands(t *testing.T) {
 	}
 }
 
+func TestSessionTargets(t *testing.T) {
+	for _, args := range []string{"kill -t work", "rename -t work dev", "new -Ads work", "kill -a --target=", "rename --target= dev"} {
+		f := sessionServer(t)
+		f.mu.Lock()
+		f.sessions[1].Label = "work"
+		f.mu.Unlock()
+		want := "trex: \"work\" matches 2 sessions\n"
+		if strings.Contains(args, "=") {
+			want = "trex: empty session target\n"
+		}
+		_, stderr, code := runMain(t, f.socket, "-", args)
+		f.mu.Lock()
+		if code != 1 || stderr != want || len(f.sent) != 0 {
+			t.Errorf("%s: exit %d, stderr %q, sent %q", args, code, stderr, f.sent)
+		}
+		f.mu.Unlock()
+	}
+
+	f := sessionServer(t)
+	f.mu.Lock()
+	f.sessions[0].Label = "session:2"
+	f.mu.Unlock()
+	_, stderr, code := runMain(t, f.socket, "-", "kill -t session:2")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if code != 0 || stderr != "" || len(f.sent) != 2 || !strings.Contains(f.sent[1], "session:2") {
+		t.Errorf("full ID: exit %d, stderr %q, sent %q", code, stderr, f.sent)
+	}
+}
+
 // trex alone makes a session if there are none, where attach says so.
 func TestNoSessions(t *testing.T) {
 	f := newFakeRex(t)
