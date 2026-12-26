@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"golang.org/x/term"
 )
 
 // ttyPath is the path of the terminal f is open on, as tmux's client_tty
@@ -14,19 +16,17 @@ import (
 // character device under /dev (or /dev/pts) with f's device number,
 // looked for once, at attach.
 func ttyPath(f *os.File) string {
-	if f == nil {
+	if f == nil || !term.IsTerminal(int(f.Fd())) {
 		return ""
 	}
 	fi, err := f.Stat()
-	if err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+	if err != nil {
 		return ""
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
 		return ""
 	}
-	// TODO: /dev/null is a character device too: on Linux a stdin on it
-	// gives /dev/null here (attach needs a terminal, so only in theory).
 	if p, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(int(f.Fd()))); err == nil && strings.HasPrefix(p, "/dev/") {
 		return p
 	}

@@ -267,6 +267,14 @@ func TestTTYPathNone(t *testing.T) {
 	if p := ttyPath(nil); p != "" {
 		t.Errorf("nil: %q", p)
 	}
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	if p := ttyPath(null); p != "" {
+		t.Errorf("null device: %q", p)
+	}
 	f, err := os.CreateTemp(t.TempDir(), "x")
 	if err != nil {
 		t.Fatal(err)
