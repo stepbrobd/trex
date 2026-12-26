@@ -350,7 +350,7 @@ func TestSwitchStreams(t *testing.T) {
 		}
 		resized := false
 		for _, cl := range calls {
-			if cl.Method == "com.superlogical.terminal.resize" {
+			if cl.Method == resizeMethod {
 				if !strings.Contains(cl.Payload, `"block_id":"a0"`) || !strings.Contains(cl.Payload, `"session_id":"s-a"`) {
 					t.Errorf("resize of an old pane: %v", cl)
 				}

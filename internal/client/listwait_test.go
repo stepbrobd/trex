@@ -26,7 +26,7 @@ func viewCallsOf(calls []call) []string {
 	var out []string
 	for _, cl := range calls {
 		switch cl.Method {
-		case "session.own_block", "com.superlogical.terminal.resize", "client.key", "block.event":
+		case "session.own_block", resizeMethod, "client.key", "block.event":
 			continue
 		}
 		arg := ""

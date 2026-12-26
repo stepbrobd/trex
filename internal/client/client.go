@@ -120,7 +120,7 @@ type sessionState struct {
 	// keeps as this client's for the block, applying it whenever the
 	// client becomes the owner.
 	sizes map[string]size
-	// sizing is, per block, the terminal.resize call out (sendSize); and
+	// sizing is, per block, the resize call out (sendSize); and
 	// sizesWaiting says a size settleView wanted to send waits for
 	// sizesHeld to end (resumeSizes).
 	sizing       map[string]*paneSize
@@ -1102,7 +1102,7 @@ func notFoundText(err error) string {
 // too. (session.own_block, trex's claim, is the other such call, and
 // any refusal of it is only logged, before this is consulted.)
 var backgroundMethods = map[string]bool{
-	"com.superlogical.terminal.resize": true,
+	resizeMethod: true,
 }
 
 // noWindowMethods are the calls trex sends that the server refuses with
@@ -1136,10 +1136,10 @@ func (c *Client) msgNoWindows() string {
 // call was a user's command, and reattach says once that a command may
 // not have run.
 var quietMethods = map[string]bool{
-	"client.key":                       true,
-	"block.event":                      true,
-	"com.superlogical.terminal.resize": true,
-	"session.own_block":                true,
+	"client.key":        true,
+	"block.event":       true,
+	resizeMethod:        true,
+	"session.own_block": true,
 }
 
 // messageForever is how long a message shows with display-time 0: until
@@ -1700,13 +1700,10 @@ func (c *Client) sizePanes(owners map[string]string, own *layout.Result) {
 // gets its final size once, when the drag is over and the server has
 // answered the calls it made.
 //
-// And terminal.resize is not one of the server's ordered methods: two
-// calls for one block out at once may land in either order, leaving the
-// terminal at the older size while trex believes it sent the newer
-// (sizes). So a block has at most one call out (paneSize), and the
-// newest size asked for meanwhile is sent when it is answered.
+// Rex can apply concurrent block.method calls in either order. Keep
+// one resize outstanding per block and send the newest size on reply.
 
-// paneSize is the terminal.resize call out for a block (Client.sizing),
+// paneSize is the resize call out for a block (Client.sizing),
 // on connection gen, with the size it sent; again says trex asked for a
 // size while it was out, to send once it is answered even if that size
 // is the one sent (another client may have taken and left the pane
@@ -1717,6 +1714,10 @@ type paneSize struct {
 	sent  size
 	again bool
 }
+
+// The short name dispatches to the block's own creator. Only resize
+// uses block.method asynchronously, so LostCalls can identify it.
+const resizeMethod = "block.method"
 
 // sendSize sends block its size, sizes[block], unless a call for it is
 // out: then the call's answer sends the newest size.
@@ -1732,7 +1733,8 @@ func (c *Client) sendSize(block string) {
 	ps := &paneSize{gen: c.gen, sent: c.sizes[block]}
 	c.sizing[block] = ps
 	sess := c.sessionState
-	c.link.GoThen("com.superlogical.terminal.resize", map[string]any{
+	c.link.GoThen(resizeMethod, map[string]any{
+		"method":     "resize",
 		"session_id": c.session,
 		"block_id":   block,
 		"args":       map[string]any{"columns": ps.sent.w, "rows": ps.sent.h},

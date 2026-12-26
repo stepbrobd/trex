@@ -288,7 +288,7 @@ func TestOutsideTakeSizesForTrex(t *testing.T) {
 	}
 	var got []string
 	for _, cl := range rec.sent() {
-		if cl.Method == "com.superlogical.terminal.resize" {
+		if cl.Method == resizeMethod {
 			got = append(got, cl.Payload)
 		}
 	}
@@ -716,7 +716,7 @@ func sentSizes(t *testing.T, calls []call) map[string][2]int {
 	t.Helper()
 	out := map[string][2]int{}
 	for _, cl := range calls {
-		if cl.Method != "com.superlogical.terminal.resize" {
+		if cl.Method != resizeMethod {
 			continue
 		}
 		var p struct {

@@ -89,7 +89,7 @@ func ownCall(mode string, blocks []string) call {
 }
 
 func isResize(cl call, block string) bool {
-	return cl.Method == "com.superlogical.terminal.resize" && strings.Contains(cl.Payload, `"block_id":"`+block+`"`)
+	return cl.Method == resizeMethod && strings.Contains(cl.Payload, `"block_id":"`+block+`"`)
 }
 
 // ownersView has window w0 split into b0 | (b2 / b3), owned as given.
@@ -822,7 +822,7 @@ func TestNoWindows(t *testing.T) {
 				// Ours is sized; another client's is left alone. Neither
 				// is claimed.
 				got := l.sent()
-				if ours && !slices.Equal(methods(got), []string{"client.key", "session.new_window", "com.superlogical.terminal.resize"}) ||
+				if ours && !slices.Equal(methods(got), []string{"client.key", "session.new_window", resizeMethod}) ||
 					!ours && len(got) != 0 {
 					t.Errorf("sent %v", got)
 				}
@@ -838,7 +838,7 @@ func TestNoWindows(t *testing.T) {
 				send(t, c, "a")
 				want := []string{"client.key"}
 				if !ours {
-					want = []string{"session.own_block", "com.superlogical.terminal.resize", "client.key"}
+					want = []string{"session.own_block", resizeMethod, "client.key"}
 				}
 				if got := methods(l.sent()); !slices.Equal(got, want) {
 					t.Errorf("typing sent %v, want %v", got, want)

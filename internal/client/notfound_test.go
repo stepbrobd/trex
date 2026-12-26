@@ -53,7 +53,7 @@ func TestBackgroundNotFoundLogged(t *testing.T) {
 		c, _, l := loopClient(t, paneCalls)
 		startLoop(t, c)
 		synctest.Wait()
-		l.asyncErrs <- &rex.CallError{Method: "com.superlogical.terminal.resize",
+		l.asyncErrs <- &rex.CallError{Method: resizeMethod,
 			Err: &rex.APIError{Code: "not_found", Message: "block not found: block:01a2", Status: 404}}
 		settle(time.Second)
 		onLoop(t, c, func() {
@@ -61,7 +61,7 @@ func TestBackgroundNotFoundLogged(t *testing.T) {
 				t.Errorf("message %q", c.message)
 			}
 		})
-		if got := logs.matching("terminal.resize: not_found"); len(got) != 1 {
+		if got := logs.matching("block.method: not_found"); len(got) != 1 {
 			t.Errorf("logged %q", got)
 		}
 		hold(l, "block.close")

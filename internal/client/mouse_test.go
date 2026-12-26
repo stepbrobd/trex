@@ -673,7 +673,7 @@ func TestClickCutStatusList(t *testing.T) {
 	c.handleInput(uv.MouseWheelEvent{X: 17, Y: 9, Button: uv.MouseWheelDown})
 	checkCalls(t, "wheel on '>'", rec.calls)
 	click(c, 16, 9, left, 0) // the z of zsh
-	checkCalls(t, "window 1, cut", rec.calls, call{"com.superlogical.terminal.resize", `{"args":{"columns":18,"rows":9},"block_id":"b1","session_id":"sess"}`})
+	checkCalls(t, "window 1, cut", rec.calls, call{resizeMethod, `{"args":{"columns":18,"rows":9},"block_id":"b1","method":"resize","session_id":"sess"}`})
 	if c.win != "w1" {
 		t.Errorf("window 1, cut: %s shown", c.win)
 	}

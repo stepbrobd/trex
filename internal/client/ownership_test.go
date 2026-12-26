@@ -29,7 +29,7 @@ func countOwn(calls []call) (owns, resizes int) {
 		switch cl.Method {
 		case "session.own_block":
 			owns++
-		case "com.superlogical.terminal.resize":
+		case resizeMethod:
 			resizes++
 		}
 	}
@@ -129,7 +129,7 @@ func TestOwnSplitSizedWithoutTake(t *testing.T) {
 		send(t, c, "ctrl+b", `"`)
 		settle(time.Second)
 		calls := l.sent()
-		if got := methods(calls); !slices.Equal(got, []string{"session.new_split", "com.superlogical.terminal.resize", "com.superlogical.terminal.resize"}) ||
+		if got := methods(calls); !slices.Equal(got, []string{"session.new_split", resizeMethod, resizeMethod}) ||
 			!isResize(calls[1], "b0") || !isResize(calls[2], "n1") {
 			t.Errorf("split-window sent %v, want the split, then b0 and n1 sized", calls)
 		}
@@ -960,6 +960,11 @@ func TestLostResizeResent(t *testing.T) {
 		if calls := nl.sent(); len(calls) != 1 || !isResize(calls[0], "b2") {
 			t.Errorf("the resumed client sent %v, want b2 sized again", calls)
 		}
+		onLoop(t, c, func() {
+			if msg := c.statusModel().Message; msg != "" {
+				t.Errorf("lost resizes showed %q after resume", msg)
+			}
+		})
 		send(t, c, "a")
 		var want size
 		onLoop(t, c, func() {

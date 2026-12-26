@@ -122,7 +122,7 @@ func methodsBut(calls []call) []string {
 	var out []string
 	for _, cl := range calls {
 		switch cl.Method {
-		case "session.own_block", "com.superlogical.terminal.resize", "session.view":
+		case "session.own_block", resizeMethod, "session.view":
 			continue
 		}
 		out = append(out, cl.Method)

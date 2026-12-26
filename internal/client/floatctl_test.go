@@ -211,7 +211,7 @@ func ctlCalls(calls []call) []string {
 	var m []string
 	for _, cl := range calls {
 		switch cl.Method {
-		case "session.own_block", "com.superlogical.terminal.resize":
+		case "session.own_block", resizeMethod:
 		default:
 			m = append(m, cl.Method+" "+cl.Payload)
 		}

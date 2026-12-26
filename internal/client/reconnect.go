@@ -98,7 +98,7 @@ func (c *Client) connLost(err error) {
 		if !quietMethods[m] {
 			c.rc.lost++
 		}
-		if m == "com.superlogical.terminal.resize" {
+		if m == resizeMethod {
 			c.rc.lostResize = true
 		}
 	}

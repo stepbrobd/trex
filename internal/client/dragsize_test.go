@@ -14,13 +14,13 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-// paneResizes are the sizes of the terminal.resize calls in calls for
+// paneResizes are the sizes of the resize calls in calls for
 // block, in order.
 func paneResizes(t *testing.T, calls []call, block string) []size {
 	t.Helper()
 	var out []size
 	for _, cl := range calls {
-		if cl.Method != "com.superlogical.terminal.resize" {
+		if cl.Method != resizeMethod {
 			continue
 		}
 		var p struct {
@@ -162,19 +162,15 @@ func TestBorderDragSizesOnce(t *testing.T) {
 	})
 }
 
-// terminal.resize isn't one of the server's ordered methods: two calls
-// for one block out together may land in either order (measured on rex
-// 0.1.0-preview.25: 50 sent without waiting were answered scrambled and
-// left the terminal at one of the middle sizes). So a block has one call
-// out, and the sizes asked meanwhile wait, the newest sent once it is
-// answered: the terminal ends at the newest size.
+// concurrent resizes may land in either order, so only the newest
+// size should follow the outstanding call
 func TestPaneSizeOneCallOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, f, l := loopClient(t)
 		startLoop(t, c)
 		synctest.Wait()
 		l.sent()
-		hold(l, "com.superlogical.terminal.resize")
+		hold(l, resizeMethod)
 		for _, w := range []int{50, 60, 70} {
 			onLoop(t, c, func() {
 				c.w = w
@@ -215,7 +211,7 @@ func TestQueuedSizeAcrossResume(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, rec := testClient(t, "ctrl+b")
 		pump(c)
-		hold(rec, "com.superlogical.terminal.resize")
+		hold(rec, resizeMethod)
 		c.w = 50
 		c.applyView()
 		rec.sent()

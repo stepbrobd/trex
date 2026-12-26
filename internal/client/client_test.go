@@ -558,7 +558,7 @@ func setWin(c *Client, id string) { c.view.ActiveWindowID, c.win, c.sessWin = id
 func withoutResizes(calls []call) []call {
 	var out []call
 	for _, cl := range calls {
-		if cl.Method != "com.superlogical.terminal.resize" {
+		if cl.Method != resizeMethod {
 			out = append(out, cl)
 		}
 	}
@@ -566,4 +566,4 @@ func withoutResizes(calls []call) []call {
 }
 
 // resizeB1 is the resize testClient sends b1 when it first shows w1.
-var resizeB1 = call{"com.superlogical.terminal.resize", `{"args":{"columns":40,"rows":9},"block_id":"b1","session_id":"sess"}`}
+var resizeB1 = call{resizeMethod, `{"args":{"columns":40,"rows":9},"block_id":"b1","method":"resize","session_id":"sess"}`}

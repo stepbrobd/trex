@@ -135,7 +135,7 @@ func TestRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c, rec := testClient(t, "ctrl+b")
 		rec.replies["session.view"] = `{"revision": 5, "label": "renamed", "active_window_id": "w1",
-			"windows": [{"window_id": "w1", "focused_block_id": "b1", "layers": [{"kind": "tiled", "layout": {"block_id": "b1"}, "blocks": [{"block_id": "b1", "owner": "me"}]}]}]}`
+			"windows": [{"window_id": "w1", "focused_block_id": "b1", "layers": [{"kind": "tiled", "layout": {"block_id": "b1"}, "blocks": [{"block_id": "b1", "creator_name": "com.superlogical.viewer", "owner": "me"}]}]}]}`
 		c.fetchView()
 		synctest.Wait()
 		if c.view.Label != "work" {
@@ -146,8 +146,8 @@ func TestRequest(t *testing.T) {
 		if c.view.Label != "renamed" || c.view.Revision != 5 || c.lay == nil || len(c.lay.Panes) != 1 {
 			t.Fatalf("view %+v, layout %+v", c.view, c.lay)
 		}
-		// applyView ran: b1 is sized for the new layout.
-		checkCalls(t, "applyView", rec.calls, call{"com.superlogical.terminal.resize", `{"args":{"columns":40,"rows":9},"block_id":"b1","session_id":"sess"}`})
+		// the viewer has a terminal UI but a different creator
+		checkCalls(t, "applyView", rec.calls, call{"block.method", `{"args":{"columns":40,"rows":9},"block_id":"b1","method":"resize","session_id":"sess"}`})
 
 		// An older revision is ignored.
 		rec.replies["session.view"] = `{"revision": 4, "label": "old"}`

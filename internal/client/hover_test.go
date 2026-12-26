@@ -342,7 +342,7 @@ func TestHoverTakesNothing(t *testing.T) {
 func callMethods(calls []call) []string {
 	var out []string
 	for _, cl := range calls {
-		if cl.Method != "com.superlogical.terminal.resize" && cl.Method != "session.view" {
+		if cl.Method != resizeMethod && cl.Method != "session.view" {
 			out = append(out, cl.Method)
 		}
 	}

@@ -165,7 +165,7 @@ func (l *fakeLink) GoThen(method string, payload any, then func(json.RawMessage,
 		return
 	}
 	l.calls = append(l.calls, call{method, string(b)})
-	if method != "com.superlogical.terminal.resize" { // sendSize's, not a view call
+	if method != resizeMethod { // sendSize's, not a view call
 		l.thens = append(l.thens, method)
 	}
 	tc := thenCall{method: method, b: b, then: then}
@@ -1104,7 +1104,7 @@ func (f *fakeRex) handleGo(l *fakeLink, method string, b []byte) {
 		if err := f.own(l.clientID, p.BlockIDs, p.Mode); err != nil {
 			l.asyncErrs <- &rex.CallError{Method: method, Err: err}
 		}
-	case "com.superlogical.terminal.resize":
+	case resizeMethod:
 		f.resize(l.clientID, p.BlockID, size{p.Args.Columns, p.Args.Rows})
 	case "client.key":
 		f.key()

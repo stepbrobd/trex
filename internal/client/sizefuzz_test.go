@@ -3,7 +3,7 @@ package client
 // A fuzz of the panes' sizes (sendSize, sizesHeld): random gestures of
 // every drag kind, outer resizes, other clients' layout and ownership
 // changes, commands, keys, reconnects, and the server's answers to
-// terminal.resize (and, in some runs, resize_layer and resize_pane) held
+// resize (and, in some runs, resize_layer and resize_pane) held
 // and given in random order. Each run ends with every button up, the
 // panes trex's or nobody's and every call answered, and checks that no
 // block ever had two resizes out, nothing still holds the sizes, and
@@ -29,8 +29,6 @@ import (
 	"ysun.co/trex/internal/rex"
 )
 
-const rzMethod = "com.superlogical.terminal.resize"
-
 // rvSetup: w0 has tiled b0 | b2 (split s0) and a floating layer b9 | b8
 // (split fs); w1 has b1.
 func rvSetup(f *fakeRex) {
@@ -50,7 +48,7 @@ type rvHarness struct {
 	f       *fakeRex
 	rng     *rand.Rand
 	log     []string
-	refuse  bool // allow refusals of terminal.resize
+	refuse  bool // allow refusals of resize
 	holdLM  bool // also hold resize_layer / resize_pane answers
 	refused map[string][]size
 }
@@ -59,7 +57,7 @@ func (h *rvHarness) logf(format string, a ...any) { h.log = append(h.log, fmt.Sp
 
 func (h *rvHarness) holdOn(l *fakeLink) {
 	l.mu.Lock()
-	l.holdView[rzMethod] = true
+	l.holdView[resizeMethod] = true
 	if h.holdLM {
 		l.holdView["session.resize_layer"] = true
 		l.holdView["session.resize_pane"] = true
@@ -79,14 +77,14 @@ func (h *rvHarness) cmd(line string) {
 	settle(time.Millisecond)
 }
 
-// outstanding checks that no block has two terminal.resize calls out.
+// outstanding checks that no block has two resize calls out.
 func (h *rvHarness) outstanding() {
 	l := h.f.newest()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	n := map[string]int{}
 	for _, tc := range append(append([]thenCall{}, l.held...), l.applied...) {
-		if tc.method != rzMethod {
+		if tc.method != resizeMethod {
 			continue
 		}
 		var p struct {
@@ -116,7 +114,7 @@ func (h *rvHarness) answerStep(n int) {
 			tc := l.held[i]
 			l.held = append(l.held[:i:i], l.held[i+1:]...)
 			l.mu.Unlock()
-			if h.refuse && tc.method == rzMethod && h.rng.Intn(6) == 0 {
+			if h.refuse && tc.method == resizeMethod && h.rng.Intn(6) == 0 {
 				h.logf("refuse %s %s", tc.method, tc.b)
 				var p struct {
 					B string             `json:"block_id"`
@@ -588,7 +586,7 @@ func TestSizeOthersLeaveWhileCallOut(t *testing.T) {
 		startLoop(t, c)
 		synctest.Wait()
 		settle(time.Second)
-		hold(l, rzMethod)
+		hold(l, resizeMethod)
 		onLoop(t, c, func() { c.w = 50; c.applyView() })
 		settle(time.Millisecond)
 		var want size

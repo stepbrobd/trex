@@ -231,7 +231,7 @@ func TestFloatMirrorsClaimsSizes(t *testing.T) {
 		switch cl.Method {
 		case "session.own_block":
 			took = append(took, p.BlockIDs...)
-		case "com.superlogical.terminal.resize":
+		case resizeMethod:
 			sizes[p.BlockID] = fmt.Sprintf("%dx%d", p.Args.Columns, p.Args.Rows)
 		}
 	}
@@ -257,7 +257,7 @@ func TestFloatMirrorsClaimsSizes(t *testing.T) {
 	c.applyView()
 	got := map[string]bool{}
 	for _, cl := range rec.calls {
-		if cl.Method == "com.superlogical.terminal.resize" {
+		if cl.Method == resizeMethod {
 			got[blockOf(t, cl)] = true
 			if blockOf(t, cl) == blkA && !strings.Contains(cl.Payload, `"columns":38,"rows":11`) {
 				t.Errorf("A resized %s, want 38x11", cl.Payload)
@@ -579,7 +579,7 @@ func TestDuplicateBlockInView(t *testing.T) {
 	c.applyView()
 	resized := 0
 	for _, cl := range rec.calls {
-		if cl.Method == "com.superlogical.terminal.resize" && blockOf(t, cl) == blkR {
+		if cl.Method == resizeMethod && blockOf(t, cl) == blkR {
 			resized++
 		}
 	}
