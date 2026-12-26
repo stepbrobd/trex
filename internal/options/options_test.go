@@ -8,6 +8,17 @@ import (
 	"time"
 )
 
+func TestWindowSizeChoice(t *testing.T) {
+	v := New()
+	mustSet(t, v, "window-size", "manual", Flags{Append: true})
+	if got := v.String("window-size"); got != "manual" {
+		t.Errorf("set -a window-size manual gave %q", got)
+	}
+	if _, err := v.Set("window-size", "bogus", true, Flags{}); err == nil || err.Error() != "unknown value: bogus" {
+		t.Errorf("window-size bogus: %v", err)
+	}
+}
+
 func TestLookup(t *testing.T) {
 	tests := []struct{ name, want, err string }{
 		{"mouse", "mouse", ""},

@@ -180,7 +180,7 @@ var tmuxOptions = []Def{
 	{Name: "window-active-style", Scope: Window, Type: Style, Default: "default"},
 	{Name: "window-pane-current-status-format", Scope: Window, Type: String, Default: "#P:[#T]#{?pane_flags,#{pane_flags}, }"},
 	{Name: "window-pane-status-format", Scope: Window, Type: String, Default: "#P:[#T]#{?pane_flags,#{pane_flags}, }"},
-	{Name: "window-size", Scope: Window, Type: String, Default: "latest"},
+	{Name: "window-size", Scope: Window, Type: Choice, Default: "latest", Choices: []string{"largest", "smallest", "manual", "latest"}},
 	{Name: "window-status-activity-style", Scope: Window, Type: Style, Default: "reverse"},
 	{Name: "window-status-bell-style", Scope: Window, Type: Style, Default: "reverse"},
 	{Name: "window-status-current-format", Scope: Window, Type: String, Default: "#I:#W#{?window_flags,#{window_flags}, }"},

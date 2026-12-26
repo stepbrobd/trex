@@ -301,7 +301,8 @@ func bound(o *option, limit int64) int64 {
 	return good
 }
 
-var synopsis = regexp.MustCompile(`^\s+([a-z0-9-]+) \[([^\]]+)\]\s*$`)
+// The manual omits the brackets for some choices, including window-size.
+var synopsis = regexp.MustCompile(`^\s+([a-z0-9-]+) \[?([a-z0-9-]+(?: *\| *[a-z0-9-]+)+)\]?\s*$`)
 
 // manPage is tmux's manual as text.
 func manPage() string {
