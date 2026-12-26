@@ -529,6 +529,18 @@ func TestEchoEmptyFrameKeepsOwed(t *testing.T) {
 	})
 }
 
+func TestEchoExpiredBeforeNextKey(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &Client{}
+		c.forwarded("b0")
+		time.Sleep(echoWindow)
+		c.forwarded("b0")
+		if c.echo.owed != 1 {
+			t.Errorf("owed %d frames after the first key in a new window", c.echo.owed)
+		}
+	})
+}
+
 // Output after the window has run out is paced; just before, it isn't.
 func TestEchoWindowRunsOut(t *testing.T) {
 	for _, tc := range []struct {

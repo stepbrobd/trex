@@ -751,55 +751,14 @@ var (
 	echoOwedMax = 4
 )
 
-// echoState is the input whose echo the loop draws at once, without
-// pacing (see loop). block got owed forwarded keys, pastes or mouse
-// presses (at most echoOwedMax) that no echo frame has answered yet, the
-// last of them less than echoWindow before until. Output from block is
-// an echo if, in that window, it changes something shown and leaves the
-// pane not held (mode 2026), and the pane isn't printing continuously:
-// its last two such outputs before it came less than frameGap apart and
-// the later less than frameGap ago (echoed). One output within the gap,
-// a spinner's tick or the last key's echo, doesn't make it continuous.
-// dirty says an echo waits for its frame. Keys
-// typed faster than the round trip are each owed their echo. The frame
-// that shows it, if it counts for the pacing (drawFrame), pays one
-// owed echo, and sets lastFrame like any frame, so what comes after it
-// is paced from it.
+// Give the last pane that received input up to echoOwedMax unpaced
+// frames. A visible change before the deadline counts as an echo unless
+// three consecutive updates are less than frameGap apart. Other panes
+// cannot spend this allowance or make the target look busy.
 //
-// So each forwarded input draws at most one frame without pacing, at
-// most echoOwedMax are banked, and none is drawn while the block prints
-// continuously (its own flood, or a run of synchronized updates, is
-// paced as before: its output there is no echo), nor for a chunk that
-// starts a synchronized update (the update's end is the echo). Another pane's output never makes an echo wait; an
-// echo's frame shows whatever else is pending.
-//
-// Wheel events don't open the window: a trackpad sends dozens a second,
-// and a pager scrolled by them would draw a frame for each notch where
-// the pacing coalesces them; a key's echo is what typing feels.
-//
-// TODO: an echo the server splits across stream messages that don't
-// arrive together draws its first piece at once and the rest frameGap
-// later (the first piece's frame paid the owed echo, so the second is
-// paced). With another pane printing, main's pacing usually drew both
-// together: on the fake server at a 0.5 ms split, the half-drawn line
-// showed for 49 of 49 keys against 3 of 49 before echoes, in review's
-// workload (a key every 100 ms, a pane printing every 10 ms). A paste
-// echoed in many chunks shows the same: in a 64 KB paste the mark
-// waited 5.75 ms every time, against a p50 of 3.8 ms and a max of 7.4 ms
-// before echoes. tmux draws on arrival, so it shows the half line too.
-// A refinement: wait up to drainMax for more from block after an echo
-// that leaves a line partly redrawn.
-//
-// TODO: in a tight bunch of echoes (each less than frameGap after the
-// last), the third and later are paced: the pane is then continuous.
-//
-// TODO: output of the target that comes between a key and its echo (a
-// spinner's tick, say) is taken for the echo and pays for it, so the
-// echo after it is paced if no other key is owed.
-//
-// TODO: an echo chunk that changes nothing visible (a cursor already
-// shown) draws an empty frame, which doesn't count, so the echo stays
-// owed and the window open.
+// Rex doesn't identify echoes. A spinner can spend a frame, and a
+// response split over several reads may only get its first frame early.
+// Wheel events get no allowance so trackpad scrolling stays paced.
 type echoState struct {
 	block string
 	until time.Time
@@ -807,20 +766,15 @@ type echoState struct {
 	dirty bool
 }
 
-// forwarded notes that input went to block: its echo is drawn at once.
-//
-// TODO: input to another block discards the echoes owed to the first,
-// whose echoes are then paced (typing in one pane, clicking another).
-//
-// TODO: echoes banked in a window that ran out come back with the next
-// key; resetting owed here once until has passed would tighten the
-// bound to the keys of one window.
+// Empty frames don't pay for an echo. Expire the allowance even if
+// a key produced no visible output.
 func (c *Client) forwarded(block string) {
-	if block != c.echo.block {
+	now := time.Now()
+	if block != c.echo.block || !now.Before(c.echo.until) {
 		c.echo = echoState{block: block}
 	}
 	c.echo.owed = min(c.echo.owed+1, echoOwedMax)
-	c.echo.until = time.Now().Add(echoWindow)
+	c.echo.until = now.Add(echoWindow)
 }
 
 // echoed notes that ps, block's pane, changed something shown at now
