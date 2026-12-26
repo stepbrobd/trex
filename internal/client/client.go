@@ -197,7 +197,8 @@ type sessionState struct {
 	listTimer listTimer
 	// procs holds the foreground processes' names, for automatic window
 	// names (procs.go).
-	procs procCache
+	procs    procCache
+	programs map[string]*programStatus
 	// emptied is set once the session has lost its last window while
 	// attached, and trex is leaving it (sessionEmptied).
 	emptied bool
@@ -1617,6 +1618,13 @@ func (c *Client) settleView() {
 	why := c.claimWhy
 	c.claimWhy = claimNone
 	owners := blockOwners(c.view)
+	for id, p := range c.programs {
+		if _, ok := owners[id]; !ok {
+			delete(c.programs, id)
+		} else if p.retryOnView {
+			c.readPrograms(id, p, 0)
+		}
+	}
 	c.settleTakes(owners)
 	for id, o := range owners {
 		if o != "" && o != c.clientID {

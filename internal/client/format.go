@@ -809,6 +809,8 @@ func (f format) windowVar(name string) (string, bool) {
 		return boolString(f.win == len(f.windows())-1), true
 	case "window_panes":
 		return strconv.Itoa(len(paneOrder(w))), true
+	case "window_program_status":
+		return f.c.windowProgramStatus(w), true
 	}
 	return "", false
 }
@@ -839,6 +841,12 @@ func (f format) paneVar(name string) (string, bool) {
 		return "", true
 	case "pane_current_command":
 		return c.shownName(c.procName(block)), true
+	case "pane_program_status":
+		return c.program(c.blockOf(block)).state, true
+	case "pane_program_kind":
+		return c.program(c.blockOf(block)).kind, true
+	case "pane_program_progress":
+		return c.program(c.blockOf(block)).progress, true
 	case "pane_in_mode":
 		if block == "" {
 			return "", true

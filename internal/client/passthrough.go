@@ -226,6 +226,8 @@ func (c *Client) handleBlockEvent(raw json.RawMessage) {
 		c.bell(ev.BlockID)
 	case "process_changed":
 		c.processChanged(ev.BlockID, ev.Payload)
+	case "program_status_changed", "program_status_removed":
+		c.programEvent(ev)
 	}
 }
 
@@ -237,7 +239,8 @@ func (c *Client) handleBlockEvent(raw json.RawMessage) {
 // the view's events are small. The newest copy may be newer than an event
 // still on its way, whose older copy is then sent after it (see "Program
 // copies, newest wins"). For the terminal's process_changed, it is the
-// block's foreground process: trex asks for it again (askProc).
+// block's foreground process: trex asks for it again (askProc). A
+// dropped program status update invalidates the block's snapshot.
 func (c *Client) handleEventDropped(ev rex.Event) {
 	var p struct {
 		EventType      string `json:"event_type"`
@@ -265,6 +268,11 @@ func (c *Client) handleEventDropped(ev rex.Event) {
 	case "process_changed":
 		log.Printf("process %q: its event was dropped: asking again", p.BlockID)
 		c.askProc(p.BlockID)
+	case "program_status_changed", "program_status_removed":
+		if c.programs[p.BlockID] != nil {
+			delete(c.programs, p.BlockID)
+			c.dirty = true
+		}
 	}
 }
 
